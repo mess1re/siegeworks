@@ -22,6 +22,32 @@ public final class TowShaftRenderer {
     private TowShaftRenderer() {
     }
 
+    public static void renderArticulated(PoseStack pose, MultiBufferSource buffer, GeoModel<?> model,
+                                        String leftName, String rightName,
+                                        me.mss1r.siegeworks.entity.base.AbstractSiegeEntity cart,
+                                        LivingEntity mount, float partial, int light) {
+        var left = SiegeRopeAnchors.modelPosition(model, leftName);
+        var right = SiegeRopeAnchors.modelPosition(model, rightName);
+        if (left.isEmpty() || right.isEmpty()) return;
+        float cartYaw = net.minecraft.util.Mth.rotLerp(partial, cart.yBodyRotO, cart.yBodyRot);
+        float horseYaw = net.minecraft.util.Mth.rotLerp(partial, mount.yBodyRotO, mount.yBodyRot);
+        Vec3 horsePos = mount.getPosition(partial);
+        Vec3 cartPos = cart.getPosition(partial);
+        var harness = MountHarness.forMount(mount);
+        float scale = MountHarness.mountScale(mount);
+        Vec3 a = articulatedAnchor(harness.leftAnchor().scale(scale), horsePos, horseYaw, cartPos, cartYaw);
+        Vec3 b = articulatedAnchor(harness.rightAnchor().scale(scale), horsePos, horseYaw, cartPos, cartYaw);
+        draw(pose, buffer, left.get(), a, light);
+        draw(pose, buffer, right.get(), b, light);
+    }
+
+    public static Vec3 articulatedAnchor(Vec3 anchor, Vec3 horsePosition, float horseYaw,
+                                          Vec3 cartPosition, float cartYaw) {
+        Vec3 world = new Vec3(-anchor.x, anchor.y, -anchor.z)
+                .yRot((float)Math.toRadians(-horseYaw)).add(horsePosition);
+        return world.subtract(cartPosition).yRot((float)Math.toRadians(cartYaw));
+    }
+
     public static void render(PoseStack poseStack, MultiBufferSource bufferSource, GeoModel<?> model,
                               Vec3 mountOffset, LivingEntity mount, int packedLight) {
         render(poseStack, bufferSource, model, "shaft_left", "shaft_right", mountOffset,

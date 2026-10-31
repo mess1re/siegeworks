@@ -1,0 +1,157 @@
+package me.mss1r.siegeworks.gametest;
+
+import me.mss1r.siegeworks.entity.base.AbstractSiegeEntity;
+import me.mss1r.siegeworks.gameplay.towing.*;
+import me.mss1r.siegeworks.registry.SiegeworksEntities;
+import net.minecraft.core.BlockPos;
+import net.minecraft.gametest.framework.*;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.world.entity.*;
+import net.minecraft.world.entity.animal.horse.Horse;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.phys.Vec3;
+//? if forge {
+/*import net.minecraftforge.gametest.GameTestHolder;
+import net.minecraftforge.gametest.PrefixGameTestTemplate;
+*///?} else {
+import net.neoforged.neoforge.gametest.GameTestHolder;
+import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
+//?}
+
+@GameTestHolder("siegeworks_articulated")
+@PrefixGameTestTemplate(false)
+public final class ArticulatedTowGameTests {
+    private record Team(AbstractSiegeEntity cart, Horse horse) {}
+
+    private static Team team(GameTestHelper helper, boolean onager) {
+        for (var pos : BlockPos.betweenClosed(new BlockPos(1, 1, 1), new BlockPos(38, 6, 37)))
+            helper.setBlock(pos, pos.getY() == 1 ? Blocks.STONE : Blocks.AIR);
+        AbstractSiegeEntity cart = onager ? SiegeworksEntities.ONAGER_ENTITY.get().create(helper.getLevel())
+                : SiegeworksEntities.CULVERIN_ENTITY.get().create(helper.getLevel());
+        cart.setPos(helper.absoluteVec(new Vec3(20.5, 2, 8.5))); cart.applyYaw(0);
+        helper.getLevel().addFreshEntity(cart);
+        Horse horse = EntityType.HORSE.create(helper.getLevel());
+        horse.setPos(cart.position()); horse.setTamed(true);
+        helper.getLevel().addFreshEntity(horse);
+        helper.assertTrue(cart.towingController().attachMount(horse), "The new hitch must accept its horse");
+        return new Team(cart, horse);
+    }
+    private static void step(Team team, float heading, double distance) {
+        ArticulatedTowPhysics.tickGravity(team.cart);
+        team.horse.setYRot(heading); team.horse.setYBodyRot(heading);
+        Vec3 motion = ArticulatedTowPhysics.forward(heading).scale(distance).add(0, -.08, 0);
+        team.horse.move(MoverType.SELF, motion);
+        ArticulatedTowPhysics.follow(team.cart, team.horse);
+    }
+    @GameTest(template = "empty")
+    public static void aHorseIsIndependentAndTheTrailerDevelopsItsOwnHeading(GameTestHelper helper) {
+        Team team = team(helper, true);
+        helper.assertTrue(!team.horse.isPassenger() && team.cart.getPassengers().isEmpty(),
+                "The hitch must not use the horse as a passenger");
+        helper.assertTrue(SiegeTowingController.engineFor(team.horse) == team.cart,
+                "The horse must resolve its own linked machine");
+        for (int i = 0; i < 25; i++) step(team, Math.min(45, i * 2), .1);
+        double angle = Math.abs(net.minecraft.util.Mth.wrapDegrees(team.horse.getYRot() - team.cart.getYRot()));
+        helper.assertTrue(angle > 3 && angle < ArticulatedTowPhysics.MAX_JOINT_ANGLE,
+                "The horse and machine must have distinct, bounded headings: " + angle);
+        double separation = team.horse.position().subtract(team.cart.position().add(team.cart.towPivotWorldOffset())).horizontalDistance();
+        helper.assertTrue(Math.abs(separation - ArticulatedTowPhysics.drawbarLength(team.cart)) < .002,
+                "Turning changed the axle-to-hitch distance: " + separation);
+        helper.succeed();
+    }
+    @GameTest(template = "empty")
+    public static void backwardTravelMovesTheTrailerBackwardWithoutTurningItAround(GameTestHelper helper) {
+        Team team = team(helper, false);
+        double startZ = team.cart.getZ();
+        for (int i = 0; i < 25; i++) step(team, 0, -.08);
+        helper.assertTrue(team.cart.getZ() < startZ - .2, "The machine must follow reverse movement");
+        helper.assertTrue(Math.abs(team.cart.getYRot()) < .1, "Reversing turned the machine through 180 degrees");
+        helper.succeed();
+    }
+    @GameTest(template = "empty")
+    public static void aMachineObstacleRestrictsItsHorseEvenWhenTheHorseHasClearance(GameTestHelper helper) {
+        Team team = team(helper, false);
+        for (var pos : BlockPos.betweenClosed(new BlockPos(21, 2, 12), new BlockPos(21, 5, 14)))
+            helper.setBlock(pos, Blocks.NETHER_BRICK_FENCE);
+        double startZ = team.horse.getZ();
+        for (int i = 0; i < 160; i++) step(team, 0, .12);
+        double stoppedZ = team.horse.getZ();
+        for (int i = 0; i < 20; i++) step(team, 0, .12);
+        helper.assertTrue(stoppedZ > startZ + .1 && Math.abs(team.horse.getZ() - stoppedZ) < .02,
+                "The blocked machine let its horse keep walking: " + (team.horse.getZ() - stoppedZ));
+        helper.assertTrue(!helper.getLevel().getBlockCollisions(team.horse,
+                team.horse.getBoundingBox().deflate(.001)).iterator().hasNext(), "The constraint pushed the horse into a block");
+        helper.succeed();
+    }
+    @GameTest(template = "empty")
+    public static void horseAndMachineClimbAOneBlockStepInSequence(GameTestHelper helper) {
+        Team team = team(helper, false);
+        for (var pos : BlockPos.betweenClosed(new BlockPos(1, 2, 20), new BlockPos(38, 2, 37)))
+            helper.setBlock(pos, Blocks.STONE);
+        double ground = team.cart.getY();
+        boolean horseAhead = false;
+        for (int i = 0; i < 200; i++) {
+            step(team, 0, .12);
+            if (team.horse.getY() > ground + .9 && team.cart.getY() < ground + .5) horseAhead = true;
+        }
+        helper.assertTrue(horseAhead && team.cart.getY() > ground + .9,
+                "The horse and machine did not independently climb the step: horse=" + team.horse.position() + " cart=" + team.cart.position());
+        helper.succeed();
+    }
+    @GameTest(template = "empty", timeoutTicks = 45)
+    public static void bothSidesOfTheHitchRestoreAfterSeparateEntityLoads(GameTestHelper helper) {
+        Team team = team(helper, false);
+        CompoundTag cartTag = new CompoundTag(), horseTag = new CompoundTag();
+        team.cart.save(cartTag); team.horse.save(horseTag);
+        team.cart.remove(Entity.RemovalReason.UNLOADED_TO_CHUNK);
+        team.horse.remove(Entity.RemovalReason.UNLOADED_TO_CHUNK);
+        helper.runAfterDelay(3, () -> {
+            var horse = (Horse)EntityType.loadEntityRecursive(horseTag, helper.getLevel(), e -> e);
+            var cart = (AbstractSiegeEntity)EntityType.loadEntityRecursive(cartTag, helper.getLevel(), e -> e);
+            helper.getLevel().addFreshEntity(horse);
+            helper.getLevel().addFreshEntity(cart);
+            cart.towingController().tick();
+            helper.assertTrue(cart.getTowingMount() == horse && SiegeTowingController.engineFor(horse) == cart,
+                    "The independent entities failed to restore their bidirectional link");
+            helper.assertTrue(!horse.isPassenger(), "Loading restored the obsolete passenger relationship");
+            cart.towingController().detachMount();
+            helper.assertTrue(!((DraftTowAttachment)horse).siegeworks$hasTowAttachment() && !cart.isTowed(),
+                    "Unhitching left a stale link on an entity");
+            helper.succeed();
+        });
+    }
+
+    @GameTest(template = "empty", timeoutTicks = 45)
+    public static void legacyPassengerHitchesUpgradeWithoutTurningTheMachine(GameTestHelper helper) {
+        Team initial = team(helper, true);
+        initial.cart.towingController().detachMount();
+        initial.horse.startRiding(initial.cart, true);
+        initial.cart.positionRider(initial.horse);
+        float yaw = initial.cart.collisionTransform().yawDegrees();
+        CompoundTag saved = new CompoundTag();
+        initial.cart.save(saved);
+        initial.horse.remove(Entity.RemovalReason.UNLOADED_TO_CHUNK);
+        initial.cart.remove(Entity.RemovalReason.UNLOADED_TO_CHUNK);
+        helper.runAfterDelay(3, () -> {
+            var cart = (AbstractSiegeEntity)EntityType.loadEntityRecursive(saved, helper.getLevel(), e -> e);
+            helper.getLevel().addFreshEntityWithPassengers(cart);
+            cart.towingController().tick();
+            helper.assertTrue(cart.towingController().articulated() && !cart.getTowingMount().isPassenger(),
+                    "The loaded passenger hitch was not upgraded");
+            helper.assertTrue(Math.abs(net.minecraft.util.Mth.wrapDegrees(cart.collisionTransform().yawDegrees()-yaw)) < .001,
+                    "Upgrading a saved hitch turned the model");
+            helper.succeed();
+        });
+    }
+
+    @GameTest(template = "empty")
+    public static void theDrawbarBoundsVerticalSeparationAndRemovalReleasesBothSides(GameTestHelper helper) {
+        Team team = team(helper, false);
+        Vec3 accepted = ArticulatedTowPhysics.constrain(team.cart, team.horse, new Vec3(0, -20, 0));
+        helper.assertTrue(Math.abs(accepted.y) < ArticulatedTowPhysics.drawbarLength(team.cart),
+                "The hitch allowed a twenty-block vertical separation");
+        team.horse.remove(Entity.RemovalReason.KILLED);
+        helper.assertTrue(!team.cart.isTowed(), "Removing the animal left the machine bound");
+        helper.succeed();
+    }
+}

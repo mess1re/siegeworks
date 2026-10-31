@@ -1083,6 +1083,8 @@ public final class RecruitsCompat {
         if (engineer.getVehicle() instanceof AbstractSiegeEntity direct) {
             return direct;
         }
+        if (engineer.getVehicle() instanceof AbstractHorse horse)
+            return me.mss1r.siegeworks.gameplay.towing.SiegeTowingController.engineFor(horse);
         return engineer.getVehicle() != null
                 && engineer.getVehicle().getVehicle() instanceof AbstractSiegeEntity towed
                 ? towed

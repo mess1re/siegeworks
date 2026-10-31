@@ -5,6 +5,9 @@
   "compatibilityLevel": "JAVA_17",
   "refmap": "siegeworks.refmap.json",
   "mixins": [
+    "ArticulatedDraftMountMixin",
+    "ArticulatedDraftTravelMixin",
+    "ArticulatedTowCollisionMixin",
     "DraftMountControlMixin",
     "DraftMountMovementMixin",
     "LadderTraversalMovementMixin",

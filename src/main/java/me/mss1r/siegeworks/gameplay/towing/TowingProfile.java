@@ -3,7 +3,15 @@ package me.mss1r.siegeworks.gameplay.towing;
 import java.util.List;
 import net.minecraft.world.phys.Vec3;
 
-public record TowingProfile(List<MountSlot> mountSlots, float modelTurnDegrees, Vec3 pivotOffset) {
+public record TowingProfile(List<MountSlot> mountSlots, float modelTurnDegrees, Vec3 pivotOffset, boolean articulated) {
+    public TowingProfile(List<MountSlot> slots, float turn, Vec3 pivot) {
+        this(slots, turn, pivot, false);
+    }
+
+    public TowingProfile withArticulation() {
+        if (mountSlots.size() != 1) throw new IllegalArgumentException("Articulation requires one draft mount");
+        return new TowingProfile(mountSlots, modelTurnDegrees, pivotOffset, true);
+    }
     private static final float DRAWN_FROM_BEHIND = 180.0F;
 
     public TowingProfile {
@@ -60,6 +68,6 @@ public record TowingProfile(List<MountSlot> mountSlots, float modelTurnDegrees, 
 
     public TowingProfile turningAbout(double axleOffset) {
         return new TowingProfile(mountSlots, modelTurnDegrees,
-                new Vec3(0.0D, 0.0D, axleOffset));
+                new Vec3(0.0D, 0.0D, axleOffset), articulated);
     }
 }

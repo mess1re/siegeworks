@@ -20,6 +20,7 @@ public final class SiegeGravityClientProbe {
     private static double previousY = Double.NaN, maximumFallStep;
 
     public static void tick() {
+        boolean articulated = "articulated_gravity".equals(System.getProperty("siegeworks.test.aimSceneEngine"));
         var mc = Minecraft.getInstance();
         var server = mc.getSingleplayerServer();
         if (mc.player == null || mc.level == null || mc.screen != null || server == null) return;
@@ -40,16 +41,28 @@ public final class SiegeGravityClientProbe {
                 level.setDayTime(6000);
                 player.setGameMode(GameType.CREATIVE);
                 player.teleportTo(.5, 112, -2);
-                var siege = SiegeworksEntities.ARCBALLISTA_ENTITY.get().create(level);
+                AbstractSiegeEntity siege = articulated ? SiegeworksEntities.ONAGER_ENTITY.get().create(level)
+                        : SiegeworksEntities.ARCBALLISTA_ENTITY.get().create(level);
                 siege.setPos(.5, 112, .5);
                 siege.applyYaw(0);
                 level.addFreshEntity(siege);
-                player.startRiding(siege, true);
+                if (articulated) {
+                    var horse = net.minecraft.world.entity.EntityType.HORSE.create(level);
+                    horse.setPos(.5,112,7); horse.setTamed(true);
+                    //? if forge {
+                    /*horse.equipSaddle(net.minecraft.sounds.SoundSource.NEUTRAL);
+                    *///?} else {
+                    horse.equipSaddle(new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.SADDLE), null);
+                    //?}
+                    level.addFreshEntity(horse);
+                    if (!siege.towingController().attachMount(horse)) throw new IllegalStateException("Could not hitch the falling team");
+                    player.startRiding(horse, true);
+                } else player.startRiding(siege, true);
                 engineId = siege.getId();
             });
         }
         if (!(mc.level.getEntity(engineId) instanceof AbstractSiegeEntity siege)
-                || mc.player.getVehicle() != siege) return;
+                || mc.player.getVehicle() != (articulated ? siege.getTowingMount() : siege)) return;
         age++;
         mc.player.setXRot(0); mc.player.xRotO = 0;
         double y = siege.getY();
@@ -63,7 +76,8 @@ public final class SiegeGravityClientProbe {
             serverLandingY = engine == null ? Double.NaN : engine.getY();
         });
         if (age == 60) {
-            double seatError = Math.abs(mc.player.getY() - y - siege.getPassengerOffset(mc.player).y);
+            double seatError = articulated ? Math.abs(siege.getTowingMount().getY()-y)
+                    : Math.abs(mc.player.getY() - y - siege.getPassengerOffset(mc.player).y);
             boolean passed = landingTick > 0 && landingTick <= 40 && maximumFallStep > .3
                     && serverLandingY < 101.5 && y < 101.5 && seatError < .01;
             LogUtils.getLogger().info("GRAVITY_CLIENT {} landedAt={} peakFallStep={} serverY={} clientY={} seatError={}",

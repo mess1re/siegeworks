@@ -15,6 +15,10 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
 
 public final class CulverinEntity extends AbstractFieldGunEntity {
+    @Override
+    public me.mss1r.siegeworks.gameplay.towing.TowingProfile towingProfile() {
+        return super.towingProfile().withArticulation();
+    }
     private static final Vec3 DRAFT_MOUNT_OFFSET = new Vec3(0.0D, 0.0D, -5.375D);
     private static final LoadingRequirement[] LOAD_STAGES = createLoadStages(ArtilleryPowderCosts.CULVERIN);
     private static final FieldGunGeometry GEOMETRY = new FieldGunGeometry(
