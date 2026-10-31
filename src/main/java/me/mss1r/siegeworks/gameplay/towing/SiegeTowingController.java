@@ -40,8 +40,23 @@ public final class SiegeTowingController {
     private boolean migrateLegacy;
     private Vec3 lastHorsePosition;
     private Vec3 lastHorseTravel = Vec3.ZERO;
+    private Entity motionOwner;
     private net.minecraft.core.BlockPos lastHorseBlock;
     private int missingMountTicks;
+    private DraftHarnessGeometry clearanceGeometry;
+    private float clearanceScale;
+    private float maximumJointAngle;
+
+    public float maximumJointAngle(AbstractHorse horse) {
+        var geometry = DraftHarnessGeometry.forMount(horse);
+        float scale = DraftHarnessGeometry.scale(horse);
+        if (clearanceGeometry != geometry || clearanceScale != scale) {
+            clearanceGeometry = geometry;
+            clearanceScale = scale;
+            maximumJointAngle = (float)geometry.maximumYaw(siege.towingProfile(), scale);
+        }
+        return maximumJointAngle;
+    }
 
     public boolean articulated() { return siege.articulatedMountUuid() != null; }
     public boolean locallyPredicted() {
@@ -51,6 +66,19 @@ public final class SiegeTowingController {
     }
     public Vec3 lastHorsePosition() { return lastHorsePosition; }
     public Vec3 lastHorseTravel() { return lastHorseTravel; }
+    private void resetMotionHistory(Vec3 position) {
+        lastHorsePosition = position;
+        lastHorseTravel = Vec3.ZERO;
+        motionOwner = null;
+    }
+    public void beginHorseTick(AbstractHorse horse) {
+        Entity owner = horse.getControllingPassenger();
+        if (owner == null) owner = horse;
+        if (motionOwner != owner) {
+            resetMotionHistory(horse.position());
+            motionOwner = owner;
+        }
+    }
     public void acceptHorsePosition(Vec3 position) {
         lastHorseTravel = lastHorsePosition == null ? Vec3.ZERO : position.subtract(lastHorsePosition);
         lastHorsePosition = position;
@@ -70,7 +98,7 @@ public final class SiegeTowingController {
 
     public void load(CompoundTag tag) {
         linkedMount = null;
-        lastHorsePosition = null;
+        resetMotionHistory(null);
         lastHorseBlock = tag.contains("ArticulatedDraftPosition")
                 ? net.minecraft.core.BlockPos.of(tag.getLong("ArticulatedDraftPosition")) : null;
         missingMountTicks = 0;
@@ -117,7 +145,7 @@ public final class SiegeTowingController {
         horse.setDeltaMovement(Vec3.ZERO);
         horse.setYRot(siege.getYRot()); horse.yRotO = siege.getYRot();
         horse.yBodyRot = horse.yBodyRotO = horse.yHeadRot = horse.yHeadRotO = siege.getYRot();
-        lastHorsePosition = horse.position();
+        resetMotionHistory(horse.position());
         lastHorseBlock = horse.blockPosition();
         missingMountTicks = 0;
         return true;
@@ -128,7 +156,7 @@ public final class SiegeTowingController {
         if (horse instanceof DraftTowAttachment link) link.siegeworks$setTowAttachment(null);
         siege.syncArticulatedMount(null, -1);
         linkedMount = null;
-        lastHorsePosition = null;
+        resetMotionHistory(null);
         siege.setCurrentDriveSpeed(0);
     }
 

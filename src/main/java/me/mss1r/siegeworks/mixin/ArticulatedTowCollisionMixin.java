@@ -29,14 +29,6 @@ public abstract class ArticulatedTowCollisionMixin {
                 || otherRoot instanceof AbstractHorse horse2 && horse2 instanceof DraftTowAttachment link2
                 && link2.siegeworks$towedEngine() == selfRoot) cir.setReturnValue(true);
     }
-    @ModifyVariable(method = "move", at = @At("HEAD"), argsOnly = true)
-    private Vec3 siegeworks$draftAcceleration(Vec3 wanted) {
-        if ((Object)this instanceof AbstractHorse horse && horse instanceof DraftTowAttachment link) {
-            var siege = link.siegeworks$towedEngine();
-            if (siege != null) return ArticulatedTowPhysics.limitAcceleration(siege, horse, wanted);
-        }
-        return wanted;
-    }
     @Inject(method = "collide", at = @At("RETURN"), cancellable = true)
     private void siegeworks$cartClearance(Vec3 wanted, CallbackInfoReturnable<Vec3> cir) {
         if ((Object)this instanceof AbstractHorse horse && horse instanceof DraftTowAttachment link) {

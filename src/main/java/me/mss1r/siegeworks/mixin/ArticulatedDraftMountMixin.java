@@ -92,13 +92,21 @@ public abstract class ArticulatedDraftMountMixin implements DraftTowAttachment {
         float yaw = ArticulatedTowPhysics.steer(siege, (AbstractHorse)(Object)this, rotation.y);
         cir.setReturnValue(new Vec2(rotation.x, yaw));
     }
+    @Inject(method = "tick", at = @At("HEAD"))
+    private void siegeworks$beginTowMotion(CallbackInfo ci) {
+        var siege = siegeworks$towedEngine();
+        if (siege != null) siege.towingController().beginHorseTick((AbstractHorse)(Object)this);
+    }
+
     @Inject(method = "tick", at = @At("TAIL"))
     private void siegeworks$finishTow(CallbackInfo ci) {
         var horse = (AbstractHorse)(Object)this;
         var siege = siegeworks$towedEngine();
         if (siege != null) {
-            horse.setYRot(ArticulatedTowPhysics.clampJointYaw(siege.getYRot(), horse.getYRot()));
-            horse.setYBodyRot(ArticulatedTowPhysics.clampJointYaw(siege.getYRot(), horse.yBodyRot));
+            if (!(horse.getControllingPassenger() instanceof Player)) {
+                horse.setYRot(ArticulatedTowPhysics.clampJointYaw(siege, horse, horse.getYRot()));
+                horse.setYBodyRot(ArticulatedTowPhysics.clampJointYaw(siege, horse, horse.yBodyRot));
+            }
             siegeworks$missingTicks = 0;
             siegeworks$cartPosition = siege.blockPosition();
             if (!horse.level().isClientSide || horse.isControlledByLocalInstance())

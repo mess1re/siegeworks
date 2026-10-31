@@ -1247,7 +1247,6 @@ public abstract class AbstractSiegeEntity extends LivingEntity
 
         if (!(this.level() instanceof ServerLevel serverLevel)) {
             if (towing.locallyPredicted()) {
-                ArticulatedTowPhysics.tickGravity(this);
                 aiming.syncClientPitch();
                 return;
             }
@@ -1281,7 +1280,9 @@ public abstract class AbstractSiegeEntity extends LivingEntity
             if (tickCount % UNSTICK_INTERVAL_TICKS == 0) {
                 SiegeTerrainCollision.unstick(this);
             }
-            if (towing.articulated()) ArticulatedTowPhysics.tickGravity(this);
+            if (towing.articulated()) {
+                if (getTowingMount() == null) ArticulatedTowPhysics.tickGravity(this);
+            }
             else SiegeMovementPhysics.updateSiegeVelocity(this);
         }
 

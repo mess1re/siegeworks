@@ -661,7 +661,8 @@ public class OnagerEntity extends AbstractSiegeEntity implements GeoEntity, Sieg
 
     @Override
     public TowingProfile towingProfile() {
-        return TowingProfile.drawnFromBehind(4.25D).turningAbout(18.0D / 16.0D).withArticulation();
+        return TowingProfile.drawnFromBehind(4.25D).turningAbout(18.0D / 16.0D)
+                .withArticulation(new TowingProfile.ShaftGeometry(new Vec3(.5, .5625, 1.4375), new Vec3(-.5, .5625, 1.4375)));
     }
 
     @Override

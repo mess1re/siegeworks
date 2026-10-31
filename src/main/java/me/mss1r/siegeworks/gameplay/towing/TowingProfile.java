@@ -3,14 +3,18 @@ package me.mss1r.siegeworks.gameplay.towing;
 import java.util.List;
 import net.minecraft.world.phys.Vec3;
 
-public record TowingProfile(List<MountSlot> mountSlots, float modelTurnDegrees, Vec3 pivotOffset, boolean articulated) {
+public record TowingProfile(List<MountSlot> mountSlots, float modelTurnDegrees, Vec3 pivotOffset, ShaftGeometry shafts) {
     public TowingProfile(List<MountSlot> slots, float turn, Vec3 pivot) {
-        this(slots, turn, pivot, false);
+        this(slots, turn, pivot, null);
     }
 
-    public TowingProfile withArticulation() {
+    public TowingProfile withArticulation(ShaftGeometry geometry) {
         if (mountSlots.size() != 1) throw new IllegalArgumentException("Articulation requires one draft mount");
-        return new TowingProfile(mountSlots, modelTurnDegrees, pivotOffset, true);
+        return new TowingProfile(mountSlots, modelTurnDegrees, pivotOffset, geometry);
+    }
+    public boolean articulated() { return shafts != null; }
+    public record ShaftGeometry(Vec3 leftBase, Vec3 rightBase) {
+        public Vec3 hinge() { return leftBase.add(rightBase).scale(.5); }
     }
     private static final float DRAWN_FROM_BEHIND = 180.0F;
 
@@ -68,6 +72,6 @@ public record TowingProfile(List<MountSlot> mountSlots, float modelTurnDegrees, 
 
     public TowingProfile turningAbout(double axleOffset) {
         return new TowingProfile(mountSlots, modelTurnDegrees,
-                new Vec3(0.0D, 0.0D, axleOffset), articulated);
+                new Vec3(0.0D, 0.0D, axleOffset), shafts);
     }
 }

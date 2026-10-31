@@ -17,7 +17,11 @@ import net.minecraft.world.phys.Vec3;
 public final class CulverinEntity extends AbstractFieldGunEntity {
     @Override
     public me.mss1r.siegeworks.gameplay.towing.TowingProfile towingProfile() {
-        return super.towingProfile().withArticulation();
+        Vec3 pivot = new Vec3(0, 10.0 / 16, 1.0 / 16);
+        Vec3 left = new Vec3(2.0 / 16, 1.5 / 16, 42.0 / 16).subtract(pivot)
+                .xRot((float)Math.toRadians(GEOMETRY.carriageElevationDegrees())).add(pivot);
+        return super.towingProfile().withArticulation(new me.mss1r.siegeworks.gameplay.towing.TowingProfile.ShaftGeometry(
+                left, new Vec3(-left.x, left.y, left.z)));
     }
     private static final Vec3 DRAFT_MOUNT_OFFSET = new Vec3(0.0D, 0.0D, -5.375D);
     private static final LoadingRequirement[] LOAD_STAGES = createLoadStages(ArtilleryPowderCosts.CULVERIN);

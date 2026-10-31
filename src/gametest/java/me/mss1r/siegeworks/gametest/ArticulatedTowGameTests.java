@@ -37,7 +37,6 @@ public final class ArticulatedTowGameTests {
         return new Team(cart, horse);
     }
     private static void step(Team team, float heading, double distance) {
-        ArticulatedTowPhysics.tickGravity(team.cart);
         heading = ArticulatedTowPhysics.steer(team.cart, team.horse, heading);
         team.horse.setYRot(heading); team.horse.setYBodyRot(heading);
         Vec3 motion = ArticulatedTowPhysics.forward(heading).scale(distance).add(0, -.08, 0);
@@ -51,8 +50,9 @@ public final class ArticulatedTowGameTests {
         Vec3[] before = {rest.leftBase(), rest.rightBase(), rest.leftTip(), rest.rightTip()};
         for (int yaw = -30; yaw <= 30; yaw += 5) {
             for (int rise = -1; rise <= 1; rise++) {
-                Vec3 hitch = new Vec3(0, 1.0625, 4.625).yRot((float)Math.toRadians(yaw)).add(0, rise, 0);
-                TowShaftFrame frame = rest.aimAt(hitch);
+                TowShaftFrame frame = rest.pitched(Math.toRadians(yaw));
+                helper.assertTrue(frame.leftBase().equals(rest.leftBase()) && frame.rightBase().equals(rest.rightBase()),
+                        "The shaft roots moved away from the carriage");
                 Vec3[] after = {frame.leftBase(), frame.rightBase(), frame.leftTip(), frame.rightTip()};
                 for (int a = 0; a < 4; a++) for (int b = a + 1; b < 4; b++)
                     helper.assertTrue(Math.abs(before[a].distanceTo(before[b]) - after[a].distanceTo(after[b])) < 1E-6,
@@ -65,7 +65,7 @@ public final class ArticulatedTowGameTests {
     @GameTest(template = "empty")
     public static void lookingAcrossTheRearSeamDoesNotReverseTheSteeringLock(GameTestHelper helper) {
         Team team = team(helper, true);
-        team.horse.setYRot(ArticulatedTowPhysics.MAX_JOINT_ANGLE);
+        team.horse.setYRot(team.cart.towingController().maximumJointAngle(team.horse));
         float before = ArticulatedTowPhysics.steer(team.cart, team.horse, 179);
         float after = ArticulatedTowPhysics.steer(team.cart, team.horse, 181);
         helper.assertTrue(Math.abs(before - after) < .001 && after > 0,
@@ -73,8 +73,53 @@ public final class ArticulatedTowGameTests {
         float towardLeft = ArticulatedTowPhysics.steer(team.cart, team.horse, -90);
         helper.assertTrue(Math.abs(towardLeft - team.horse.getYRot()) <= team.cart.getSteeringSpeedDegrees(team.horse) + .001,
                 "A sudden look turned the horse faster than the configured steering speed");
-        helper.assertTrue(towardLeft >= -ArticulatedTowPhysics.MAX_JOINT_ANGLE,
+        helper.assertTrue(towardLeft >= -team.cart.towingController().maximumJointAngle(team.horse),
                 "Steering exceeded the shaft articulation limit");
+        helper.succeed();
+    }
+
+    @GameTest(template = "empty")
+    public static void mountingAndRehitchingDoNotInheritRemoteInterpolationVelocity(GameTestHelper helper) {
+        Team team = team(helper, false);
+        var towing = team.cart.towingController();
+        towing.acceptHorsePosition(team.horse.position().add(0, 0, 2));
+        towing.beginHorseTick(team.horse);
+        helper.assertTrue(towing.lastHorseTravel().lengthSqr() == 0 && towing.lastHorsePosition().equals(team.horse.position()),
+                "A new controller inherited network interpolation as velocity");
+        towing.acceptHorsePosition(team.horse.position().add(0, 0, 2));
+        towing.detachMount();
+        helper.assertTrue(towing.attachMount(team.horse) && towing.lastHorseTravel().lengthSqr() == 0,
+                "Rehitching the same horse inherited the previous hitch velocity");
+        helper.succeed();
+    }
+
+    @GameTest(template = "empty")
+    public static void changingDirectionCannotBypassTheLoadedAcceleration(GameTestHelper helper) {
+        Team team = team(helper, false);
+        for (int i = 0; i < 30; i++) step(team, 0, .12);
+        Vec3 previous = team.cart.towingController().lastHorseTravel().multiply(1, 0, 1);
+        Vec3 side = ArticulatedTowPhysics.limitAcceleration(team.cart, team.horse,
+                new Vec3(previous.horizontalDistance(), -.08, 0));
+        double maximum = Math.max(team.cart.getDriveAcceleration(team.horse), team.cart.getDriveDeceleration(team.horse));
+        helper.assertTrue(side.multiply(1, 0, 1).distanceTo(previous) <= maximum + 1E-6,
+                "Sideways input bypassed the hitch acceleration");
+        helper.assertTrue(side.y == -.08, "The horizontal acceleration limiter changed gravity");
+        helper.succeed();
+    }
+
+    @GameTest(template = "empty")
+    public static void turningInsideTheYokeDoesNotRotateTheParkedCarriage(GameTestHelper helper) {
+        Team team = team(helper, true);
+        Vec3 position = team.cart.position();
+        float yaw = team.cart.getYRot();
+        float limit = team.cart.towingController().maximumJointAngle(team.horse);
+        for (int side : new int[]{-1, 1}) {
+            team.horse.setYRot(yaw + side * limit);
+            team.horse.setYBodyRot(team.horse.getYRot());
+            ArticulatedTowPhysics.follow(team.cart, team.horse);
+        }
+        helper.assertTrue(team.cart.position().distanceTo(position) < 1E-4 && Math.abs(team.cart.getYRot() - yaw) < 1E-4,
+                "Turning inside the yoke dragged the parked carriage");
         helper.succeed();
     }
 
@@ -87,9 +132,9 @@ public final class ArticulatedTowGameTests {
                 "The horse must resolve its own linked machine");
         for (int i = 0; i < 25; i++) step(team, Math.min(45, i * 2), .1);
         double angle = Math.abs(net.minecraft.util.Mth.wrapDegrees(team.horse.getYRot() - team.cart.getYRot()));
-        helper.assertTrue(angle > 3 && angle < ArticulatedTowPhysics.MAX_JOINT_ANGLE,
+        helper.assertTrue(angle > 3 && angle < team.cart.towingController().maximumJointAngle(team.horse),
                 "The horse and machine must have distinct, bounded headings: " + angle);
-        double separation = team.horse.position().subtract(team.cart.position().add(team.cart.towPivotWorldOffset())).horizontalDistance();
+        double separation = team.horse.position().distanceTo(ArticulatedTowPhysics.shaftHingeWorld(team.cart));
         helper.assertTrue(Math.abs(separation - ArticulatedTowPhysics.drawbarLength(team.cart)) < .002,
                 "Turning changed the axle-to-hitch distance: " + separation);
         helper.succeed();

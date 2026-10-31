@@ -12,8 +12,6 @@ import net.minecraft.world.phys.Vec3;
 
 /** Ground trailer constraint: the axle rolls towards the hitch, rather than towing the horse in an arc. */
 public final class ArticulatedTowPhysics {
-    // A shaft hitch cannot fold sideways like a freely swivelling trailer coupling.
-    public static final float MAX_JOINT_ANGLE = 30;
     private static final double EPS = 1E-5;
     public record Pose(Vec3 position, float yaw) {}
 
@@ -23,15 +21,17 @@ public final class ArticulatedTowPhysics {
         return new Vec3(-Math.sin(Math.toRadians(yaw)), 0, Math.cos(Math.toRadians(yaw)));
     }
 
-    public static float clampJointYaw(float cartYaw, float horseYaw) {
-        return cartYaw + Mth.clamp(Mth.wrapDegrees(horseYaw - cartYaw), -MAX_JOINT_ANGLE, MAX_JOINT_ANGLE);
+    public static float clampJointYaw(AbstractSiegeEntity cart, AbstractHorse horse, float horseYaw) {
+        float limit = cart.towingController().maximumJointAngle(horse);
+        return cart.getYRot() + Mth.clamp(Mth.wrapDegrees(horseYaw - cart.getYRot()), -limit, limit);
     }
 
     public static float steer(AbstractSiegeEntity cart, AbstractHorse horse, float wantedYaw) {
-        float current = clampJointYaw(cart.getYRot(), horse.getYRot());
+        float limit = cart.towingController().maximumJointAngle(horse);
+        float current = clampJointYaw(cart, horse, horse.getYRot());
         // Unwrap around the horse, so looking across the rear +/-180 seam does not flip the hitch.
         float wantedAngle = Mth.wrapDegrees(current - cart.getYRot()) + Mth.wrapDegrees(wantedYaw - current);
-        float target = cart.getYRot() + Mth.clamp(wantedAngle, -MAX_JOINT_ANGLE, MAX_JOINT_ANGLE);
+        float target = cart.getYRot() + Mth.clamp(wantedAngle, -limit, limit);
         return Mth.approachDegrees(current, target, cart.getSteeringSpeedDegrees(horse));
     }
     private static Vec3 pivot(AbstractSiegeEntity cart, float yaw) {
@@ -39,39 +39,78 @@ public final class ArticulatedTowPhysics {
         return new Vec3(p.x, p.y, -p.z).yRot((float)Math.toRadians(-yaw));
     }
     public static double drawbarLength(AbstractSiegeEntity cart) {
-        Vec3 offset = cart.towingProfile().mountOffset().subtract(cart.towingProfile().pivotOffset());
-        return Math.hypot(offset.x, offset.z);
+        return new Vec3(0, 0, -cart.towingProfile().mountOffset().z).distanceTo(cart.towingProfile().shafts().hinge());
+    }
+    public static Vec3 shaftHingeWorld(AbstractSiegeEntity cart) {
+        return cart.position().add(cart.towingProfile().shafts().hinge().yRot((float)Math.toRadians(-cart.getYRot())));
+    }
+    public static double shaftReach(TowingProfile profile, double rise) {
+        Vec3 hinge = profile.shafts().hinge();
+        double forward = -profile.mountOffset().z - hinge.z;
+        double lengthSq = forward * forward + hinge.y * hinge.y;
+        double vertical = rise - hinge.y;
+        return Math.abs(vertical) >= Math.sqrt(lengthSq) ? Double.NaN : Math.sqrt(lengthSq - vertical * vertical);
+    }
+    public static double shaftPitch(TowingProfile profile, double rise) {
+        Vec3 hinge = profile.shafts().hinge();
+        return Math.atan2(rise - hinge.y, shaftReach(profile, rise))
+                - Math.atan2(-hinge.y, -profile.mountOffset().z - hinge.z);
     }
     public static Pose preview(AbstractSiegeEntity cart, AbstractHorse horse, Vec3 horsePosition) {
         Vec3 axle = cart.position().add(pivot(cart, cart.getYRot()));
         Vec3 toHorse = new Vec3(horsePosition.x - axle.x, 0, horsePosition.z - axle.z);
         if (toHorse.lengthSqr() < 1E-8) return null;
         float yaw = (float)Math.toDegrees(Math.atan2(-toHorse.x, toHorse.z));
-        if (Math.abs(Mth.wrapDegrees(horse.getYRot() - yaw)) > MAX_JOINT_ANGLE + .1) return null;
         Vec3 rootAtAxle = axle.subtract(pivot(cart, yaw));
+        rootAtAxle = new Vec3(rootAtAxle.x, plannedHeight(cart, horse, horsePosition), rootAtAxle.z);
         StructureTransform rotated = transform(cart, rootAtAxle, yaw);
         if (!SiegeTerrainCollision.canOccupy(cart, cart.collisionTransform(), rotated)) return null;
-        double vertical = horsePosition.y - axle.y - cart.towingProfile().mountOffset().y;
-        double length = drawbarLength(cart);
-        if (Math.abs(vertical) > length - .01) return null;
-        double horizontalLength = Math.sqrt(length * length - vertical * vertical);
-        Vec3 wantedRoot = horsePosition.subtract(toHorse.normalize().scale(horizontalLength)).subtract(pivot(cart, yaw));
+        double reach = shaftReach(cart.towingProfile(), horsePosition.y - rootAtAxle.y);
+        if (Double.isNaN(reach)) return null;
+        Vec3 wantedRoot = horsePosition.subtract(toHorse.normalize().scale(cart.towingProfile().shafts().hinge().z + reach));
         Vec3 wanted = new Vec3(wantedRoot.x - rootAtAxle.x, 0, wantedRoot.z - rootAtAxle.z);
         Vec3 allowed = StructureTerrainCollision.clampMotionAt(cart, rotated, wanted);
         if (!sameHorizontal(allowed, wanted)) {
-            Vec3 support = StructureTerrainCollision.clampMotionAt(cart, rotated, new Vec3(0, -.02, 0));
-            if (support.y < -.019) return null;
+            double step = cart.geometryStepHeight();
+            Vec3 support = StructureTerrainCollision.clampMotionAt(cart, rotated, new Vec3(0, -step, 0));
+            // A horse already on the step can partly lift the carriage through its shafts.
+            // It still needs ground within step reach, and a clear landing, to roll onto the obstacle.
+            if (support.y <= -step + EPS) return null;
             Vec3 up = StructureTerrainCollision.clampMotionAt(cart, rotated, new Vec3(0, cart.geometryStepHeight(), 0));
             StructureTransform raised = offset(rotated, up);
-            Vec3 across = StructureTerrainCollision.clampMotionAt(cart, raised, wanted);
-            if (!sameHorizontal(across, wanted)) return null;
+            double raisedReach = shaftReach(cart.towingProfile(), horsePosition.y - raised.y());
+            if (Double.isNaN(raisedReach)) return null;
+            Vec3 raisedTarget = horsePosition.subtract(toHorse.normalize().scale(cart.towingProfile().shafts().hinge().z + raisedReach));
+            Vec3 raisedWanted = new Vec3(raisedTarget.x - rootAtAxle.x, 0, raisedTarget.z - rootAtAxle.z);
+            Vec3 across = StructureTerrainCollision.clampMotionAt(cart, raised, raisedWanted);
+            if (!sameHorizontal(across, raisedWanted)) return null;
             Vec3 down = StructureTerrainCollision.clampMotionAt(cart, offset(raised, across), new Vec3(0, -up.y, 0));
-            allowed = up.add(across).add(down);
+            double landingY = raised.y() + down.y;
+            double landingReach = shaftReach(cart.towingProfile(), horsePosition.y - landingY);
+            if (Double.isNaN(landingReach)) return null;
+            Vec3 landingTarget = horsePosition.subtract(toHorse.normalize().scale(cart.towingProfile().shafts().hinge().z + landingReach));
+            Vec3 landingWanted = new Vec3(landingTarget.x - rootAtAxle.x, 0, landingTarget.z - rootAtAxle.z);
+            Vec3 landingAcross = StructureTerrainCollision.clampMotionAt(cart, offset(rotated, up.add(down)), landingWanted);
+            if (!sameHorizontal(landingAcross, landingWanted)) return null;
+            allowed = up.add(landingAcross).add(down);
         }
         return new Pose(rootAtAxle.add(allowed), yaw);
     }
     private static boolean sameHorizontal(Vec3 a, Vec3 b) {
         return Math.abs(a.x - b.x) < EPS && Math.abs(a.z - b.z) < EPS;
+    }
+    private static boolean supported(AbstractSiegeEntity cart) {
+        return StructureTerrainCollision.clampMotionAt(cart, cart.collisionTransform(), new Vec3(0, -.02, 0)).y > -.019;
+    }
+
+    private static double plannedHeight(AbstractSiegeEntity cart, AbstractHorse horse, Vec3 horsePosition) {
+        Vec3 previous = cart.towingController().lastHorsePosition();
+        double horseFall = previous == null ? 0 : horsePosition.y - previous.y;
+        // A ridden animal is simulated by its client. Advance the airborne carriage with the
+        // same received fall step, rather than a second gravity clock fighting vehicle packets.
+        double wanted = !supported(cart) && !horse.onGround() && horseFall <= EPS
+                ? Math.min(0, horseFall) : Math.min(0, cart.getDeltaMovement().y - .08);
+        return cart.getY() + StructureTerrainCollision.clampMotionAt(cart, cart.collisionTransform(), new Vec3(0, wanted, 0)).y;
     }
     private static StructureTransform transform(AbstractSiegeEntity cart, Vec3 pos, float yaw) {
         return new StructureTransform(pos.x, pos.y, pos.z, yaw + cart.towedModelTurnDegrees());
@@ -82,11 +121,18 @@ public final class ArticulatedTowPhysics {
     public static Vec3 limitAcceleration(AbstractSiegeEntity cart, AbstractHorse horse, Vec3 wanted) {
         if (horse.level().isClientSide && !horse.isControlledByLocalInstance()) return wanted;
         double speed = wanted.horizontalDistance();
-        if (speed < EPS) return wanted;
-        double previous = cart.towingController().lastHorseTravel().horizontalDistance();
-        double maximum = Math.min(cart.getVelocity(horse), previous + cart.getDriveAcceleration(horse));
-        double ratio = Math.min(1, Math.max(0, maximum) / speed);
-        return new Vec3(wanted.x * ratio, wanted.y, wanted.z * ratio);
+        double ratio = speed < EPS ? 1 : Math.min(1, cart.getVelocity(horse) / speed);
+        Vec3 target = new Vec3(wanted.x * ratio, 0, wanted.z * ratio);
+        Vec3 previous = cart.towingController().lastHorseTravel().multiply(1, 0, 1);
+        if (previous.lengthSqr() > cart.getVelocity(horse) * cart.getVelocity(horse))
+            previous = previous.normalize().scale(cart.getVelocity(horse));
+        Vec3 change = target.subtract(previous);
+        double rate = target.lengthSqr() < previous.lengthSqr()
+                ? cart.getDriveDeceleration(horse) : cart.getDriveAcceleration(horse);
+        // Bound changes of direction too: a magnitude-only cap allows instant sideways impulses from A/D.
+        double amount = change.length();
+        Vec3 result = amount <= rate ? target : previous.add(change.scale(rate / amount));
+        return new Vec3(result.x, wanted.y, result.z);
     }
     public static Vec3 constrain(AbstractSiegeEntity cart, AbstractHorse horse, Vec3 wanted) {
         if (horse.level().isClientSide && !horse.isControlledByLocalInstance()) return wanted;
@@ -105,11 +151,13 @@ public final class ArticulatedTowPhysics {
     public static void follow(AbstractSiegeEntity cart, AbstractHorse horse) {
         Vec3 previousHorse = cart.towingController().lastHorsePosition();
         if (previousHorse == null) previousHorse = horse.position();
-        Vec3 link = horse.position().subtract(cart.position().add(pivot(cart, cart.getYRot())));
-        float linkYaw = (float)Math.toDegrees(Math.atan2(-link.x, link.z));
+        Vec3 link = horse.position().subtract(shaftHingeWorld(cart));
+        Vec3 direction = horse.position().subtract(cart.position());
+        float linkYaw = (float)Math.toDegrees(Math.atan2(-direction.x, direction.z));
         if (previousHorse.distanceToSqr(horse.position()) < EPS*EPS
                 && Math.abs(link.length()-drawbarLength(cart)) < EPS
-                && Math.abs(Mth.wrapDegrees(linkYaw-cart.getYRot())) < .001F) {
+                && Math.abs(Mth.wrapDegrees(linkYaw-cart.getYRot())) < .001F
+                && (supported(cart) || !horse.onGround())) {
             cart.setCurrentDriveSpeed(0);
             cart.towingController().acceptHorsePosition(horse.position());
             return;
@@ -129,21 +177,12 @@ public final class ArticulatedTowPhysics {
             StructureMotionSystem.tickStructure(cart);
         }
         Vec3 travel = cart.position().subtract(before);
+        cart.setDeltaMovement(travel);
         cart.setCurrentDriveSpeed(travel.dot(forward(cart.getYRot())));
         cart.towingController().acceptHorsePosition(horse.position());
     }
     public static void tickGravity(AbstractSiegeEntity cart) {
         double wantedY = cart.getDeltaMovement().y - .08;
-        AbstractHorse horse = cart.getTowingMount();
-        if (horse != null) {
-            Vec3 axle = cart.position().add(pivot(cart, cart.getYRot()));
-            double horizontal = horse.position().subtract(axle).horizontalDistance();
-            double length = drawbarLength(cart);
-            double verticalRoom = Math.sqrt(Math.max(0, length * length - horizontal * horizontal));
-            // The animal and axle can change height independently, within the physical link length.
-            wantedY = Math.max(wantedY, horse.getY() - axle.y - verticalRoom);
-            wantedY = Math.min(0, wantedY);
-        }
         Vec3 allowed = SiegeTerrainCollision.clampMovement(cart, new Vec3(0, wantedY, 0));
         cart.setDeltaMovement(allowed);
         cart.move(MoverType.SELF, allowed);

@@ -422,6 +422,11 @@ public final class AimClientProbe {
     *///?} else {
     public static void frame(RenderFrameEvent.Post event) {
     //?}
+        if (Boolean.getBoolean("siegeworks.test.aimScene")
+                && "articulated_scene".equals(System.getProperty("siegeworks.test.aimSceneEngine"))) {
+            ArticulatedTowClientProbe.frame();
+            return;
+        }
         if (!Boolean.getBoolean("siegeworks.test.aimScene") || ticks == 0) return;
         var camera = Minecraft.getInstance().gameRenderer.getMainCamera();
         long now = System.nanoTime();

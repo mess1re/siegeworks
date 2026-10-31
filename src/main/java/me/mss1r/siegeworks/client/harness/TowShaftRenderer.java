@@ -5,6 +5,11 @@ import me.mss1r.siegeworks.Siegeworks;
 import me.mss1r.siegeworks.client.rope.RopeRenderer;
 import me.mss1r.siegeworks.client.rope.SiegeRopeAnchors;
 import me.mss1r.siegeworks.gameplay.towing.TowShaftFrame;
+import me.mss1r.siegeworks.gameplay.towing.ArticulatedTowPhysics;
+import me.mss1r.siegeworks.gameplay.towing.DraftHarnessGeometry;
+import com.mojang.math.Axis;
+import net.minecraft.client.renderer.RenderType;
+import net.minecraft.client.renderer.texture.OverlayTexture;
 import me.mss1r.siegeworks.platform.MinecraftVersionCompat;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.resources.ResourceLocation;
@@ -17,46 +22,38 @@ import java.util.Optional;
 public final class TowShaftRenderer {
     private static final ResourceLocation SHAFT_TEXTURE =
             MinecraftVersionCompat.id(Siegeworks.MOD_ID, "textures/entity/tow_shaft.png");
-    private static final ResourceLocation LASHING_TEXTURE =
-            MinecraftVersionCompat.id(Siegeworks.MOD_ID, "textures/entity/rope.png");
 
-    private static final float SHAFT_WIDTH = 1.5F / 16.0F;
+    private static final float SHAFT_WIDTH = (float)TowShaftFrame.WIDTH;
 
     private TowShaftRenderer() {
     }
 
-    public static void renderArticulated(PoseStack pose, MultiBufferSource buffer, GeoModel<?> model,
-                                        String leftName, String rightName,
+    public static void renderArticulated(PoseStack pose, MultiBufferSource buffer,
                                         me.mss1r.siegeworks.entity.base.AbstractSiegeEntity cart,
                                         LivingEntity mount, float partial, int light) {
-        var left = SiegeRopeAnchors.modelPosition(model, leftName);
-        var right = SiegeRopeAnchors.modelPosition(model, rightName);
-        if (left.isEmpty() || right.isEmpty()) return;
-        float cartYaw = net.minecraft.util.Mth.rotLerp(partial, cart.yBodyRotO, cart.yBodyRot);
-        float horseYaw = net.minecraft.util.Mth.rotLerp(partial, mount.yBodyRotO, mount.yBodyRot);
-        Vec3 horsePos = mount.getPosition(partial);
-        Vec3 cartPos = cart.getPosition(partial);
-        var harness = MountHarness.forMount(mount);
-        float scale = MountHarness.mountScale(mount);
-        Vec3 a = articulatedAnchor(harness.leftAnchor().scale(scale), horsePos, horseYaw, cartPos, cartYaw);
-        Vec3 b = articulatedAnchor(harness.rightAnchor().scale(scale), horsePos, horseYaw, cartPos, cartYaw);
         var profile = cart.towingProfile();
-        TowShaftFrame frame = new TowShaftFrame(left.get(), right.get(),
-                harnessAnchor(harness.leftAnchor().scale(scale), profile.mountOffset(), profile.modelTurnDegrees()),
-                harnessAnchor(harness.rightAnchor().scale(scale), profile.mountOffset(), profile.modelTurnDegrees()))
-                .aimAt(a.add(b).scale(.5));
-        draw(pose, buffer, frame.leftBase(), frame.leftTip(), light);
-        draw(pose, buffer, frame.rightBase(), frame.rightTip(), light);
-        // The wooden frame keeps its dimensions; the bindings allow the harness to turn inside it.
-        drawLashing(pose, buffer, frame.leftTip(), a, light);
-        drawLashing(pose, buffer, frame.rightTip(), b, light);
-    }
-
-    public static Vec3 articulatedAnchor(Vec3 anchor, Vec3 horsePosition, float horseYaw,
-                                          Vec3 cartPosition, float cartYaw) {
-        Vec3 world = new Vec3(-anchor.x, anchor.y, -anchor.z)
-                .yRot((float)Math.toRadians(-horseYaw)).add(horsePosition);
-        return world.subtract(cartPosition).yRot((float)Math.toRadians(cartYaw));
+        var harness = MountHarness.forMount(mount);
+        var dimensions = DraftHarnessGeometry.forMount(mount);
+        float scale = MountHarness.mountScale(mount);
+        TowShaftFrame rest = dimensions.frame(profile, scale);
+        Vec3 hinge = profile.shafts().hinge();
+        double rise = mount.getPosition(partial).y - cart.getPosition(partial).y;
+        double pitch = ArticulatedTowPhysics.shaftPitch(profile, rise);
+        if (!Double.isFinite(pitch)) return;
+        // One transform owns both shafts and the yoke. The animal turns inside this frame.
+        pose.pushPose();
+        pose.translate(hinge.x, hinge.y, hinge.z);
+        pose.mulPose(Axis.XP.rotation((float)-pitch));
+        pose.translate(-hinge.x, -hinge.y, -hinge.z);
+        draw(pose, buffer, rest.leftBase(), rest.leftTip(), light);
+        draw(pose, buffer, rest.rightBase(), rest.rightTip(), light);
+        pose.pushPose();
+        pose.translate(0, 1.5 * scale, -profile.mountOffset().z);
+        pose.scale(scale, -scale, -scale);
+        harness.model().render(pose, buffer.getBuffer(RenderType.entityCutoutNoCull(harness.texture())),
+                light, OverlayTexture.NO_OVERLAY);
+        pose.popPose();
+        pose.popPose();
     }
 
     public static void render(PoseStack poseStack, MultiBufferSource bufferSource, GeoModel<?> model,
@@ -91,12 +88,6 @@ public final class TowShaftRenderer {
                              Vec3 start, Vec3 end, int packedLight) {
         RopeRenderer.render(poseStack, bufferSource, SHAFT_TEXTURE, start, end,
                 start.distanceTo(end), packedLight, SHAFT_WIDTH);
-    }
-
-    private static void drawLashing(PoseStack poseStack, MultiBufferSource bufferSource,
-                                    Vec3 start, Vec3 end, int packedLight) {
-        RopeRenderer.render(poseStack, bufferSource, LASHING_TEXTURE, start, end,
-                start.distanceTo(end), packedLight, .5F / 16);
     }
 
     private static Vec3 harnessAnchor(Vec3 harnessLocal, Vec3 mountOffset,

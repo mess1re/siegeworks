@@ -21,7 +21,7 @@ public class HarnessLayer<T extends AbstractHorse, M extends EntityModel<T>> ext
                        float limbSwing, float limbSwingAmount, float partialTick, float ageInTicks,
                        float netHeadYaw, float headPitch) {
         AbstractSiegeEntity siege = me.mss1r.siegeworks.gameplay.towing.SiegeTowingController.engineFor(mount);
-        if (siege == null || !siege.isTowed()) {
+        if (siege == null || !siege.isTowed() || siege.towingController().articulated()) {
             return;
         }
 
