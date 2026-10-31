@@ -12,7 +12,8 @@ import net.minecraft.world.phys.Vec3;
 
 /** Ground trailer constraint: the axle rolls towards the hitch, rather than towing the horse in an arc. */
 public final class ArticulatedTowPhysics {
-    public static final float MAX_JOINT_ANGLE = 75;
+    // A shaft hitch cannot fold sideways like a freely swivelling trailer coupling.
+    public static final float MAX_JOINT_ANGLE = 30;
     private static final double EPS = 1E-5;
     public record Pose(Vec3 position, float yaw) {}
 
@@ -20,6 +21,18 @@ public final class ArticulatedTowPhysics {
 
     public static Vec3 forward(float yaw) {
         return new Vec3(-Math.sin(Math.toRadians(yaw)), 0, Math.cos(Math.toRadians(yaw)));
+    }
+
+    public static float clampJointYaw(float cartYaw, float horseYaw) {
+        return cartYaw + Mth.clamp(Mth.wrapDegrees(horseYaw - cartYaw), -MAX_JOINT_ANGLE, MAX_JOINT_ANGLE);
+    }
+
+    public static float steer(AbstractSiegeEntity cart, AbstractHorse horse, float wantedYaw) {
+        float current = clampJointYaw(cart.getYRot(), horse.getYRot());
+        // Unwrap around the horse, so looking across the rear +/-180 seam does not flip the hitch.
+        float wantedAngle = Mth.wrapDegrees(current - cart.getYRot()) + Mth.wrapDegrees(wantedYaw - current);
+        float target = cart.getYRot() + Mth.clamp(wantedAngle, -MAX_JOINT_ANGLE, MAX_JOINT_ANGLE);
+        return Mth.approachDegrees(current, target, cart.getSteeringSpeedDegrees(horse));
     }
     private static Vec3 pivot(AbstractSiegeEntity cart, float yaw) {
         Vec3 p = cart.towingProfile().pivotOffset();

@@ -4,6 +4,7 @@ import com.mojang.blaze3d.vertex.PoseStack;
 import me.mss1r.siegeworks.Siegeworks;
 import me.mss1r.siegeworks.client.rope.RopeRenderer;
 import me.mss1r.siegeworks.client.rope.SiegeRopeAnchors;
+import me.mss1r.siegeworks.gameplay.towing.TowShaftFrame;
 import me.mss1r.siegeworks.platform.MinecraftVersionCompat;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.resources.ResourceLocation;
@@ -16,6 +17,8 @@ import java.util.Optional;
 public final class TowShaftRenderer {
     private static final ResourceLocation SHAFT_TEXTURE =
             MinecraftVersionCompat.id(Siegeworks.MOD_ID, "textures/entity/tow_shaft.png");
+    private static final ResourceLocation LASHING_TEXTURE =
+            MinecraftVersionCompat.id(Siegeworks.MOD_ID, "textures/entity/rope.png");
 
     private static final float SHAFT_WIDTH = 1.5F / 16.0F;
 
@@ -37,8 +40,16 @@ public final class TowShaftRenderer {
         float scale = MountHarness.mountScale(mount);
         Vec3 a = articulatedAnchor(harness.leftAnchor().scale(scale), horsePos, horseYaw, cartPos, cartYaw);
         Vec3 b = articulatedAnchor(harness.rightAnchor().scale(scale), horsePos, horseYaw, cartPos, cartYaw);
-        draw(pose, buffer, left.get(), a, light);
-        draw(pose, buffer, right.get(), b, light);
+        var profile = cart.towingProfile();
+        TowShaftFrame frame = new TowShaftFrame(left.get(), right.get(),
+                harnessAnchor(harness.leftAnchor().scale(scale), profile.mountOffset(), profile.modelTurnDegrees()),
+                harnessAnchor(harness.rightAnchor().scale(scale), profile.mountOffset(), profile.modelTurnDegrees()))
+                .aimAt(a.add(b).scale(.5));
+        draw(pose, buffer, frame.leftBase(), frame.leftTip(), light);
+        draw(pose, buffer, frame.rightBase(), frame.rightTip(), light);
+        // The wooden frame keeps its dimensions; the bindings allow the harness to turn inside it.
+        drawLashing(pose, buffer, frame.leftTip(), a, light);
+        drawLashing(pose, buffer, frame.rightTip(), b, light);
     }
 
     public static Vec3 articulatedAnchor(Vec3 anchor, Vec3 horsePosition, float horseYaw,
@@ -80,6 +91,12 @@ public final class TowShaftRenderer {
                              Vec3 start, Vec3 end, int packedLight) {
         RopeRenderer.render(poseStack, bufferSource, SHAFT_TEXTURE, start, end,
                 start.distanceTo(end), packedLight, SHAFT_WIDTH);
+    }
+
+    private static void drawLashing(PoseStack poseStack, MultiBufferSource bufferSource,
+                                    Vec3 start, Vec3 end, int packedLight) {
+        RopeRenderer.render(poseStack, bufferSource, LASHING_TEXTURE, start, end,
+                start.distanceTo(end), packedLight, .5F / 16);
     }
 
     private static Vec3 harnessAnchor(Vec3 harnessLocal, Vec3 mountOffset,

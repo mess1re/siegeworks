@@ -38,11 +38,46 @@ public final class ArticulatedTowGameTests {
     }
     private static void step(Team team, float heading, double distance) {
         ArticulatedTowPhysics.tickGravity(team.cart);
+        heading = ArticulatedTowPhysics.steer(team.cart, team.horse, heading);
         team.horse.setYRot(heading); team.horse.setYBodyRot(heading);
         Vec3 motion = ArticulatedTowPhysics.forward(heading).scale(distance).add(0, -.08, 0);
         team.horse.move(MoverType.SELF, motion);
         ArticulatedTowPhysics.follow(team.cart, team.horse);
     }
+    @GameTest(template = "empty")
+    public static void shaftsKeepTheirLengthsAndSpacingWhenTheHarnessTurns(GameTestHelper helper) {
+        TowShaftFrame rest = new TowShaftFrame(new Vec3(.5, .5625, 1.4375), new Vec3(-.5, .5625, 1.4375),
+                new Vec3(.4375, 1.0625, 4.625), new Vec3(-.4375, 1.0625, 4.625));
+        Vec3[] before = {rest.leftBase(), rest.rightBase(), rest.leftTip(), rest.rightTip()};
+        for (int yaw = -30; yaw <= 30; yaw += 5) {
+            for (int rise = -1; rise <= 1; rise++) {
+                Vec3 hitch = new Vec3(0, 1.0625, 4.625).yRot((float)Math.toRadians(yaw)).add(0, rise, 0);
+                TowShaftFrame frame = rest.aimAt(hitch);
+                Vec3[] after = {frame.leftBase(), frame.rightBase(), frame.leftTip(), frame.rightTip()};
+                for (int a = 0; a < 4; a++) for (int b = a + 1; b < 4; b++)
+                    helper.assertTrue(Math.abs(before[a].distanceTo(before[b]) - after[a].distanceTo(after[b])) < 1E-6,
+                            "Turning or climbing stretched or crossed the shaft frame");
+            }
+        }
+        helper.succeed();
+    }
+
+    @GameTest(template = "empty")
+    public static void lookingAcrossTheRearSeamDoesNotReverseTheSteeringLock(GameTestHelper helper) {
+        Team team = team(helper, true);
+        team.horse.setYRot(ArticulatedTowPhysics.MAX_JOINT_ANGLE);
+        float before = ArticulatedTowPhysics.steer(team.cart, team.horse, 179);
+        float after = ArticulatedTowPhysics.steer(team.cart, team.horse, 181);
+        helper.assertTrue(Math.abs(before - after) < .001 && after > 0,
+                "Crossing the rear camera seam reversed the shafts");
+        float towardLeft = ArticulatedTowPhysics.steer(team.cart, team.horse, -90);
+        helper.assertTrue(Math.abs(towardLeft - team.horse.getYRot()) <= team.cart.getSteeringSpeedDegrees(team.horse) + .001,
+                "A sudden look turned the horse faster than the configured steering speed");
+        helper.assertTrue(towardLeft >= -ArticulatedTowPhysics.MAX_JOINT_ANGLE,
+                "Steering exceeded the shaft articulation limit");
+        helper.succeed();
+    }
+
     @GameTest(template = "empty")
     public static void aHorseIsIndependentAndTheTrailerDevelopsItsOwnHeading(GameTestHelper helper) {
         Team team = team(helper, true);

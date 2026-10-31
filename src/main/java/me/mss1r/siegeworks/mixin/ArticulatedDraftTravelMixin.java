@@ -1,7 +1,6 @@
 package me.mss1r.siegeworks.mixin;
 
 import me.mss1r.siegeworks.gameplay.towing.*;
-import net.minecraft.util.Mth;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.animal.horse.AbstractHorse;
 import net.minecraft.world.entity.player.Player;
@@ -19,8 +18,7 @@ public abstract class ArticulatedDraftTravelMixin {
         if (cart != null && horse.getFirstPassenger() instanceof Player) return input;
         if (cart != null && horse.getFirstPassenger() instanceof LivingEntity && !horse.level().isClientSide) {
             float yaw = horse.getYRot() - cart.getMovementInputSteering() * cart.getSteeringSpeedDegrees(horse);
-            yaw = cart.getYRot() + Mth.clamp(Mth.wrapDegrees(yaw-cart.getYRot()),
-                    -ArticulatedTowPhysics.MAX_JOINT_ANGLE, ArticulatedTowPhysics.MAX_JOINT_ANGLE);
+            yaw = ArticulatedTowPhysics.clampJointYaw(cart.getYRot(), yaw);
             horse.setYRot(yaw); horse.setYBodyRot(yaw);
             horse.setSpeed((float)cart.getVelocity(horse));
             return new Vec3(0, input.y, cart.getMovementInputForward());

@@ -18,7 +18,7 @@ public final class ArticulatedTowClientProbe {
     private static volatile int engineId = -1;
     private static boolean started, switching = true;
     private static int index, age, failures, moving;
-    private static double maximumAngle, maximumHitchError, distance, previousZ;
+    private static double maximumAngle, maximumBodyAngle, maximumHitchError, distance, previousZ;
 
     public static void tick() {
         var mc = Minecraft.getInstance();
@@ -28,7 +28,7 @@ public final class ArticulatedTowClientProbe {
                 || !(cart.getTowingMount() instanceof Horse horse)) return;
         if (switching) {
             switching = false; age = failures = moving = 0;
-            maximumAngle = maximumHitchError = distance = 0; previousZ = cart.getZ();
+            maximumAngle = maximumBodyAngle = maximumHitchError = distance = 0; previousZ = cart.getZ();
         }
         age++;
         if (age == 15) mc.getSingleplayerServer().execute(() -> {
@@ -38,12 +38,17 @@ public final class ArticulatedTowClientProbe {
         mc.options.keyUp.setDown(age >= 30 && age < 110);
         mc.options.keyDown.setDown(age >= 140 && age < 180);
         float yaw = age < 55 ? 0 : Math.min(55, (age-55)*1.5F);
+        if (age >= 110 && age < 140) yaw = cart.getYRot() + (age < 125 ? 179 : 181);
         mc.player.setYRot(yaw); mc.player.yRotO = yaw;
-        mc.player.setXRot(20); mc.player.xRotO = 20;
-        mc.options.setCameraType(age >= 99 && age <= 101 ? CameraType.THIRD_PERSON_FRONT : CameraType.THIRD_PERSON_BACK);
+        boolean capture = age >= 99 && age <= 101 || age >= 124 && age <= 126;
+        float pitch = capture ? -65 : 20;
+        mc.player.setXRot(pitch); mc.player.xRotO = pitch;
+        mc.options.setCameraType(capture ? CameraType.THIRD_PERSON_FRONT : CameraType.THIRD_PERSON_BACK);
         if (age > 35 && age < 180) {
             double angle = Math.abs(net.minecraft.util.Mth.wrapDegrees(horse.getYRot() - cart.getYRot()));
             maximumAngle = Math.max(maximumAngle, angle);
+            maximumBodyAngle = Math.max(maximumBodyAngle,
+                    Math.abs(net.minecraft.util.Mth.wrapDegrees(horse.yBodyRot - cart.yBodyRot)));
             double hitch = horse.position().subtract(cart.position().add(cart.towPivotWorldOffset())).horizontalDistance();
             maximumHitchError = Math.max(maximumHitchError, Math.abs(hitch-ArticulatedTowPhysics.drawbarLength(cart)));
             if (horse.isPassenger() || SiegeTowingController.engineFor(horse) != cart) failures++;
@@ -52,14 +57,16 @@ public final class ArticulatedTowClientProbe {
             if (step > .001) moving++;
         }
         previousZ = cart.getZ();
-        if (age == 100) net.minecraft.client.Screenshot.grab(mc.gameDirectory,
-                "articulated-" + index + ".png", mc.getMainRenderTarget(), m -> {});
+        if (age == 100 || age == 125) net.minecraft.client.Screenshot.grab(mc.gameDirectory,
+                "articulated-" + index + "-" + age + ".png", mc.getMainRenderTarget(), m -> {});
         if (age != 200) return;
         mc.options.keyUp.setDown(false); mc.options.keyDown.setDown(false);
-        if (maximumAngle < 3 || maximumAngle > 76 || maximumHitchError > .03 || moving < 40 || distance < 1) failures++;
-        LogUtils.getLogger().info("ARTICULATED_CLIENT {} type={} failures={} angle={} hitchError={} moving={} distance={}",
+        if (maximumAngle < 3 || maximumAngle > ArticulatedTowPhysics.MAX_JOINT_ANGLE + .2
+                || maximumBodyAngle > ArticulatedTowPhysics.MAX_JOINT_ANGLE + .2
+                || maximumHitchError > .03 || moving < 40 || distance < 1) failures++;
+        LogUtils.getLogger().info("ARTICULATED_CLIENT {} type={} failures={} angle={} bodyAngle={} hitchError={} moving={} distance={}",
                 failures == 0 ? "PASS" : "FAIL", index == 0 ? "onager" : "culverin", failures,
-                maximumAngle, maximumHitchError, moving, distance);
+                maximumAngle, maximumBodyAngle, maximumHitchError, moving, distance);
         if (++index == 2) { mc.stop(); return; }
         prepare();
     }

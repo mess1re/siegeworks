@@ -8,7 +8,6 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.syncher.*;
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.util.Mth;
 import net.minecraft.world.entity.animal.horse.AbstractHorse;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
@@ -90,8 +89,7 @@ public abstract class ArticulatedDraftMountMixin implements DraftTowAttachment {
         var siege = siegeworks$towedEngine();
         if (siege == null) return;
         var rotation = cir.getReturnValue();
-        float yaw = siege.getYRot() + Mth.clamp(Mth.wrapDegrees(rotation.y - siege.getYRot()),
-                -ArticulatedTowPhysics.MAX_JOINT_ANGLE, ArticulatedTowPhysics.MAX_JOINT_ANGLE);
+        float yaw = ArticulatedTowPhysics.steer(siege, (AbstractHorse)(Object)this, rotation.y);
         cir.setReturnValue(new Vec2(rotation.x, yaw));
     }
     @Inject(method = "tick", at = @At("TAIL"))
@@ -99,9 +97,8 @@ public abstract class ArticulatedDraftMountMixin implements DraftTowAttachment {
         var horse = (AbstractHorse)(Object)this;
         var siege = siegeworks$towedEngine();
         if (siege != null) {
-            float yaw = siege.getYRot() + Mth.clamp(Mth.wrapDegrees(horse.getYRot()-siege.getYRot()),
-                    -ArticulatedTowPhysics.MAX_JOINT_ANGLE, ArticulatedTowPhysics.MAX_JOINT_ANGLE);
-            horse.setYRot(yaw);
+            horse.setYRot(ArticulatedTowPhysics.clampJointYaw(siege.getYRot(), horse.getYRot()));
+            horse.setYBodyRot(ArticulatedTowPhysics.clampJointYaw(siege.getYRot(), horse.yBodyRot));
             siegeworks$missingTicks = 0;
             siegeworks$cartPosition = siege.blockPosition();
             if (!horse.level().isClientSide || horse.isControlledByLocalInstance())
