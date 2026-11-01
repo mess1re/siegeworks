@@ -17,7 +17,7 @@ import net.minecraft.world.phys.*;
 public final class ArticulatedTowClientProbe {
     private static volatile int engineId = -1;
     private static boolean started, switching = true;
-    private static int index, age, failures, moving;
+    private static int index, age, failures, moving, frozenInterpolationTicks;
     private static int diagnosticTicks;
     private static Vec3 previousHorsePosition, previousHorseVelocity;
     private static double maximumAcceleration;
@@ -32,14 +32,14 @@ public final class ArticulatedTowClientProbe {
             LogUtils.getLogger().info("ARTICULATED_PROGRESS age={} index={} screen={} engine={} mount={}", age, index,
                     mc.screen == null ? "none" : mc.screen.getClass().getSimpleName(), entity,
                     entity instanceof AbstractSiegeEntity siege ? siege.getTowingMount() : null);
-            if (diagnosticTicks >= 1200) throw new IllegalStateException("Articulated scene did not complete");
+            if (diagnosticTicks >= 1800) throw new IllegalStateException("Articulated scene did not complete");
         }
         if (mc.player == null || mc.level == null || mc.screen != null || mc.getSingleplayerServer() == null) return;
         if (!started) { started = true; mc.options.pauseOnLostFocus = false; prepare(); }
         if (!(mc.level.getEntity(engineId) instanceof AbstractSiegeEntity cart)
                 || !(cart.getTowingMount() instanceof Horse horse)) return;
         if (switching) {
-            switching = false; age = failures = moving = 0;
+            switching = false; age = failures = moving = frozenInterpolationTicks = 0;
             maximumAngle = maximumBodyAngle = maximumHitchError = distance = maximumAcceleration = 0;
             previousHorsePosition = previousHorseVelocity = null; previousZ = cart.getZ();
             if (index < 2 && !HarnessPlacementClientProbe.verify(cart)) failures++;
@@ -70,6 +70,7 @@ public final class ArticulatedTowClientProbe {
             maximumHitchError = Math.max(maximumHitchError, Math.abs(hitch-ArticulatedTowPhysics.drawbarLength(cart)));
             if (horse.isPassenger() || SiegeTowingController.engineFor(horse) != cart) failures++;
             double step = Math.abs(cart.getZ()-previousZ);
+            if (step > .02 && cart.position().subtract(new Vec3(cart.xOld, cart.yOld, cart.zOld)).horizontalDistance() < .001) frozenInterpolationTicks++;
             distance += step;
             if (step > .001) moving++;
         }
@@ -88,12 +89,12 @@ public final class ArticulatedTowClientProbe {
         mc.options.keyLeft.setDown(false); mc.options.keyRight.setDown(false);
         if (maximumAngle < 3 || maximumAngle > cart.towingController().maximumJointAngle(horse) + .6
                 || maximumBodyAngle > cart.towingController().maximumJointAngle(horse) + .6
-                || maximumHitchError > .03 || moving < 40 || distance < 1
+                || maximumHitchError > .03 || moving < 40 || distance < 1 || frozenInterpolationTicks > 0
                 || maximumAcceleration > Math.max(cart.getDriveAcceleration(horse), cart.getDriveDeceleration(horse)) + .001) failures++;
-        LogUtils.getLogger().info("ARTICULATED_CLIENT {} type={} failures={} angle={} bodyAngle={} hitchError={} moving={} distance={} acceleration={}",
-                failures == 0 ? "PASS" : "FAIL", index == 0 ? "onager" : "culverin", failures,
-                maximumAngle, maximumBodyAngle, maximumHitchError, moving, distance, maximumAcceleration);
-        if (++index == 2) {
+        LogUtils.getLogger().info("ARTICULATED_CLIENT {} type={} failures={} angle={} bodyAngle={} hitchError={} moving={} distance={} acceleration={} frozenInterpolation={} horseFirst={}",
+                failures == 0 ? "PASS" : "FAIL", index % 2 == 0 ? "onager" : "culverin", failures,
+                maximumAngle, maximumBodyAngle, maximumHitchError, moving, distance, maximumAcceleration, frozenInterpolationTicks, index >= 2);
+        if (++index == 4) {
             try { java.nio.file.Files.writeString(mc.gameDirectory.toPath().resolve("articulated-frames.csv"), FRAMES); }
             catch (java.io.IOException e) { throw new IllegalStateException(e); }
             mc.stop(); return;
@@ -110,7 +111,7 @@ public final class ArticulatedTowClientProbe {
         *///?} else {
         float partial = mc.getTimer().getGameTimeDeltaPartialTick(false);
         //?}
-        Vec3 h = horse.getPosition(partial), c = cart.getPosition(partial);
+        Vec3 h = renderedPosition(horse, partial), c = renderedPosition(cart, partial);
         FRAMES.append(index).append(',').append(age).append(',').append(partial)
                 .append(',').append(h.x).append(',').append(h.y).append(',').append(h.z)
                 .append(',').append(c.x).append(',').append(c.y).append(',').append(c.z)
@@ -120,8 +121,13 @@ public final class ArticulatedTowClientProbe {
                 .append(',').append(mc.gameRenderer.getMainCamera().getPosition().y)
                 .append(',').append(mc.gameRenderer.getMainCamera().getPosition().z).append('\n');
     }
+    private static Vec3 renderedPosition(Entity entity, float partial) {
+        return new Vec3(net.minecraft.util.Mth.lerp(partial, entity.xOld, entity.getX()),
+                net.minecraft.util.Mth.lerp(partial, entity.yOld, entity.getY()),
+                net.minecraft.util.Mth.lerp(partial, entity.zOld, entity.getZ()));
+    }
     private static void prepare() {
-        var mc = Minecraft.getInstance(); switching = true;
+        var mc = Minecraft.getInstance(); switching = true; engineId = -1;
         mc.getSingleplayerServer().execute(() -> {
             var level = mc.getSingleplayerServer().overworld();
             var player = mc.getSingleplayerServer().getPlayerList().getPlayers().get(0);
@@ -132,17 +138,20 @@ public final class ArticulatedTowClientProbe {
                 else if (!level.getBlockState(pos).isAir()) level.setBlockAndUpdate(pos, Blocks.AIR.defaultBlockState());
             }
             player.setGameMode(GameType.CREATIVE); player.teleportTo(7,100,0);
-            var cart = index == 0 ? SiegeworksEntities.ONAGER_ENTITY.get().create(level)
+            var horse = index >= 2 ? EntityType.HORSE.create(level) : null;
+            var cart = index % 2 == 0 ? SiegeworksEntities.ONAGER_ENTITY.get().create(level)
                     : SiegeworksEntities.CULVERIN_ENTITY.get().create(level);
-            cart.setPos(.5,100,.5); cart.applyYaw(0); level.addFreshEntity(cart);
-            var horse = EntityType.HORSE.create(level);
+            cart.setPos(.5,100,.5); cart.applyYaw(0);
+            if (horse == null) horse = EntityType.HORSE.create(level);
             horse.setTamed(true);
             //? if forge {
             /*horse.equipSaddle(net.minecraft.sounds.SoundSource.NEUTRAL);
             *///?} else {
             horse.equipSaddle(new ItemStack(Items.SADDLE), null);
             //?}
-            horse.setPos(.5,100,7); level.addFreshEntity(horse);
+            horse.setPos(.5,100,7);
+            if (index >= 2) { level.addFreshEntity(horse); level.addFreshEntity(cart); }
+            else { level.addFreshEntity(cart); level.addFreshEntity(horse); }
             if (!cart.towingController().attachMount(horse)) throw new IllegalStateException("Could not hitch the test horse");
             engineId = cart.getId();
         });

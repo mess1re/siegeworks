@@ -9,13 +9,38 @@ import net.minecraft.util.Mth;
 import net.minecraft.world.entity.MoverType;
 import net.minecraft.world.entity.animal.horse.AbstractHorse;
 import net.minecraft.world.phys.Vec3;
+import net.minecraft.world.level.Level;
+import java.util.LinkedHashMap;
+import java.util.Map;
+import java.util.WeakHashMap;
 
 /** Ground trailer constraint: the axle rolls towards the hitch, rather than towing the horse in an arc. */
 public final class ArticulatedTowPhysics {
     private static final double EPS = 1E-5;
+    private static final Map<Level, Map<Integer, Integer>> PENDING = new WeakHashMap<>();
     public record Pose(Vec3 position, float yaw) {}
 
     private ArticulatedTowPhysics() {}
+
+    public static void queue(AbstractSiegeEntity cart, AbstractHorse horse) {
+        synchronized (PENDING) {
+            PENDING.computeIfAbsent(cart.level(), ignored -> new LinkedHashMap<>()).put(cart.getId(), horse.getId());
+        }
+    }
+
+    public static void finishLevelTick(Level level) {
+        Map<Integer, Integer> pairs;
+        synchronized (PENDING) { pairs = PENDING.remove(level); }
+        if (pairs == null) return;
+        for (var pair : pairs.entrySet()) {
+            if (level.getEntity(pair.getKey()) instanceof AbstractSiegeEntity cart
+                    && level.getEntity(pair.getValue()) instanceof AbstractHorse horse
+                    && cart.isAlive() && horse.isAlive() && cart.getTowingMount() == horse) {
+                follow(cart, horse);
+                me.mss1r.siegeworks.gameplay.movement.SiegeMovementPhysics.updateWheelRotation(cart);
+            }
+        }
+    }
 
     public static Vec3 forward(float yaw) {
         return new Vec3(-Math.sin(Math.toRadians(yaw)), 0, Math.cos(Math.toRadians(yaw)));
@@ -149,6 +174,9 @@ public final class ArticulatedTowPhysics {
         return wanted.scale(low);
     }
     public static void follow(AbstractSiegeEntity cart, AbstractHorse horse) {
+        if (cart.level().isClientSide) {
+            cart.yRotO = cart.yBodyRotO = cart.getYRot();
+        }
         Vec3 previousHorse = cart.towingController().lastHorsePosition();
         if (previousHorse == null) previousHorse = horse.position();
         Vec3 link = horse.position().subtract(shaftHingeWorld(cart));

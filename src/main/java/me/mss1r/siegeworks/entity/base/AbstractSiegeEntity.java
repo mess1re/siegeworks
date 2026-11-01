@@ -1243,7 +1243,8 @@ public abstract class AbstractSiegeEntity extends LivingEntity
         }
         if (!towing.locallyPredicted()) interpolation.tick(aiming.hasLocalPlayerControl() || clientRotationIsAimed());
 
-        SiegeMovementPhysics.updateWheelRotation(this);
+        if (!towing.articulated() || level().isClientSide && !towing.locallyPredicted() || getTowingMount() == null)
+            SiegeMovementPhysics.updateWheelRotation(this);
 
         if (!(this.level() instanceof ServerLevel serverLevel)) {
             if (towing.locallyPredicted()) {

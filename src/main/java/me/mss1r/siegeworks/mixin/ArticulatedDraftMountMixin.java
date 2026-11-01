@@ -110,7 +110,7 @@ public abstract class ArticulatedDraftMountMixin implements DraftTowAttachment {
             siegeworks$missingTicks = 0;
             siegeworks$cartPosition = siege.blockPosition();
             if (!horse.level().isClientSide || horse.isControlledByLocalInstance())
-                ArticulatedTowPhysics.follow(siege, horse);
+                ArticulatedTowPhysics.queue(siege, horse);
         } else if (!horse.level().isClientSide && siegeworks$hasTowAttachment() && ++siegeworks$missingTicks > 100
                 && siegeworks$cartPosition != null && horse.level().hasChunkAt(siegeworks$cartPosition)) {
             siegeworks$setTowAttachment(null);
