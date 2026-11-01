@@ -3,7 +3,6 @@ package me.mss1r.siegeworks.client.harness;
 import me.mss1r.siegeworks.Siegeworks;
 import me.mss1r.siegeworks.platform.MinecraftVersionCompat;
 import net.minecraft.client.model.geom.ModelPart;
-import me.mss1r.siegeworks.gameplay.towing.DraftHarnessGeometry;
 import net.minecraft.client.model.geom.PartPose;
 import net.minecraft.client.model.geom.builders.CubeListBuilder;
 import net.minecraft.client.model.geom.builders.LayerDefinition;
@@ -15,11 +14,11 @@ import net.minecraft.world.phys.Vec3;
 
 public enum MountHarness {
     HORSE("horse_harness", 16.0F, 7.0F, 3.0F, -8.0F, 2.0F, -7.5F,
-            10.0F, 6.0F, -5.0F, 3.0F, DraftHarnessGeometry.HORSE),
+            10.0F, 6.0F, -5.0F, 3.0F, 7.0D, 17.0D, -6.0D),
     CAMEL("camel_harness", 21.0F, 7.0F, 3.0F, -10.5F, -9.0F, -12.5F,
-            15.0F, 6.0F, -7.5F, -8.0F, DraftHarnessGeometry.CAMEL),
+            15.0F, 6.0F, -7.5F, -8.0F, 9.5D, 28.0D, -11.0D),
     LLAMA("llama_harness", 18.0F, 7.0F, 3.0F, -9.0F, 1.0F, -5.5F,
-            12.0F, 6.0F, -6.0F, 2.0F, DraftHarnessGeometry.LLAMA);
+            12.0F, 6.0F, -6.0F, 2.0F, 8.0D, 18.0D, -4.0D);
 
     private final ResourceLocation texture;
     private final float outerWidth, outerHeight, depth, outerX, outerY, z;
@@ -30,7 +29,7 @@ public enum MountHarness {
     MountHarness(String name, float outerWidth, float outerHeight, float depth,
                  float outerX, float outerY, float z,
                  float innerWidth, float innerHeight, float innerX, float innerY,
-                 DraftHarnessGeometry dimensions) {
+                 double anchorX, double anchorY, double anchorZ) {
         this.texture = MinecraftVersionCompat.id(Siegeworks.MOD_ID, "textures/entity/" + name + ".png");
         this.outerWidth = outerWidth;
         this.outerHeight = outerHeight;
@@ -42,8 +41,8 @@ public enum MountHarness {
         this.innerHeight = innerHeight;
         this.innerX = innerX;
         this.innerY = innerY;
-        this.leftAnchor = dimensions.leftAnchor();
-        this.rightAnchor = dimensions.rightAnchor();
+        this.leftAnchor = new Vec3(-anchorX / 16.0D, anchorY / 16.0D, anchorZ / 16.0D);
+        this.rightAnchor = new Vec3(anchorX / 16.0D, anchorY / 16.0D, anchorZ / 16.0D);
     }
 
     public static MountHarness forMount(LivingEntity mount) {
@@ -58,7 +57,9 @@ public enum MountHarness {
     }
 
     public static float mountScale(LivingEntity mount) {
-        return DraftHarnessGeometry.scale(mount);
+        EntityType<?> type = mount.getType();
+        float breed = type == EntityType.DONKEY ? 0.87F : type == EntityType.MULE ? 0.92F : 1.0F;
+        return breed * mount.getScale();
     }
 
     public ResourceLocation texture() {

@@ -88,10 +88,6 @@ public abstract class TowedSiegeRenderer<T extends AbstractSiegeEntity & GeoAnim
         for (int index = 0; index < mounts.size() && index < profile.mountSlots().size(); index++) {
             AbstractHorse mount = mounts.get(index);
             TowingProfile.MountSlot slot = profile.mountSlots().get(index);
-            if (animatable.towingController().articulated()) {
-                TowShaftRenderer.renderArticulated(poseStack, bufferSource, animatable, mount, partialTick, packedLight);
-                continue;
-            }
             // The animal stands on its own ground level, so the shafts angle up or down to reach it.
             double rise = Mth.lerp(partialTick, mount.yo, mount.getY())
                     - Mth.lerp(partialTick, animatable.yo, animatable.getY());

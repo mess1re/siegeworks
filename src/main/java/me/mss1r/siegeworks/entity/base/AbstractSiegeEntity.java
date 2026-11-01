@@ -73,7 +73,6 @@ import net.minecraft.world.item.Items;
 import net.minecraft.world.level.Level;
 import me.mss1r.siegeworks.gameplay.towing.TowingProfile;
 import me.mss1r.siegeworks.gameplay.towing.SiegeTowingController;
-import me.mss1r.siegeworks.gameplay.towing.ArticulatedTowPhysics;
 import me.mss1r.siegeworks.gameplay.weapon.SiegeWeaponState;
 import org.jetbrains.annotations.Nullable;
 import net.minecraft.world.phys.Vec3;
@@ -94,10 +93,6 @@ public abstract class AbstractSiegeEntity extends LivingEntity
             SynchedEntityData.defineId(AbstractSiegeEntity.class, EntityDataSerializers.FLOAT);
     private static final EntityDataAccessor<Float> DRIVE_SPEED =
             SynchedEntityData.defineId(AbstractSiegeEntity.class, EntityDataSerializers.FLOAT);
-    private static final EntityDataAccessor<Optional<UUID>> ARTICULATED_MOUNT =
-            SynchedEntityData.defineId(AbstractSiegeEntity.class, EntityDataSerializers.OPTIONAL_UUID);
-    private static final EntityDataAccessor<Integer> ARTICULATED_MOUNT_ID =
-            SynchedEntityData.defineId(AbstractSiegeEntity.class, EntityDataSerializers.INT);
     private static final EntityDataAccessor<Float> STEERING_SPEED =
             SynchedEntityData.defineId(AbstractSiegeEntity.class, EntityDataSerializers.FLOAT);
     private static final EntityDataAccessor<Integer> COOLDOWN =
@@ -333,8 +328,6 @@ public abstract class AbstractSiegeEntity extends LivingEntity
         data.define(TRACKED_YAW, 0.0f);
         data.define(TRACKED_PITCH, 0.0f);
         data.define(DRIVE_SPEED, 0.0f);
-        data.define(ARTICULATED_MOUNT, Optional.empty());
-        data.define(ARTICULATED_MOUNT_ID, -1);
         data.define(STEERING_SPEED, 0.0f);
         data.define(COOLDOWN, 0);
         data.define(LOAD_STAGE, 0);
@@ -411,14 +404,6 @@ public abstract class AbstractSiegeEntity extends LivingEntity
 
     public AbstractHorse getTowingMount() {
         return towing.primaryMount();
-    }
-
-    public SiegeTowingController towingController() { return towing; }
-    public UUID articulatedMountUuid() { return entityData.get(ARTICULATED_MOUNT).orElse(null); }
-    public int articulatedMountId() { return entityData.get(ARTICULATED_MOUNT_ID); }
-    public void syncArticulatedMount(UUID uuid, int id) {
-        entityData.set(ARTICULATED_MOUNT, Optional.ofNullable(uuid));
-        entityData.set(ARTICULATED_MOUNT_ID, id);
     }
 
     public List<AbstractHorse> getTowingMounts() {
@@ -647,7 +632,6 @@ public abstract class AbstractSiegeEntity extends LivingEntity
         tag.putBoolean(TAG_DISMANTLING, isDismantling());
         tag.putInt(TAG_DISMANTLE_PROGRESS, getDismantleProgress());
         finish.save(tag);
-        towing.save(tag);
     }
 
     @Override
@@ -670,7 +654,6 @@ public abstract class AbstractSiegeEntity extends LivingEntity
         }
         finish.load(tag);
         loading.clear();
-        towing.load(tag);
     }
 
     public void setDeploymentIdentity(UUID ownerUuid, String groupKey) {
@@ -1234,23 +1217,17 @@ public abstract class AbstractSiegeEntity extends LivingEntity
             return;
         }
         setNoGravity(false);
-        towing.tick();
         super.tick();
         if (collisionGroups().isEmpty()) {
             StructureCollisionSystem.unregister(this);
         } else {
             StructureCollisionSystem.register(this);
         }
-        if (!towing.locallyPredicted()) interpolation.tick(aiming.hasLocalPlayerControl() || clientRotationIsAimed());
+        interpolation.tick(aiming.hasLocalPlayerControl() || clientRotationIsAimed());
 
-        if (!towing.articulated() || level().isClientSide && !towing.locallyPredicted() || getTowingMount() == null)
-            SiegeMovementPhysics.updateWheelRotation(this);
+        SiegeMovementPhysics.updateWheelRotation(this);
 
         if (!(this.level() instanceof ServerLevel serverLevel)) {
-            if (towing.locallyPredicted()) {
-                aiming.syncClientPitch();
-                return;
-            }
             if (aiming.hasLocalPlayerControl()) {
                 aiming.updateFromController();
                 if (!usesIndependentAimYaw()) {
@@ -1281,10 +1258,7 @@ public abstract class AbstractSiegeEntity extends LivingEntity
             if (tickCount % UNSTICK_INTERVAL_TICKS == 0) {
                 SiegeTerrainCollision.unstick(this);
             }
-            if (towing.articulated()) {
-                if (getTowingMount() == null) ArticulatedTowPhysics.tickGravity(this);
-            }
-            else SiegeMovementPhysics.updateSiegeVelocity(this);
+            SiegeMovementPhysics.updateSiegeVelocity(this);
         }
 
         aiming.updateServerEntityRotation();
@@ -1306,7 +1280,6 @@ public abstract class AbstractSiegeEntity extends LivingEntity
 
     @Override
     public void remove(RemovalReason reason) {
-        towing.removed(reason);
         if (reason == RemovalReason.KILLED && level() instanceof ServerLevel && !isRemoved() && isFullyBuilt()) {
             // A destroyed engine leaves a quarter of what it is made of; an unfinished one is left by Axiomata.
             for (BlueprintDefinition.Material material : SiegeMaintenanceData.forSiege(this).ingredients()) {

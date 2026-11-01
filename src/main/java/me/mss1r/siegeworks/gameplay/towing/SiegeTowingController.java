@@ -19,9 +19,6 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.phys.Vec3;
-import net.minecraft.nbt.CompoundTag;
-import java.util.UUID;
-import me.mss1r.siegeworks.gameplay.crew.SiegePassengerPhysics;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.Comparator;
@@ -36,134 +33,6 @@ public final class SiegeTowingController {
     private static final double REINS_REACH = 2.0D;
 
     private final AbstractSiegeEntity siege;
-    private AbstractHorse linkedMount;
-    private boolean migrateLegacy;
-    private Vec3 lastHorsePosition;
-    private Vec3 lastHorseTravel = Vec3.ZERO;
-    private Entity motionOwner;
-    private net.minecraft.core.BlockPos lastHorseBlock;
-    private int missingMountTicks;
-    private DraftHarnessGeometry clearanceGeometry;
-    private float clearanceScale;
-    private float maximumJointAngle;
-
-    public float maximumJointAngle(AbstractHorse horse) {
-        var geometry = DraftHarnessGeometry.forMount(horse);
-        float scale = DraftHarnessGeometry.scale(horse);
-        if (clearanceGeometry != geometry || clearanceScale != scale) {
-            clearanceGeometry = geometry;
-            clearanceScale = scale;
-            maximumJointAngle = (float)geometry.maximumYaw(siege.towingProfile(), scale);
-        }
-        return maximumJointAngle;
-    }
-
-    public boolean articulated() { return siege.articulatedMountUuid() != null; }
-    public boolean locallyPredicted() {
-        AbstractHorse horse = primaryMount();
-        return articulated() && siege.level().isClientSide && horse != null
-                && horse.getControllingPassenger() instanceof Player player && player.isLocalPlayer();
-    }
-    public Vec3 lastHorsePosition() { return lastHorsePosition; }
-    public Vec3 lastHorseTravel() { return lastHorseTravel; }
-    private void resetMotionHistory(Vec3 position) {
-        lastHorsePosition = position;
-        lastHorseTravel = Vec3.ZERO;
-        motionOwner = null;
-    }
-    public void beginHorseTick(AbstractHorse horse) {
-        Entity owner = horse.getControllingPassenger();
-        if (owner == null) owner = horse;
-        if (motionOwner != owner) {
-            resetMotionHistory(horse.position());
-            motionOwner = owner;
-        }
-    }
-    public void acceptHorsePosition(Vec3 position) {
-        lastHorseTravel = lastHorsePosition == null ? Vec3.ZERO : position.subtract(lastHorsePosition);
-        lastHorsePosition = position;
-    }
-
-    public static AbstractSiegeEntity engineFor(AbstractHorse horse) {
-        if (horse.getVehicle() instanceof AbstractSiegeEntity legacy) return legacy;
-        return horse instanceof DraftTowAttachment link ? link.siegeworks$towedEngine() : null;
-    }
-
-    public void save(CompoundTag tag) {
-        if (articulated()) {
-            tag.putUUID("ArticulatedDraftMount", siege.articulatedMountUuid());
-            if (lastHorseBlock != null) tag.putLong("ArticulatedDraftPosition", lastHorseBlock.asLong());
-        }
-    }
-
-    public void load(CompoundTag tag) {
-        linkedMount = null;
-        resetMotionHistory(null);
-        lastHorseBlock = tag.contains("ArticulatedDraftPosition")
-                ? net.minecraft.core.BlockPos.of(tag.getLong("ArticulatedDraftPosition")) : null;
-        missingMountTicks = 0;
-        siege.syncArticulatedMount(tag.hasUUID("ArticulatedDraftMount") ? tag.getUUID("ArticulatedDraftMount") : null, -1);
-        migrateLegacy = !articulated() && siege.towingProfile() != null && siege.towingProfile().articulated();
-    }
-
-    public void tick() {
-        if (!siege.level().isClientSide && migrateLegacy) {
-            migrateLegacy = false;
-            AbstractHorse old = primaryMount();
-            if (old != null) attachMount(old);
-        }
-        if (!articulated()) return;
-        AbstractHorse horse = primaryMount();
-        if (horse != null && !siege.level().isClientSide) {
-            missingMountTicks = 0;
-            lastHorseBlock = horse.blockPosition();
-            siege.syncArticulatedMount(horse.getUUID(), horse.getId());
-            ((DraftTowAttachment) horse).siegeworks$setTowAttachment(siege);
-        } else if (linkedMount != null && !linkedMount.isAlive() && !siege.level().isClientSide
-                && (linkedMount.getRemovalReason() == null || linkedMount.getRemovalReason().shouldDestroy())) {
-            detachMount();
-        } else if (horse == null && !siege.level().isClientSide && ++missingMountTicks > 100
-                && lastHorseBlock != null && siege.level().hasChunkAt(lastHorseBlock)) {
-            detachMount();
-        }
-    }
-
-    public boolean attachMount(AbstractHorse horse) {
-        TowingProfile profile = siege.towingProfile();
-        if (profile == null || !profile.articulated()) return horse.startRiding(siege, true);
-        if (siege.level().isClientSide || articulated() || !siege.isFullyBuilt()
-                || siege.getPassengers().stream().anyMatch(e -> e != horse)
-                || !(horse instanceof DraftTowAttachment link) || link.siegeworks$hasTowAttachment()) return false;
-        Vec3 seat = siege.position().add(SiegePassengerPhysics.rotatedSeatOffset(siege, horse));
-        Vec3 feet = SiegePassengerPhysics.mountFooting(siege, horse, seat);
-        if (!horse.level().noCollision(horse, horse.getBoundingBox().move(feet.subtract(horse.position())))) return false;
-        siege.syncArticulatedMount(horse.getUUID(), horse.getId());
-        linkedMount = horse;
-        horse.stopRiding();
-        link.siegeworks$setTowAttachment(siege);
-        horse.setPos(feet);
-        horse.setDeltaMovement(Vec3.ZERO);
-        horse.setYRot(siege.getYRot()); horse.yRotO = siege.getYRot();
-        horse.yBodyRot = horse.yBodyRotO = horse.yHeadRot = horse.yHeadRotO = siege.getYRot();
-        resetMotionHistory(horse.position());
-        lastHorseBlock = horse.blockPosition();
-        missingMountTicks = 0;
-        return true;
-    }
-
-    public void detachMount() {
-        AbstractHorse horse = primaryMount();
-        if (horse instanceof DraftTowAttachment link) link.siegeworks$setTowAttachment(null);
-        siege.syncArticulatedMount(null, -1);
-        linkedMount = null;
-        resetMotionHistory(null);
-        siege.setCurrentDriveSpeed(0);
-    }
-
-    public void removed(Entity.RemovalReason reason) {
-        if (!siege.level().isClientSide && articulated()
-                && (reason.shouldDestroy() || reason == Entity.RemovalReason.CHANGED_DIMENSION)) detachMount();
-    }
 
     public SiegeTowingController(AbstractSiegeEntity siege) {
         this.siege = siege;
@@ -175,18 +44,6 @@ public final class SiegeTowingController {
 
     @Nullable
     public AbstractHorse primaryMount() {
-        if (articulated()) {
-            if (linkedMount != null && linkedMount.isAlive() && linkedMount.level() == siege.level()
-                    && linkedMount.getUUID().equals(siege.articulatedMountUuid())) return linkedMount;
-            Entity resolved = siege.level() instanceof ServerLevel server
-                    ? server.getEntity(siege.articulatedMountUuid()) : siege.level().getEntity(siege.articulatedMountId());
-            if (resolved instanceof AbstractHorse horse && horse.isAlive() && horse.getUUID().equals(siege.articulatedMountUuid())) {
-                linkedMount = horse;
-                if (lastHorsePosition == null) lastHorsePosition = horse.position();
-                return horse;
-            }
-            return null;
-        }
         for (Entity passenger : siege.getPassengers()) {
             if (passenger instanceof AbstractHorse mount) {
                 return mount;
@@ -196,10 +53,6 @@ public final class SiegeTowingController {
     }
 
     public List<AbstractHorse> mounts() {
-        if (articulated()) {
-            AbstractHorse mount = primaryMount();
-            return mount == null ? List.of() : List.of(mount);
-        }
         return siege.getPassengers().stream()
                 .filter(AbstractHorse.class::isInstance)
                 .map(AbstractHorse.class::cast)
@@ -211,7 +64,7 @@ public final class SiegeTowingController {
     }
 
     public boolean towed() {
-        return articulated() || primaryMount() != null;
+        return primaryMount() != null;
     }
 
     public boolean towable() {
@@ -257,13 +110,13 @@ public final class SiegeTowingController {
             return false;
         }
         TowingProfile profile = siege.towingProfile();
-        return profile != null && !articulated()
+        return profile != null
                 && siege.getPassengers().stream().allMatch(SiegeTowingController::isDraftMount)
                 && mounts().size() < profile.mountSlots().size();
     }
 
     public boolean operatorSlotAvailable() {
-        return !towed();
+        return primaryMount() == null;
     }
 
     /**
@@ -359,7 +212,7 @@ public final class SiegeTowingController {
     private InteractionResult attach(Player player, Mob mob) {
         mob.dropLeash(true, false);
         mob.stopRiding();
-        if (!(mob instanceof AbstractHorse horse) || !attachMount(horse)) {
+        if (!mob.startRiding(siege, true)) {
             mob.setLeashedTo(player, true);
             return InteractionResult.FAIL;
         }
@@ -404,11 +257,6 @@ public final class SiegeTowingController {
     }
 
     private double[] moveOffSiege(Mob mob) {
-        if (articulated() && mob == primaryMount()) {
-            double[] offset = {mob.getX() - siege.getX(), mob.getZ() - siege.getZ()};
-            detachMount();
-            return offset;
-        }
         mob.stopRiding();
         double[] offset = dismountOffset(mob);
         mob.setPos(siege.getX() + offset[0], siege.getY() + 0.5D, siege.getZ() + offset[1]);
