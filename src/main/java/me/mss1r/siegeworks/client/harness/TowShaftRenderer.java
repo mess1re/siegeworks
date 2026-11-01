@@ -48,7 +48,8 @@ public final class TowShaftRenderer {
         draw(pose, buffer, rest.leftBase(), rest.leftTip(), light);
         draw(pose, buffer, rest.rightBase(), rest.rightTip(), light);
         pose.pushPose();
-        pose.translate(0, 1.5 * scale, -profile.mountOffset().z);
+        // Match LivingEntityRenderer's -1.501 translation and cancel GeckoLib's +0.01 model offset.
+        pose.translate(0, 1.501 * scale - .01, -profile.mountOffset().z);
         pose.scale(scale, -scale, -scale);
         harness.model().render(pose, buffer.getBuffer(RenderType.entityCutoutNoCull(harness.texture())),
                 light, OverlayTexture.NO_OVERLAY);

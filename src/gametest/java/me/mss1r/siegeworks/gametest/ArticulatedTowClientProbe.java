@@ -42,6 +42,7 @@ public final class ArticulatedTowClientProbe {
             switching = false; age = failures = moving = 0;
             maximumAngle = maximumBodyAngle = maximumHitchError = distance = maximumAcceleration = 0;
             previousHorsePosition = previousHorseVelocity = null; previousZ = cart.getZ();
+            if (index < 2 && !HarnessPlacementClientProbe.verify(cart)) failures++;
         }
         age++;
         if (age == 15) mc.getSingleplayerServer().execute(() -> {

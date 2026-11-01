@@ -30,7 +30,8 @@ public enum DraftHarnessGeometry {
     }
 
     public static float scale(LivingEntity mount) {
-        float breed = mount.getType() == EntityType.DONKEY ? .87F : mount.getType() == EntityType.MULE ? .92F : 1;
+        float breed = mount.getType() == EntityType.DONKEY ? .87F : mount.getType() == EntityType.MULE ? .92F
+                : mount.getType() == EntityType.HORSE ? 1.1F : 1;
         return breed * mount.getScale();
     }
 
