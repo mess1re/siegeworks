@@ -12,6 +12,7 @@
 
 ### Fixed
 
+- Fixed a startup crash in the stuck-bolt layer when a model has no root part, as seen with Mahou Tsukai ([#4](https://github.com/mess1re/siegeworks/issues/4)).
 - Fixed the Return command crash and recruit pathfinding with the official NeoForge port.
 - Hitched animals now retain their walking animations with Sable installed.
 - Siegeworks advancements now load correctly on Minecraft 1.21.1.

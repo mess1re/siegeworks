@@ -158,12 +158,13 @@ public final class StuckBoltLayer<T extends LivingEntity, M extends EntityModel<
         return selected[0];
     }
 
-    private static List<ModelPart> findModelRoots(EntityModel<?> model) {
+    static List<ModelPart> findModelRoots(EntityModel<?> model) {
         if (model == null) {
             return List.of();
         }
         if (model instanceof HierarchicalModel<?> hierarchicalModel) {
-            return List.of(hierarchicalModel.root());
+            ModelPart root = hierarchicalModel.root();
+            return root == null ? List.of() : List.of(root);
         }
         if (model instanceof ListModel<?> listModel) {
             List<ModelPart> roots = new ArrayList<>();
