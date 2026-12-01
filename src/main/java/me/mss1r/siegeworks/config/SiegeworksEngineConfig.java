@@ -22,6 +22,9 @@ public final class SiegeworksEngineConfig {
         register(builder, "culverin", 0.065D, 0.23D, 75, 60,
                 stage("powder", 90), stage("ramCharge", 65), stage("ammunition", 65),
                 stage("ramProjectile", 55), stage("priming", 25));
+        register(builder, "naval_cannon", 0.045D, 0.0D, 80, 60,
+                stage("powder", 170), stage("ramCharge", 130), stage("ammunition", 115),
+                stage("ramProjectile", 130), stage("priming", 55));
         register(builder, "mons_meg", 0.018D, 0.11D, 600,
                 stage("powder", 190), stage("ramCharge", 145), stage("ammunition", 160),
                 stage("ramProjectile", 130), stage("priming", 50));
@@ -35,6 +38,7 @@ public final class SiegeworksEngineConfig {
                 stage("stone", 150), stage("fireProjectile", 165), stage("winding", 320));
         register(builder, "battering_ram", 0.03D, 0.09D, 80, 80);
         register(builder, "mantlet", 0.085D, 0.21D, 0);
+        register(builder, "cargo_wagon", 0.035D, 0.18D, 0);
         register(builder, "siege_tower", 0.022D, 0.12D, 0);
         register(builder, "siege_ladder", 0.0D, 0.0D, 0);
         register(builder, "hwacha", 0.055D, 0.19D, 100,

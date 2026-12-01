@@ -16,6 +16,8 @@ import me.mss1r.siegeworks.entity.siege.ArcballistaEntity;
 import me.mss1r.siegeworks.entity.siege.TowerCrossbowEntity;
 import me.mss1r.siegeworks.entity.siege.BatteringRamEntity;
 import me.mss1r.siegeworks.entity.siege.CulverinEntity;
+import me.mss1r.siegeworks.entity.siege.NavalCannonEntity;
+import me.mss1r.siegeworks.entity.siege.CargoWagonEntity;
 import me.mss1r.siegeworks.entity.siege.SerpentineEntity;
 import me.mss1r.siegeworks.entity.siege.OnagerEntity;
 import me.mss1r.siegeworks.entity.siege.MantletEntity;
@@ -63,6 +65,22 @@ public interface SiegeworksEntities {
                             .clientTrackingRange(DEFAULT_TRACKING_RANGE)
                             .updateInterval(DEFAULT_UPDATE_INTERVAL)
                             .build("battering_ram"));
+
+    RegistrySupplier<EntityType<NavalCannonEntity>> NAVAL_CANNON_ENTITY =
+            ENTITY_TYPES.register("naval_cannon", () ->
+                    EntityType.Builder.of(NavalCannonEntity::new, MobCategory.MISC)
+                            .sized(1.1625F, 1.1278F)
+                            .clientTrackingRange(DEFAULT_TRACKING_RANGE)
+                            .updateInterval(DEFAULT_UPDATE_INTERVAL)
+                            .build("naval_cannon"));
+
+    RegistrySupplier<EntityType<CargoWagonEntity>> CARGO_WAGON_ENTITY =
+            ENTITY_TYPES.register("cargo_wagon", () ->
+                    EntityType.Builder.of(CargoWagonEntity::new, MobCategory.MISC)
+                            .sized(3.0F, 2.1875F)
+                            .clientTrackingRange(DEFAULT_TRACKING_RANGE)
+                            .updateInterval(DEFAULT_UPDATE_INTERVAL)
+                            .build("cargo_wagon"));
 
     RegistrySupplier<EntityType<OnagerEntity>> ONAGER_ENTITY =
             ENTITY_TYPES.register("onager", () ->
@@ -151,6 +169,14 @@ public interface SiegeworksEntities {
                             .clientTrackingRange(DEFAULT_TRACKING_RANGE)
                             .updateInterval(DEFAULT_UPDATE_INTERVAL)
                             .build("stone_cannon_ball"));
+
+    RegistrySupplier<EntityType<CannonProjectile>> NAVAL_CANNON_BALL =
+            ENTITY_TYPES.register("naval_cannon_ball", () ->
+                    EntityType.Builder.<CannonProjectile>of(CannonProjectile::new, MobCategory.MISC)
+                            .sized(0.15F, 0.15F)
+                            .clientTrackingRange(DEFAULT_TRACKING_RANGE)
+                            .updateInterval(DEFAULT_UPDATE_INTERVAL)
+                            .build("naval_cannon_ball"));
 
     RegistrySupplier<EntityType<ScattershotProjectile>> SCATTERSHOT_PROJECTILE =
             ENTITY_TYPES.register("scattershot_projectile", () ->

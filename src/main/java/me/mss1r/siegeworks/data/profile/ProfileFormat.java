@@ -18,7 +18,7 @@ public final class ProfileFormat {
             "shrapnelRadius", "shrapnelDamage", "entity", "shock");
     private static final Set<String> ENGINE_FIELDS = Set.of(
             "formatVersion", "maxHealth", "baseDamage", "muzzleVelocity", "accuracyMultiplier",
-            "damageConfig", "scattershot", "ramImpact", "burnRate", "waxHoneycomb", "bronzeCopper", "impactMaterial");
+            "damageConfig", "scattershot", "ramImpact", "burnRate", "waxHoneycomb", "bronzeCopper", "impactMaterial", "max_supported_mass_kg");
     private static final Set<String> PROJECTILE_FIELDS = Set.of(
             "formatVersion", "mass", "dragCoefficient", "diameter", "hardness", "motor", "material", "fragmentBlock", "casingMass",
             "blast", "fire", "directHit");

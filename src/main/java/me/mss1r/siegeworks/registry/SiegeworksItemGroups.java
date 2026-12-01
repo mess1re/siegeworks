@@ -63,6 +63,8 @@ public interface SiegeworksItemGroups {
                     .displayItems((parameters, output) -> output.acceptAll(List.of(
                             itemStack(SiegeworksItems.SERPENTINE_SPAWNER.get()),
                             itemStack(SiegeworksItems.CULVERIN_SPAWNER.get()),
+                            itemStack(SiegeworksItems.NAVAL_CANNON_SPAWNER.get()),
+                            itemStack(SiegeworksItems.CARGO_WAGON_SPAWNER.get()),
                             itemStack(SiegeworksItems.BATTERING_RAM_SPAWNER.get()),
                             itemStack(SiegeworksItems.ONAGER_SPAWNER.get()),
                             itemStack(SiegeworksItems.TREBUCHET_SPAWNER.get()),

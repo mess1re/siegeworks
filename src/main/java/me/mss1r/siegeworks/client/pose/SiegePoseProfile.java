@@ -4,6 +4,11 @@ public record SiegePoseProfile(
         SiegePoseDefinition definition,
         SiegeAimBinding aimBinding,
         SiegeHeadPolicy headPolicy,
-        float legSwingScale
+        float legSwingScale,
+        boolean anchorInnerShoulders
 ) {
+    public SiegePoseProfile(SiegePoseDefinition definition, SiegeAimBinding aimBinding,
+                            SiegeHeadPolicy headPolicy, float legSwingScale) {
+        this(definition, aimBinding, headPolicy, legSwingScale, false);
+    }
 }

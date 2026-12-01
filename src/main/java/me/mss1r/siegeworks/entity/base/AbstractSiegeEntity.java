@@ -24,6 +24,7 @@ import me.mss1r.axiomata.collision.CollisionGroup;
 import me.mss1r.axiomata.collision.CollisionPart;
 import me.mss1r.axiomata.collision.CollisionShape;
 import me.mss1r.axiomata.collision.system.StructureCollisionSystem;
+import me.mss1r.axiomata.collision.system.StructureTerrainCollision;
 import me.mss1r.axiomata.collision.StructureTransform;
 import me.mss1r.siegeworks.gameplay.audio.SiegeAudioController;
 import me.mss1r.siegeworks.gameplay.aiming.SiegeAimingController;
@@ -71,6 +72,7 @@ import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.Level;
+import me.mss1r.siegeworks.gameplay.towing.DraftVehicle;
 import me.mss1r.siegeworks.gameplay.towing.TowingProfile;
 import me.mss1r.siegeworks.gameplay.towing.SiegeTowingController;
 import me.mss1r.siegeworks.gameplay.weapon.SiegeWeaponState;
@@ -82,7 +84,7 @@ import me.mss1r.siegeworks.registry.SiegeworksSounds;
 import java.util.*;
 
 public abstract class AbstractSiegeEntity extends LivingEntity
-        implements SiegeEngineControl, CollidableStructure, UnderConstruction,
+        implements SiegeEngineControl, DraftVehicle, CollidableStructure, UnderConstruction,
         me.mss1r.axiomata.ballistics.StructuralImpactTarget {
     private static final String TAG_DISMANTLING = "Dismantling";
     private static final float WRECKAGE_SHARE = 0.25F;
@@ -368,6 +370,37 @@ public abstract class AbstractSiegeEntity extends LivingEntity
         return false;
     }
 
+    @Override
+    public void move(MoverType type, Vec3 movement) {
+        if (movement.y < 0 && !noPhysics && !isPassenger() && !level().isClientSide) {
+            movement = recoverFooting(movement);
+        }
+        // Pistons and other external movers bypass the normal drive/step calculation.
+        if (type != MoverType.SELF && !noPhysics && !isPassenger() && usesGeometryTerrainCollision()) {
+            movement = StructureTerrainCollision.clampMotion(this, movement);
+        }
+        super.move(type, movement);
+    }
+
+    private Vec3 recoverFooting(Vec3 movement) {
+        double top = SiegeTerrainCollision.embeddedFloorTop(this);
+        double rise = top - getBoundingBox().minY;
+        if (rise <= 0) return movement;
+
+        // Vanilla clips an approach to a surface, but gravity can carry a box already
+        // inside a block straight through it. Recover vertically only with headroom.
+        Vec3 lift = new Vec3(0, rise, 0);
+        if (!usesGeometryTerrainCollision() || StructureTerrainCollision.clampMotion(this, lift).distanceToSqr(lift) < 1.0E-16D) {
+            super.move(MoverType.SELF, lift);
+        }
+        resetFallDistance();
+        if (getBoundingBox().minY >= top) return movement;
+
+        // Pinned under a ceiling: allow a sideways exit without sinking deeper.
+        setDeltaMovement(getDeltaMovement().multiply(1, 0, 1));
+        return movement.multiply(1, 0, 1);
+    }
+
     // Movement clamps the geometry against walls first; the bounding box, the wheels, then carries the
     // engine over steps and stands it on the ground.
     @Override
@@ -411,6 +444,7 @@ public abstract class AbstractSiegeEntity extends LivingEntity
         return towing.mounts();
     }
 
+    @Override
     public int getTowingMountSlot(Entity entity) {
         return towing.mountSlot(entity);
     }
@@ -424,6 +458,10 @@ public abstract class AbstractSiegeEntity extends LivingEntity
     @Nullable
     public TowingProfile towingProfile() {
         return null;
+    }
+
+    public boolean allowsDraftMountAlongside(Entity passenger) {
+        return false;
     }
 
     public boolean isTowable() {
@@ -625,6 +663,7 @@ public abstract class AbstractSiegeEntity extends LivingEntity
     @Override
     public void addAdditionalSaveData(CompoundTag tag) {
         super.addAdditionalSaveData(tag);
+        if (accumulatedOverloadDamage > 0) tag.putFloat("PendingOverloadDamage", accumulatedOverloadDamage);
         aiming.save(tag);
         weapon.save(tag);
         operator.save(tag);
@@ -638,6 +677,8 @@ public abstract class AbstractSiegeEntity extends LivingEntity
     @Override
     public void readAdditionalSaveData(CompoundTag tag) {
         super.readAdditionalSaveData(tag);
+        float pendingDamage = tag.getFloat("PendingOverloadDamage");
+        accumulatedOverloadDamage = Float.isFinite(pendingDamage) ? Math.max(0, pendingDamage) : 0;
 
         construction.load(tag);
         aiming.load(tag);
@@ -892,7 +933,19 @@ public abstract class AbstractSiegeEntity extends LivingEntity
 
     public final float getPassengerVisualYaw(Entity entity) {
         float heading = getPassengerOffsetYaw(entity);
-        return isDraftMount(entity) ? heading : heading + operatorViewOffsetDegrees();
+        return heading + (isDraftMount(entity) ? draftMountYawOffset() : operatorViewOffsetDegrees());
+    }
+
+    protected float draftMountYawOffset() {
+        return 0.0F;
+    }
+
+    public float previousDraftMountYaw() {
+        return yBodyRotO;
+    }
+
+    protected boolean usesReinSteering() {
+        return false;
     }
 
     protected float operatorViewOffsetDegrees() {
@@ -901,7 +954,11 @@ public abstract class AbstractSiegeEntity extends LivingEntity
 
     public final Vec3 getPassengerOffset(Entity entity) {
         Vec3 mountOffset = towing.mountOffset(entity);
-        return mountOffset == null ? getOperatorOffset(entity) : mountOffset;
+        return mountOffset == null ? getOperatorOffset(entity) : steeredDraftOffset(mountOffset);
+    }
+
+    protected Vec3 steeredDraftOffset(Vec3 mountOffset) {
+        return mountOffset;
     }
 
     protected Vec3 getOperatorOffset(Entity entity) {
@@ -1202,6 +1259,22 @@ public abstract class AbstractSiegeEntity extends LivingEntity
         }
     }
 
+    private float accumulatedOverloadDamage;
+
+    private void tickLoad() {
+        if (tickCount % 5 != 0) return;
+        double capacity = SiegeProfileCatalogs.ENGINES.forEntity(getType()).maxSupportedMassKg();
+        double excess = me.mss1r.axiomata.collision.StructureLoad.supportedMassKg(this) / capacity - 1.0;
+        if (excess > 0) {
+            accumulatedOverloadDamage += (float) (getMaxHealth() * excess * 0.25
+                    * me.mss1r.siegeworks.config.SiegeworksServerConfig.overloadRate());
+        }
+        if (tickCount % 20 == 0 && accumulatedOverloadDamage > 0) {
+            hurt(damageSources().generic(), accumulatedOverloadDamage);
+            accumulatedOverloadDamage = 0;
+        }
+    }
+
     private void tickSiege() {
         if (level().isClientSide) {
             aiming.capturePreviousRenderState();
@@ -1218,6 +1291,7 @@ public abstract class AbstractSiegeEntity extends LivingEntity
         }
         setNoGravity(false);
         super.tick();
+        if (!level().isClientSide) tickLoad();
         if (collisionGroups().isEmpty()) {
             StructureCollisionSystem.unregister(this);
         } else {
@@ -1228,7 +1302,15 @@ public abstract class AbstractSiegeEntity extends LivingEntity
         SiegeMovementPhysics.updateWheelRotation(this);
 
         if (!(this.level() instanceof ServerLevel serverLevel)) {
-            if (aiming.hasLocalPlayerControl()) {
+            if (usesReinSteering() && isTowed()) {
+                // Position updates use three ticks of interpolation. Follow the axle's
+                // full-precision heading over that same horizon for riders and observers.
+                float yaw = tickCount <= 1 ? getTrackedYaw() : Mth.rotLerp(1 / 3.0F, getYRot(), getTrackedYaw());
+                setYRot(yaw);
+                setYBodyRot(yaw);
+                setYHeadRot(yaw);
+                aimPredicted = false;
+            } else if (aiming.hasLocalPlayerControl()) {
                 aiming.updateFromController();
                 if (!usesIndependentAimYaw()) {
                     SiegeMovementPhysics.updateClientSteering(this);
@@ -1449,7 +1531,7 @@ public abstract class AbstractSiegeEntity extends LivingEntity
         }
     }
 
-    private void resetClientInterpolation() {
+    protected final void resetClientInterpolation() {
         interpolation.reset();
     }
 

@@ -1,4 +1,5 @@
 {
+  "max_supported_mass_kg": 250,
   "formatVersion": 3,
   "maxHealth": 90.0,
   "damageConfig": {

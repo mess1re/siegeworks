@@ -6,6 +6,7 @@ import me.mss1r.siegeworks.entity.base.AbstractSiegeEntity;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.animal.horse.AbstractHorse;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
@@ -49,6 +50,18 @@ public final class SiegePassengerPhysics {
 
     public static void updatePassengerState(AbstractSiegeEntity siege, Entity passenger) {
         if (!siege.hasPassenger(passenger)) {
+            return;
+        }
+
+        if (passenger instanceof AbstractHorse horse) {
+            float body = siege.getPassengerVisualYaw(horse);
+            float previous = siege.previousDraftMountYaw();
+            horse.setYRot(body);
+            horse.setYBodyRot(body);
+            horse.yRotO = horse.yBodyRotO = body + Mth.wrapDegrees(previous - body);
+            float look = horse.getFirstPassenger() instanceof LivingEntity rider ? rider.getYHeadRot() : horse.getYHeadRot();
+            float target = body + Mth.clamp(Mth.wrapDegrees(look - body), -25, 25);
+            horse.setYHeadRot(Mth.approachDegrees(horse.yHeadRotO, target, 5));
             return;
         }
 

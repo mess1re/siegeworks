@@ -8,6 +8,7 @@
     "DraftMountControlMixin",
     "DraftMountMovementMixin",
     "LadderTraversalMovementMixin",
+    "LadderClimberMovementMixin",
     "LadderTraversalNavigationMixin",
     "LadderTraversalPushMixin",
     "RecruitsPathNodeEvaluatorMixin",
@@ -18,7 +19,7 @@
   "client": [
     "client.CapeLayerMixin",
     "client.CameraMixin",
-    "client.DraftMountAnimationMixin",
+    "client.SiegeRiderAnimationMixin",
     "client.HumanoidModelMixin",
     "client.ItemInHandLayerMixin",
     "client.MouseHandlerMixin",

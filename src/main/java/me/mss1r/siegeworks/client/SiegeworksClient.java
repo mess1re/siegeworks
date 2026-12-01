@@ -84,6 +84,8 @@ public final class SiegeworksClient {
         register(SiegeworksEntities.CANNON_BALL, context -> new RoundShotRenderer<>(context,
                 SiegeworksBlocks.CANNON_BALL.get().defaultBlockState()
                         .setValue(CaliberShotBlock.CALIBER, RoundShotSize.MAX_CALIBER / RoundShotSize.STEP)));
+        register(SiegeworksEntities.NAVAL_CANNON_BALL, context -> new RoundShotRenderer<>(context,
+                SiegeworksBlocks.CANNON_BALL.get().defaultBlockState()));
         register(SiegeworksEntities.STONE_CANNON_BALL, context -> new RoundShotRenderer<>(context,
                 SiegeworksBlocks.GIANT_CANNON_BALL.get().defaultBlockState()));
         register(SiegeworksEntities.SCATTERSHOT_PROJECTILE, ScattershotProjectileRenderer::new);
@@ -93,6 +95,10 @@ public final class SiegeworksClient {
                 context -> new FieldGunRenderer<>(context, "serpentine"));
         register(SiegeworksEntities.CULVERIN_ENTITY,
                 context -> new FieldGunRenderer<>(context, "culverin"));
+        register(SiegeworksEntities.NAVAL_CANNON_ENTITY,
+                context -> new FieldGunRenderer<>(context, "naval_cannon"));
+        register(SiegeworksEntities.CARGO_WAGON_ENTITY,
+                me.mss1r.siegeworks.client.entity.wagon.CargoWagonRenderer::new);
         register(SiegeworksEntities.MONS_MEG_ENTITY, MonsMegRenderer::new);
         register(SiegeworksEntities.BATTERING_RAM_ENTITY, BatteringRamRenderer::new);
         register(SiegeworksEntities.ONAGER_ENTITY, OnagerRenderer::new);

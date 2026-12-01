@@ -220,4 +220,46 @@ public final class CastingGameTests {
         h.assertTrue(gun.getLoadStage()==3 && inv.getItem(0).getCount()==3 && inv.getItem(1).getCount()==1,"Automated loader consumed wrong caliber");
         p.stopRiding();gun.discard();h.succeed();
     }
+
+    @GameTest(template = "empty")
+    public static void navalCannonLoadsAndFiresOnly150MillimeterIronShot(GameTestHelper helper) {
+        var level = helper.getLevel();
+        var gun = SiegeworksEntities.NAVAL_CANNON_ENTITY.get().create(level);
+        gun.setNoGravity(true);
+        gun.setPos(Vec3.atCenterOf(helper.absolutePos(new BlockPos(4, 4, 4))));
+        level.addFreshEntity(gun);
+        var operator = SiegeGameTestPlayers.createRideable(level);
+        operator.setPos(gun.position());
+        operator.startRiding(gun);
+        gun.setOperator(operator);
+        gun.setLoadStage(2);
+
+        var inventory = new SimpleContainer(shot(120, 2), new ItemStack(Items.IRON_NUGGET, 4));
+        for (int tick = 0; tick < 150; tick++) gun.advancePrimaryAction(operator, inventory);
+        helper.assertTrue(gun.getLoadStage() == 2 && inventory.getItem(0).getCount() == 2
+                && inventory.getItem(1).getCount() == 4, "Wrong shot or scrap loaded");
+
+        var navalRounds = new SimpleContainer(shot(150, 2));
+        for (int tick = 0; tick < 150 && gun.getLoadStage() == 2; tick++) {
+            gun.advancePrimaryAction(operator, navalRounds);
+        }
+        helper.assertTrue(gun.getLoadStage() == 3 && navalRounds.getItem(0).getCount() == 1, "150 mm shot did not load");
+        gun.setLoadStage(4);
+        var ignition = new SimpleContainer(new ItemStack(Items.FLINT_AND_STEEL));
+        for (int tick = 0; tick < 100 && gun.getLoadStage() == 4; tick++) {
+            gun.advancePrimaryAction(operator, ignition);
+        }
+        var projectiles = level.getEntitiesOfClass(me.mss1r.siegeworks.entity.projectile.CannonProjectile.class,
+                gun.getBoundingBox().inflate(4.0D), projectile -> projectile.getOwner() == gun);
+        helper.assertTrue(projectiles.size() == 1 && projectiles.get(0).getType() == SiegeworksEntities.NAVAL_CANNON_BALL.get(),
+                "Loaded 150 mm shot did not spawn its own projectile");
+        var projectile = projectiles.get(0);
+        helper.assertTrue(Math.abs(projectile.getPhysicsProfile().diameterOf(projectile) - 0.15D) < 0.0001D
+                && Math.abs(projectile.getPhysicsProfile().mass() - 13.8D) < 0.0001D, "Naval shot has wrong dimensions or mass");
+        helper.assertTrue(gun.getLoadStage() == 0 && gun.getCooldown() >= 60, "Shot did not enter recovery");
+        projectile.discard();
+        operator.stopRiding();
+        gun.discard();
+        helper.succeed();
+    }
 }

@@ -1,0 +1,11 @@
+{
+  "formatVersion": 3,
+  "result": { "item": "siegeworks:naval_cannon_spawner", "entity": "siegeworks:naval_cannon" },
+  "returns": { "#minecraft:logs": "minecraft:oak_log", "#minecraft:planks": "minecraft:oak_planks" },
+  "stages": [
+    { "section": "wheels", "hits": 12, "materials": { "siegeworks:wheel": 4, "#minecraft:logs": 2, "minecraft:iron_ingot": 4 } },
+    { "section": "cheeks", "hits": 16, "materials": { "#minecraft:logs": 4, "#minecraft:planks": 4, "minecraft:iron_ingot": 2 } },
+    { "section": "crossmembers", "hits": 12, "materials": { "#minecraft:logs": 2, "#minecraft:planks": 4, "minecraft:iron_ingot": 2 } },
+    { "section": "barrel", "hits": 24, "materials": { "siegeworks:barrel": 6, "minecraft:iron_nugget": 6 } }
+  ]
+}

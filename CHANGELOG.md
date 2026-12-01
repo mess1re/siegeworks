@@ -4,11 +4,16 @@
 
 ### Added
 
+- Naval cannon and cargo wagon with their own construction blueprints. The wagon carries supplies or a compatible siege engine.
+- Hitch models and towing behavior for wagons and siege engines.
+- Load limits that deal damage to overloaded siege engines.
 - Villager Recruits can load and fire hand cannons and arquebuses using supplies from their inventory.
+- Heavy impacts push nearby creatures, with optional Visceral and Sable ragdoll reactions.
 
 ### Fixed
 
 - Fixed the Return command crash and recruit pathfinding with the official NeoForge port.
+- Hitched animals now retain their walking animations with Sable installed.
 - Siegeworks advancements now load correctly on Minecraft 1.21.1.
 
 ## 0.1.0-beta.11

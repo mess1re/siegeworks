@@ -1,0 +1,28 @@
+{
+  "max_supported_mass_kg": 1500,
+  "formatVersion": 3,
+  "maxHealth": 100,
+  "burnRate": 0.0075,
+  "damageConfig": {
+    "entityDamageSources": {
+      "siegeworks:tower_crossbow_bolt_projectile": true,
+      "siegeworks:arcballista_bolt_projectile": true,
+      "siegeworks:singijeon_projectile": true,
+      "*": false
+    },
+    "itemDamageSources": {
+      "minecraft:wooden_axe": true,
+      "minecraft:stone_axe": true,
+      "minecraft:iron_axe": true,
+      "minecraft:golden_axe": true,
+      "minecraft:diamond_axe": true,
+      "minecraft:netherite_axe": true,
+      "*": false
+    },
+    "damageTypeSources": {
+      "projectile": false,
+      "explosion": true,
+      "*": false
+    }
+  }
+}

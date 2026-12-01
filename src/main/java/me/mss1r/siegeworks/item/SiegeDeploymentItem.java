@@ -8,6 +8,7 @@ import me.mss1r.siegeworks.gameplay.deployment.SiegeDeploymentLimits;
 import java.util.Objects;
 import java.util.function.Supplier;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
@@ -21,6 +22,7 @@ import net.minecraft.world.item.context.UseOnContext;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
+import net.minecraft.world.phys.shapes.CollisionContext;
 
 public class SiegeDeploymentItem extends Item {
     private final Supplier<? extends EntityType<?>> typeSupplier;
@@ -84,14 +86,18 @@ public class SiegeDeploymentItem extends Item {
             return InteractionResult.FAIL;
         }
 
-        BlockPos pos = context.getClickedPos().above();
+        BlockPos pos = context.getClickedPos();
         Entity entity = type.create(serverLevel);
         if (entity == null) {
             return InteractionResult.PASS;
         }
 
         float yaw = context.getPlayer() != null ? context.getPlayer().getYRot() : 0.0F;
-        entity.moveTo(pos.getX() + 0.5D, pos.getY(), pos.getZ() + 0.5D, yaw, 0.0F);
+        entity.moveTo(pos.getX() + 0.5D, pos.getY() + 1.0D, pos.getZ() + 0.5D, yaw, 0.0F);
+        if (target.structure() == null) {
+            var surface = level.getBlockState(pos).getCollisionShape(level, pos, CollisionContext.of(entity));
+            if (!surface.isEmpty()) entity.setPos(entity.getX(), pos.getY() + surface.max(Direction.Axis.Y), entity.getZ());
+        }
         applySpawnRotation(entity, yaw);
         if (entity instanceof AbstractSiegeEntity siege && deployment != null) {
             siege.setDeploymentIdentity(deployment.ownerUuid(), deployment.groupKey());
@@ -105,9 +111,11 @@ public class SiegeDeploymentItem extends Item {
             var at = placed.get().transform();
             entity.moveTo(at.x(), at.y(), at.z(), yaw, 0.0F);
             applySpawnRotation(entity, yaw);
-            if (!StructurePlacement.isClear((Entity & CollidableStructure) entity, candidate.collisionTransform())) {
-                return InteractionResult.FAIL;
-            }
+        }
+        if (level.getBlockCollisions(entity, entity.getBoundingBox()).iterator().hasNext()) return InteractionResult.FAIL;
+        if (entity instanceof CollidableStructure candidate && !StructurePlacement.isClear(
+                (Entity & CollidableStructure) entity, candidate.collisionTransform())) {
+            return InteractionResult.FAIL;
         }
         if (!serverLevel.addFreshEntity(entity)) {
             return InteractionResult.FAIL;
@@ -139,12 +147,12 @@ public class SiegeDeploymentItem extends Item {
         entity.setYHeadRot(yaw);
         entity.setYBodyRot(yaw);
         entity.yRotO = yaw;
-        entity.setXRot(0.0F);
-        entity.xRotO = 0.0F;
-
         if (entity instanceof AbstractSiegeEntity siege) {
             siege.setTrackedYaw(yaw);
-            siege.setTrackedPitch(0.0F);
+            entity.setXRot(siege.getTrackedPitch());
+        } else {
+            entity.setXRot(0.0F);
         }
+        entity.xRotO = entity.getXRot();
     }
 }

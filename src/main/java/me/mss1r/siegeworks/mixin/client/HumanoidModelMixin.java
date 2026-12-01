@@ -8,6 +8,7 @@ import me.mss1r.siegeworks.client.pose.SiegePoseApplicator;
 import me.mss1r.siegeworks.client.pose.SiegePoseRenderContext;
 import me.mss1r.siegeworks.client.pose.SiegePoseResolver;
 import me.mss1r.siegeworks.entity.base.AbstractSiegeEntity;
+import me.mss1r.axiomata.collision.system.StructureClimbingSystem;
 import net.minecraft.client.model.HumanoidModel;
 import net.minecraft.world.entity.LivingEntity;
 import org.spongepowered.asm.mixin.Mixin;
@@ -48,6 +49,11 @@ public abstract class HumanoidModelMixin<T extends LivingEntity> {
         AbstractSiegeEntity siege = entity.getVehicle() instanceof AbstractSiegeEntity mountedSiege
                 ? mountedSiege
                 : null;
+
+        // Axiomata owns the climbing pose and its fade. Applying it a second time changes
+        // the blend weight and makes interrupted rung contacts visibly snap.
+        if (siege == null && StructureClimbingSystem.getClimbPoseState(entity,
+                net.minecraft.util.Mth.clamp(age - entity.tickCount, 0, 1)).weight() > 0) return;
 
         if (siege == null && me.mss1r.siegeworks.client.firearm.FirearmAnimation.INSTANCE.pose(
                 (HumanoidModel<?>) (Object) this, entity, age, headPitch)) {

@@ -1,4 +1,5 @@
 {
+  "max_supported_mass_kg": 250,
   "formatVersion": 3,
   "maxHealth": 70,
   "burnRate": 0.0075,

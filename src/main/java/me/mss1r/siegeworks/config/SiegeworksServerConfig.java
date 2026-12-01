@@ -34,6 +34,10 @@ public final class SiegeworksServerConfig {
     private static final SiegeworksConfigSpec.DoubleValue LADDER_PUSH_MIN_REACH_BONUS;
     private static final SiegeworksConfigSpec.DoubleValue LADDER_PUSH_LIFT_BLOCKS;
 
+    private static final SiegeworksConfigSpec.DoubleValue OVERLOAD_RATE;
+
+    public static double overloadRate() { return OVERLOAD_RATE.get(); }
+
     static {
         SiegeworksConfigSpec.Builder builder = new SiegeworksConfigSpec.Builder();
         builder.comment("Gameplay rules. Machine speeds, loading times and crew settings are in siegeworks-engines.toml.",
@@ -44,6 +48,8 @@ public final class SiegeworksServerConfig {
                 .push("deploymentLimits");
         registerDeploymentLimit(builder, "serpentine");
         registerDeploymentLimit(builder, "culverin");
+        registerDeploymentLimit(builder, "naval_cannon");
+        registerDeploymentLimit(builder, "cargo_wagon");
         registerDeploymentLimit(builder, "mons_meg");
         registerDeploymentLimit(builder, "tower_crossbow");
         registerDeploymentLimit(builder, "arcballista");
@@ -55,6 +61,9 @@ public final class SiegeworksServerConfig {
         registerDeploymentLimit(builder, "siege_ladder");
         registerDeploymentLimit(builder, "hwacha");
         builder.pop();
+
+        OVERLOAD_RATE = builder.comment("Maximum health lost per second at twice the rated load.")
+                .defineInRange("overloadDamageRate", 0.10D, 0.0D, 1.0D);
 
         builder.comment("Who may use, repair, dismantle and capture an owned siege engine.")
                 .push("ownership");

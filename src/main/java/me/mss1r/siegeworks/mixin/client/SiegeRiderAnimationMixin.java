@@ -9,15 +9,13 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Redirect;
 
 @Mixin(LivingEntityRenderer.class)
-public abstract class DraftMountAnimationMixin {
-    // Onager passengers sit in its bucket, but hitched animals must retain their standing gait.
-    // Vanilla repeats the passenger check for the pose, body yaw and walking animation.
+public abstract class SiegeRiderAnimationMixin {
+    // Match NeoForge's sitting check for pose, body yaw and walking animation on Fabric.
     @Redirect(method = "render", at = @At(value = "INVOKE",
             target = "Lnet/minecraft/world/entity/LivingEntity;isPassenger()Z"))
-    private boolean siegeworks$standWhileDrawingEngine(LivingEntity entity) {
-        if (entity instanceof AbstractHorse mount
-                && mount.getVehicle() instanceof AbstractSiegeEntity siege && siege.isTowed()) {
-            return false;
+    private boolean siegeworks$usesRidingAnimation(LivingEntity entity) {
+        if (entity.getVehicle() instanceof AbstractSiegeEntity siege) {
+            return siege.shouldRiderSit() && !(entity instanceof AbstractHorse && siege.isTowed());
         }
         return entity.isPassenger();
     }

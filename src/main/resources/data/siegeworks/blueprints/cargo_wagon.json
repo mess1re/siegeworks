@@ -1,0 +1,11 @@
+{
+  "formatVersion": 3,
+  "result": { "item": "siegeworks:cargo_wagon_spawner", "entity": "siegeworks:cargo_wagon" },
+  "returns": { "#minecraft:logs": "minecraft:oak_log", "#minecraft:planks": "minecraft:oak_planks", "#c:ropes": "axiomata:rope" },
+  "stages": [
+    { "section": "running_gear", "hits": 16, "materials": { "siegeworks:wheel": 4, "#minecraft:logs": 2, "minecraft:iron_ingot": 4 } },
+    { "section": "frame", "hits": 16, "materials": { "#minecraft:logs": 6, "#minecraft:planks": 4, "minecraft:iron_ingot": 2 } },
+    { "section": "body", "hits": 16, "materials": { "#minecraft:logs": 4, "#minecraft:planks": 12, "minecraft:iron_nugget": 18 } },
+    { "section": "loading_kit", "hits": 12, "materials": { "#minecraft:logs": 2, "#minecraft:planks": 4, "minecraft:iron_ingot": 2, "#c:ropes": 4 } }
+  ]
+}

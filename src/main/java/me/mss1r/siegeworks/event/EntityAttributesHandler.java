@@ -5,6 +5,8 @@ import me.mss1r.siegeworks.entity.siege.ArcballistaEntity;
 import me.mss1r.siegeworks.entity.siege.TowerCrossbowEntity;
 import me.mss1r.siegeworks.entity.siege.BatteringRamEntity;
 import me.mss1r.siegeworks.entity.siege.CulverinEntity;
+import me.mss1r.siegeworks.entity.siege.NavalCannonEntity;
+import me.mss1r.siegeworks.entity.siege.CargoWagonEntity;
 import me.mss1r.siegeworks.entity.siege.SerpentineEntity;
 import me.mss1r.siegeworks.entity.siege.OnagerEntity;
 import me.mss1r.siegeworks.entity.siege.MantletEntity;
@@ -24,6 +26,8 @@ public final class EntityAttributesHandler {
       Siegeworks.LOG.info("Registering siegeworks entity attributes");
       EntityAttributeRegistry.register(SiegeworksEntities.SERPENTINE_ENTITY, SerpentineEntity::createAttributes);
       EntityAttributeRegistry.register(SiegeworksEntities.CULVERIN_ENTITY, CulverinEntity::createAttributes);
+      EntityAttributeRegistry.register(SiegeworksEntities.NAVAL_CANNON_ENTITY, NavalCannonEntity::createAttributes);
+      EntityAttributeRegistry.register(SiegeworksEntities.CARGO_WAGON_ENTITY, CargoWagonEntity::createAttributes);
       EntityAttributeRegistry.register(SiegeworksEntities.MONS_MEG_ENTITY, MonsMegEntity::createAttributes);
       EntityAttributeRegistry.register(SiegeworksEntities.BATTERING_RAM_ENTITY, BatteringRamEntity::createAttributes);
       EntityAttributeRegistry.register(SiegeworksEntities.ONAGER_ENTITY, OnagerEntity::createAttributes);

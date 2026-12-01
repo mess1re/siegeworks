@@ -4,14 +4,12 @@ import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.math.Axis;
 import java.util.Optional;
-import me.mss1r.siegeworks.Siegeworks;
 import me.mss1r.axiomata.blueprint.api.construction.ConstructionGeometry;
-import me.mss1r.siegeworks.client.rope.RopeRenderer;
+import me.mss1r.axiomata.client.rope.RopeRenderer;
 import me.mss1r.siegeworks.client.rope.SiegeRopeAnchors;
 import me.mss1r.siegeworks.entity.siege.TrebuchetEntity;
 import me.mss1r.siegeworks.client.projectile.TrebuchetProjectileRenderer;
 import me.mss1r.siegeworks.item.SiegeAmmo;
-import me.mss1r.siegeworks.platform.MinecraftVersionCompat;
 import me.mss1r.siegeworks.client.entity.SiegeBannerRenderer;
 import net.minecraft.client.model.geom.ModelLayers;
 import net.minecraft.client.model.geom.ModelPart;
@@ -37,7 +35,7 @@ public class TrebuchetRenderer extends SiegeConstructionRenderer<TrebuchetEntity
     private static final double LOADED_GRAPESHOT_Y_OFFSET = 3.0D / 32.0D * LOADED_GRAPESHOT_SCALE;
 
     private static final ResourceLocation ROPE_TEXTURE =
-            MinecraftVersionCompat.id(Siegeworks.MOD_ID, "textures/entity/rope.png");
+            RopeRenderer.ROPE;
     private static final String BEAM_ANCHOR = "rope_beam";
     private static final String GUIDE_ANCHOR = "rope_guide";
     private static final String DRUM_ANCHOR = "rope_drum";

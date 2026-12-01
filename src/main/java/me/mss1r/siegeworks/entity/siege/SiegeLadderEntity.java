@@ -160,6 +160,9 @@ public class SiegeLadderEntity extends AbstractSiegeEntity implements GeoEntity,
                 @Override public Vec3 forwardVector() { return SiegeLadderEntity.this.forwardVector(); }
                 @Override public Vec3 rightVector() { return SiegeLadderEntity.this.rightVector(); }
                 @Override public double platformY(double localY) { return ladderPlatformY(localY); }
+                @Override public Vec3 rungPosition(double localY) {
+                    return SiegeLadderEntity.this.ladderWorldPoint(0, localY, LADDER_HALF_THICKNESS);
+                }
                 @Override public float uphillYawDegrees(double angle) {
                     return ladderUphillYawDegrees(angle);
                 }

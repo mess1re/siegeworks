@@ -2,6 +2,7 @@ package me.mss1r.siegeworks.gameplay.towing;
 
 import me.mss1r.siegeworks.Siegeworks;
 import me.mss1r.siegeworks.entity.base.AbstractSiegeEntity;
+import me.mss1r.siegeworks.gameplay.crew.SiegePassengerPhysics;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundEvents;
@@ -111,7 +112,8 @@ public final class SiegeTowingController {
         }
         TowingProfile profile = siege.towingProfile();
         return profile != null
-                && siege.getPassengers().stream().allMatch(SiegeTowingController::isDraftMount)
+                && siege.getPassengers().stream().allMatch(passenger ->
+                        isDraftMount(passenger) || siege.allowsDraftMountAlongside(passenger))
                 && mounts().size() < profile.mountSlots().size();
     }
 
@@ -182,16 +184,8 @@ public final class SiegeTowingController {
     }
 
     public double[] dismountOffset(Entity passenger) {
-        float yawRadians = (float) Math.toRadians(siege.getPassengerVisualYaw(passenger));
-        double forwardX = -Math.sin(yawRadians);
-        double forwardZ = Math.cos(yawRadians);
-        double rightX = Math.cos(yawRadians);
-        double rightZ = Math.sin(yawRadians);
-
-        Vec3 offset = siege.getPassengerOffset(passenger);
-        double offsetX = rightX * offset.x - forwardX * offset.z;
-        double offsetZ = rightZ * offset.x - forwardZ * offset.z;
-        return new double[]{offsetX, offsetZ};
+        Vec3 offset = SiegePassengerPhysics.rotatedSeatOffset(siege, passenger);
+        return new double[]{offset.x, offset.z};
     }
 
     public float collisionYaw(float yaw) {

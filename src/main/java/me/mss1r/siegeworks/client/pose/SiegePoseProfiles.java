@@ -1,6 +1,7 @@
 package me.mss1r.siegeworks.client.pose;
 
 import me.mss1r.siegeworks.client.pose.generated.GeneratedSiegePoses;
+import me.mss1r.siegeworks.client.pose.generated.GeneratedNavalCannonPose;
 
 public final class SiegePoseProfiles {
     public static final SiegePoseProfile ARCBALLISTA = profile(
@@ -17,6 +18,13 @@ public final class SiegePoseProfiles {
     );
     public static final SiegePoseProfile SERPENTINE = fieldGun(GeneratedSiegePoses.SERPENTINE);
     public static final SiegePoseProfile CULVERIN = fieldGun(GeneratedSiegePoses.CULVERIN);
+    public static final SiegePoseProfile NAVAL_CANNON = new SiegePoseProfile(
+            GeneratedNavalCannonPose.PUSH,
+            SiegeAimBinding.NONE,
+            SiegeHeadPolicy.aim(true),
+            10.0F,
+            true
+    );
     public static final SiegePoseProfile MONS_MEG = profile(
             GeneratedSiegePoses.MONS_MEG,
             new SiegeAimBinding(0.0F, 1.0F, 1.0F),

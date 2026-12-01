@@ -31,6 +31,11 @@ public record TowingProfile(List<MountSlot> mountSlots, float modelTurnDegrees, 
         return standing(new Vec3(0.0D, 0.0D, -mountDistance));
     }
 
+    public static TowingProfile drawnFromFront(double mountDistance) {
+        return new TowingProfile(List.of(MountSlot.single(new Vec3(0.0D, 0.0D, -mountDistance))),
+                0.0F, Vec3.ZERO);
+    }
+
     public static TowingProfile drawnFromBehind(double mountDistance, double... lateralOffsets) {
         if (lateralOffsets.length == 0) {
             return drawnFromBehind(mountDistance);

@@ -1,0 +1,149 @@
+{
+  "status": "implemented in Siegeworks; source hash identifies the reviewed Tidewright model before section markup",
+  "model": "naval_cannon",
+  "modelSourceSha256": "c6af57cea27b8e752fb3c54633a21e065086949d66d6397517be6b4836e2b64c",
+  "stages": [
+    {
+      "section": "wheels",
+      "label": "Колёса и оси",
+      "hits": 12,
+      "materials": {
+        "siegeworks:wheel": 4,
+        "#minecraft:logs": 2,
+        "minecraft:iron_ingot": 4
+      },
+      "cubes": [
+        "axle_-10.5",
+        "axle_12",
+        "wheel_front_left_solid_0",
+        "wheel_front_left_solid_1",
+        "wheel_front_left_solid_2",
+        "wheel_front_left_solid_3",
+        "wheel_front_left_solid_4",
+        "wheel_front_left_solid_5",
+        "wheel_front_left_solid_6",
+        "wheel_front_left_solid_7",
+        "wheel_front_left_axle_cap",
+        "wheel_front_right_solid_0",
+        "wheel_front_right_solid_1",
+        "wheel_front_right_solid_2",
+        "wheel_front_right_solid_3",
+        "wheel_front_right_solid_4",
+        "wheel_front_right_solid_5",
+        "wheel_front_right_solid_6",
+        "wheel_front_right_solid_7",
+        "wheel_front_right_axle_cap",
+        "wheel_rear_left_solid_0",
+        "wheel_rear_left_solid_1",
+        "wheel_rear_left_solid_2",
+        "wheel_rear_left_solid_3",
+        "wheel_rear_left_solid_4",
+        "wheel_rear_left_solid_5",
+        "wheel_rear_left_solid_6",
+        "wheel_rear_left_solid_7",
+        "wheel_rear_left_axle_cap",
+        "wheel_rear_right_solid_0",
+        "wheel_rear_right_solid_1",
+        "wheel_rear_right_solid_2",
+        "wheel_rear_right_solid_3",
+        "wheel_rear_right_solid_4",
+        "wheel_rear_right_solid_5",
+        "wheel_rear_right_solid_6",
+        "wheel_rear_right_solid_7",
+        "wheel_rear_right_axle_cap"
+      ]
+    },
+    {
+      "section": "cheeks",
+      "label": "Боковины лафета",
+      "hits": 16,
+      "materials": {
+        "#minecraft:logs": 4,
+        "#minecraft:planks": 4,
+        "minecraft:iron_ingot": 2
+      },
+      "cubes": [
+        "cheek_-1_front",
+        "cheek_-1_aft_upper",
+        "cheek_-1_aft_middle",
+        "cheek_-1_aft_low",
+        "cheek_-1_heel",
+        "heel_facing_-1",
+        "cheek_1_front",
+        "cheek_1_aft_upper",
+        "cheek_1_aft_middle",
+        "cheek_1_aft_low",
+        "cheek_1_heel",
+        "heel_facing_1"
+      ]
+    },
+    {
+      "section": "crossmembers",
+      "label": "Поперечины и клин",
+      "hits": 12,
+      "materials": {
+        "#minecraft:logs": 2,
+        "#minecraft:planks": 4,
+        "minecraft:iron_ingot": 2
+      },
+      "cubes": [
+        "front_transom",
+        "rear_transom_lower",
+        "middle_transom",
+        "elevation_bed_bolt",
+        "elevation_stool",
+        "elevation_bed",
+        "elevation_quoin",
+        "elevation_quoin_body_0",
+        "elevation_quoin_body_1",
+        "elevation_quoin_body_2",
+        "elevation_quoin_body_3",
+        "elevation_quoin_body_4",
+        "elevation_quoin_handle"
+      ]
+    },
+    {
+      "section": "barrel",
+      "label": "Ствол и крепления",
+      "hits": 24,
+      "materials": {
+        "siegeworks:barrel": 6,
+        "minecraft:iron_nugget": 6
+      },
+      "cubes": [
+        "trunnion_cap_-1",
+        "trunnion_cap_1",
+        "muzzle_ring",
+        "bore_lining",
+        "chase_front",
+        "chase_rear",
+        "first_collar",
+        "first_reinforce",
+        "second_collar",
+        "second_reinforce",
+        "chamber",
+        "base_collar",
+        "breech",
+        "cascabel_neck",
+        "cascabel",
+        "trunnion_axle",
+        "elevation_quoin_shoe"
+      ]
+    }
+  ],
+  "totals": {
+    "siegeworks:wheel": 4,
+    "#minecraft:logs": 8,
+    "minecraft:iron_ingot": 8,
+    "#minecraft:planks": 8,
+    "siegeworks:barrel": 6,
+    "minecraft:iron_nugget": 6
+  },
+  "totalHits": 64,
+  "rawMaterialEquivalent": {
+    "minecraft:iron_ingot": 58,
+    "minecraft:iron_nugget": 6,
+    "#minecraft:logs": 8,
+    "#minecraft:planks": 24
+  }
+}

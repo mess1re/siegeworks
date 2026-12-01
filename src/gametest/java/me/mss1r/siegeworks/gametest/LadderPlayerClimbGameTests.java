@@ -118,6 +118,7 @@ public final class LadderPlayerClimbGameTests {
         Player[] player = new Player[1];
         double[] best = {Double.NEGATIVE_INFINITY};
         int[] lost = {-1};
+        double[] fallSpeed = {0.0D};
         StringBuilder trace = new StringBuilder();
         helper.runAfterDelay(SETTLE_TICKS, () -> {
             player[0] = SiegeGameTestPlayers.create(helper.getLevel());
@@ -134,7 +135,10 @@ public final class LadderPlayerClimbGameTests {
                 p.xo = p.getX();
                 p.yo = p.getY();
                 p.zo = p.getZ();
-                p.move(MoverType.SELF, new Vec3(0.0D, -0.08D, onWall ? 0.0D : WALK));
+                // Fake players do not run travel. Accumulate gravity after leaving support;
+                // a constant downward step makes them glide beyond a narrow landing.
+                fallSpeed[0] = p.onGround() ? -0.08D : (fallSpeed[0] - 0.08D) * 0.98D;
+                p.move(MoverType.SELF, new Vec3(0.0D, fallSpeed[0], onWall ? 0.0D : WALK));
                 best[0] = Math.max(best[0], p.getY());
                 if (at % 10 == 0) {
                     trace.append(String.format(" %d:(y%.2f z%.2f)", at, p.getY() - wallTop, p.getZ() - wallFace));

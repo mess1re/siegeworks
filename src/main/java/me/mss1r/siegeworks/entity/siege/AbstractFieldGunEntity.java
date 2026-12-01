@@ -18,8 +18,8 @@ import me.mss1r.siegeworks.entity.base.AbstractSiegeEntity;
 import me.mss1r.axiomata.loading.AutomatedLoadingSession;
 import me.mss1r.axiomata.loading.LoadingRequirement;
 import me.mss1r.siegeworks.gameplay.loading.LoadingStatus;
-import me.mss1r.siegeworks.registry.SiegeworksItems;
 import me.mss1r.siegeworks.item.SiegeAmmo;
+import me.mss1r.siegeworks.item.RoundShotItem;
 import me.mss1r.siegeworks.particle.SiegeParticleEffects;
 import me.mss1r.siegeworks.registry.SiegeworksItems;
 import me.mss1r.siegeworks.registry.SiegeworksSounds;
@@ -80,13 +80,30 @@ public abstract class AbstractFieldGunEntity extends AbstractSiegeEntity
     private static final String AMMO_CANNON_BALL = "siegeworks:cannon_ball";
     private static final String AMMO_STONE_CANNON_BALL = "siegeworks:stone_cannon_ball";
 
-    private static boolean isSolidShot(Item item) {
-        return item == SiegeworksItems.CANNON_BALL.get() || item == SiegeworksItems.STONE_CANNON_BALL.get();
+    private boolean isSolidShot(Item item) {
+        return item == SiegeworksItems.CANNON_BALL.get()
+                || supportsStoneRoundShot() && item == SiegeworksItems.STONE_CANNON_BALL.get();
+    }
+
+    public int getRoundShotCaliber() {
+        return ROUND_SHOT_CALIBER_MM;
+    }
+
+    protected boolean supportsStoneRoundShot() {
+        return true;
+    }
+
+    protected boolean supportsScattershot() {
+        return true;
+    }
+
+    protected EntityType<CannonProjectile> ironRoundShotType() {
+        return SiegeworksEntities.CANNON_BALL.get();
     }
 
     private EntityType<CannonProjectile> loadedProjectileType() {
         return AMMO_STONE_CANNON_BALL.equals(getAmmoLoaded())
-                ? SiegeworksEntities.STONE_CANNON_BALL.get() : SiegeworksEntities.CANNON_BALL.get();
+                ? SiegeworksEntities.STONE_CANNON_BALL.get() : ironRoundShotType();
     }
 
     private void setLoadedSolidShot(Item item) {
@@ -216,7 +233,7 @@ public abstract class AbstractFieldGunEntity extends AbstractSiegeEntity
             setLoadStage(3);
             return beginLoadingAction(player, hand, serverLevel, 3, rammingStage);
         }
-        if (stageIndex == 2 && stack.is(Items.IRON_NUGGET)) {
+        if (stageIndex == 2 && supportsScattershot() && stack.is(Items.IRON_NUGGET)) {
             int freeSlots = getScattershotCapacity() - getScattershotCount();
             int amount = player.getAbilities().instabuild
                     ? freeSlots
@@ -238,10 +255,10 @@ public abstract class AbstractFieldGunEntity extends AbstractSiegeEntity
 
         LoadingRequirement stage = stages[stageIndex];
         if (stageIndex == 2 && isSolidShot(stack.getItem())
-                && me.mss1r.siegeworks.item.RoundShotItem.caliber(stack) == ROUND_SHOT_CALIBER_MM) {
+                && RoundShotItem.caliber(stack) == getRoundShotCaliber()) {
             stage = LoadingRequirement.consume(stack.getItem());
-        } else if (stageIndex == 2 && stack.getItem() instanceof me.mss1r.siegeworks.item.RoundShotItem) {
-            player.displayClientMessage(Component.translatable("siege.loading.caliber_required", ROUND_SHOT_CALIBER_MM), true);
+        } else if (stageIndex == 2 && stack.getItem() instanceof RoundShotItem) {
+            player.displayClientMessage(Component.translatable("siege.loading.caliber_required", getRoundShotCaliber()), true);
             return InteractionResult.SUCCESS;
         }
         if (!canBeginLoadingRequirement(player, hand, stage)) return InteractionResult.SUCCESS;
@@ -260,7 +277,7 @@ public abstract class AbstractFieldGunEntity extends AbstractSiegeEntity
             if (getScattershotCount() > 0) {
                 return stack.is(Items.IRON_NUGGET) || stack.is(SiegeworksItems.RAMROD.get());
             }
-            return stack.getItem() instanceof me.mss1r.siegeworks.item.RoundShotItem || stack.is(Items.IRON_NUGGET);
+            return stack.getItem() instanceof RoundShotItem || supportsScattershot() && stack.is(Items.IRON_NUGGET);
         }
         return stages[stageIndex].matches(stack.getItem());
     }
@@ -272,7 +289,7 @@ public abstract class AbstractFieldGunEntity extends AbstractSiegeEntity
 
     @Override
     public SiegeActionResult advancePrimaryAction(LivingEntity operator, Container inventory) {
-        inventory = new me.mss1r.siegeworks.gameplay.loading.CaliberInventory(inventory, ROUND_SHOT_CALIBER_MM);
+        inventory = new me.mss1r.siegeworks.gameplay.loading.CaliberInventory(inventory, getRoundShotCaliber());
         if (!(level() instanceof ServerLevel serverLevel) || !isOperator(operator)) {
             automatedLoading.reset();
             return SiegeActionResult.DENIED;
@@ -291,13 +308,14 @@ public abstract class AbstractFieldGunEntity extends AbstractSiegeEntity
 
         LoadingRequirement stage = stages[stageIndex];
         if (stageIndex == 2) {
-            Item solidShot = AutomatedLoadingSession.firstAvailable(inventory,
-                    SiegeworksItems.CANNON_BALL.get(), SiegeworksItems.STONE_CANNON_BALL.get());
+            Item solidShot = supportsStoneRoundShot()
+                    ? AutomatedLoadingSession.firstAvailable(inventory,
+                            SiegeworksItems.CANNON_BALL.get(), SiegeworksItems.STONE_CANNON_BALL.get())
+                    : AutomatedLoadingSession.firstAvailable(inventory, SiegeworksItems.CANNON_BALL.get());
             boolean standardAvailable = solidShot != null;
             if (standardAvailable) stage = LoadingRequirement.consume(solidShot);
-            boolean useScattershot = pendingAutomatedScattershotCount > 0
-                    || getScattershotCount() > 0
-                    || !standardAvailable;
+            boolean useScattershot = supportsScattershot() && (pendingAutomatedScattershotCount > 0
+                    || getScattershotCount() > 0 || !standardAvailable);
             if (useScattershot) {
                 if (!automatedLoading.isActive()) {
                     int freeSlots = getScattershotCapacity() - getScattershotCount();
@@ -388,7 +406,7 @@ public abstract class AbstractFieldGunEntity extends AbstractSiegeEntity
     @Override
     protected void completeLoadingAction(ServerLevel serverLevel, Player player, InteractionHand hand, int stageIndex) {
         if (stageIndex == 2 && isSolidShot(getActiveLoadingItem())
-                && me.mss1r.siegeworks.item.RoundShotItem.caliber(player.getItemInHand(hand)) != ROUND_SHOT_CALIBER_MM) return;
+                && RoundShotItem.caliber(player.getItemInHand(hand)) != getRoundShotCaliber()) return;
         LoadingRequirement[] stages = getLoadStages();
         if (stageIndex < 0 || stageIndex >= stages.length) return;
 
@@ -557,11 +575,19 @@ public abstract class AbstractFieldGunEntity extends AbstractSiegeEntity
                 getLaunchSpeed(), ballisticFlight(loadedProjectileType()));
     }
 
+    protected float rollReportPitch() {
+        return 0.85F + random.nextFloat() * 0.20F;
+    }
+
+    protected float reportLowLayerVolume() {
+        return 3.0F;
+    }
+
     private void playReport(ServerLevel serverLevel, Vec3 position) {
-        float pitch = 0.85F + random.nextFloat() * 0.20F;
+        float pitch = rollReportPitch();
         serverLevel.playSound(null, position.x, position.y, position.z,
                 me.mss1r.siegeworks.platform.MinecraftVersionCompat.genericExplodeSound(),
-                SoundSource.PLAYERS, 3.0F, pitch * 0.55F);
+                SoundSource.PLAYERS, reportLowLayerVolume(), pitch * 0.55F);
         playSoundToPlayersInRange(serverLevel, getShootSound(), 0.0D, 45.0D, 15.0F, 0.8F, pitch, 0.0F);
         playSoundToPlayersInRange(serverLevel, getShootSound(), 45.0D, 170.0D, 6.4F, 0.25F, pitch, 0.0F);
         playSoundToPlayersInRange(serverLevel, SiegeworksSounds.CANNON_DISTANT.get(), 45.0D, 380.0D, 4.2F, 0.25F);
@@ -579,19 +605,23 @@ public abstract class AbstractFieldGunEntity extends AbstractSiegeEntity
     @Override
     public void tick() {
         previousCollisionBasePitch = getModelTowBasePitch();
-        previousCollisionAimPitch = -getTrackedPitch();
+        previousCollisionAimPitch = barrelCollisionPitch(-getTrackedPitch());
         super.tick();
         StructureMotionSystem.tickStructure(this);
     }
 
     @Override
     public List<CollisionGroup> collisionGroups() {
-        return collisionGroups(getModelTowBasePitch(), -getTrackedPitch());
+        return collisionGroups(getModelTowBasePitch(), barrelCollisionPitch(-getTrackedPitch()));
     }
 
     @Override
     public List<CollisionGroup> previousCollisionGroups() {
         return collisionGroups(previousCollisionBasePitch, previousCollisionAimPitch);
+    }
+
+    protected float barrelCollisionPitch(float aimPitch) {
+        return aimPitch;
     }
 
     private List<CollisionGroup> collisionGroups(float basePitch, float aimPitch) {
@@ -628,7 +658,13 @@ public abstract class AbstractFieldGunEntity extends AbstractSiegeEntity
 
     @Override
     public TowingProfile towingProfile() {
-        return supportsDraftMounts() ? TowingProfile.standing(getDraftMountOffset()) : null;
+        // Both field carriages have the axle at model Z=1 pixel and travel trail-first.
+        return supportsDraftMounts() ? TowingProfile.standing(getDraftMountOffset()).turningAbout(-1 / 16.0D) : null;
+    }
+
+    @Override
+    protected boolean usesReinSteering() {
+        return supportsDraftMounts();
     }
 
     @Override

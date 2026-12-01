@@ -51,6 +51,15 @@ final class LadderTraversalCollision {
         return clear(entity, to);
     }
 
+    /** Tests a normal step onto a landing without treating its low edge as a full wall. */
+    static boolean passageWithStep(Entity entity, Vec3 from, Vec3 to) {
+        if (passage(entity, from, to)) return true;
+        Vec3 landing = standing(entity, to, from.y);
+        if (landing == null) return false;
+        Vec3 raised = new Vec3(from.x, landing.y, from.z);
+        return passage(entity, from, raised) && passage(entity, raised, landing);
+    }
+
     private static boolean sweepHits(AABB body, Vec3 movement, AABB obstacle) {
         AABB expanded = obstacle.inflate(body.getXsize() * .5D, body.getYsize() * .5D, body.getZsize() * .5D);
         Vec3 center = body.getCenter();

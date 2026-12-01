@@ -4,6 +4,7 @@ import me.mss1r.siegeworks.entity.siege.AbstractFieldGunEntity;
 import me.mss1r.siegeworks.entity.siege.ArcballistaEntity;
 import me.mss1r.siegeworks.entity.siege.BatteringRamEntity;
 import me.mss1r.siegeworks.entity.siege.CulverinEntity;
+import me.mss1r.siegeworks.entity.siege.NavalCannonEntity;
 import me.mss1r.siegeworks.entity.siege.HwachaEntity;
 import me.mss1r.siegeworks.entity.siege.OnagerEntity;
 import me.mss1r.siegeworks.entity.siege.MantletEntity;
@@ -50,9 +51,8 @@ public final class SiegePoseResolver {
         }
         if (siege instanceof AbstractFieldGunEntity fieldGun) {
             fieldGun.updateRenderedAim(partialTick);
-            SiegePoseProfile profile = fieldGun instanceof CulverinEntity
-                    ? SiegePoseProfiles.CULVERIN
-                    : SiegePoseProfiles.SERPENTINE;
+            SiegePoseProfile profile = fieldGun instanceof NavalCannonEntity ? SiegePoseProfiles.NAVAL_CANNON
+                    : fieldGun instanceof CulverinEntity ? SiegePoseProfiles.CULVERIN : SiegePoseProfiles.SERPENTINE;
             return aimed(profile, fieldGun.getRenderedModelPitch(), fieldGun.getRenderedAimPitch());
         }
         if (siege instanceof MonsMegEntity monsMeg) {

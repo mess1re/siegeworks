@@ -1,4 +1,5 @@
 {
+  "max_supported_mass_kg": 1100,
   "formatVersion": 3,
   "maxHealth": 200,
   "muzzleVelocity": 43,

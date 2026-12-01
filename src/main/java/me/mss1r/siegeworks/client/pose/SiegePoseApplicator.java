@@ -53,6 +53,10 @@ public final class SiegePoseApplicator {
         applyUpperPart(model.body, upperBody, pose.body(), hip);
         applyUpperPart(model.rightArm, upperBody, rightArm, hip);
         applyUpperPart(model.leftArm, upperBody, leftArm, hip);
+        if (profile.anchorInnerShoulders()) {
+            anchorShoulder(model.rightArm, model.body.getInitialPose(), upperBody, rightArm, -1);
+            anchorShoulder(model.leftArm, model.body.getInitialPose(), upperBody, leftArm, 1);
+        }
         if (resolved.ladderClimbing()) {
             applyUpperPart(model.rightLeg, upperBody, pose.rightLeg(), hip);
             applyUpperPart(model.leftLeg, upperBody, pose.leftLeg(), hip);
@@ -68,6 +72,9 @@ public final class SiegePoseApplicator {
                 resolved.ladderClimbing(), ladderTransform.yawCorrection());
         if (resolved.ladderClimbing()) {
             model.head.zRot = 0.0F;
+            me.mss1r.axiomata.client.ClimbPose.alignToSurface(model, rider,
+                    me.mss1r.axiomata.collision.system.StructureClimbingSystem.getClimbPoseState(
+                            rider, Mth.clamp(age - rider.tickCount, 0, 1)));
         }
         if (previousPose != null) {
             previousPose.blendInto(model, resolved.blendWeight());
@@ -101,6 +108,14 @@ public final class SiegePoseApplicator {
         PartPose vanilla = part.getInitialPose();
         part.setPos(vanilla.x, vanilla.y, vanilla.z);
         rotation.apply(part);
+    }
+
+    private static void anchorShoulder(ModelPart part, PartPose torso, SiegePoseRotation upperBody,
+                                       SiegePoseRotation rotation, int side) {
+        PartPose shoulder = part.getInitialPose();
+        var anchor = ShoulderSeam.anchor(torso.x - shoulder.x, torso.z - shoulder.z, side);
+        var offset = ShoulderSeam.offset(upperBody, rotation, anchor);
+        part.setPos(part.x + offset.x(), part.y + offset.y(), part.z + offset.z());
     }
 
     private static void applyLegMotion(HumanoidModel<?> model, @Nullable AbstractSiegeEntity siege, float scale) {

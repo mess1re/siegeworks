@@ -3,16 +3,14 @@ package me.mss1r.siegeworks.client.entity.onager;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.math.Axis;
 import java.util.Optional;
-import me.mss1r.siegeworks.Siegeworks;
 import me.mss1r.siegeworks.api.SiegeOperationState;
 import me.mss1r.axiomata.blueprint.api.construction.ConstructionGeometry;
-import me.mss1r.siegeworks.client.rope.RopeRenderer;
+import me.mss1r.axiomata.client.rope.RopeRenderer;
 import me.mss1r.siegeworks.client.rope.SiegeRopeAnchors;
 import me.mss1r.siegeworks.client.entity.TowedSiegeRenderer;
 import me.mss1r.siegeworks.entity.siege.OnagerEntity;
 import me.mss1r.siegeworks.client.projectile.TrebuchetProjectileRenderer;
 import me.mss1r.siegeworks.item.SiegeAmmo;
-import me.mss1r.siegeworks.platform.MinecraftVersionCompat;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.entity.EntityRendererProvider;
 import net.minecraft.resources.ResourceLocation;
@@ -30,7 +28,7 @@ public class OnagerRenderer extends TowedSiegeRenderer<OnagerEntity> {
             + 3.0D / 32.0D * LOADED_GRAPESHOT_SCALE;
 
     private static final ResourceLocation ROPE_TEXTURE =
-            MinecraftVersionCompat.id(Siegeworks.MOD_ID, "textures/entity/rope.png");
+            RopeRenderer.ROPE;
     private static final String ARM_ANCHOR = "rope_arm";
     private static final String DRUM_ANCHOR = "rope_drum";
 

@@ -26,6 +26,8 @@ public interface SiegeworksItems {
     RegistrySupplier<Item> BARREL = ITEMS.register("barrel", () -> new Item(new Item.Properties()));
     RegistrySupplier<Item> SERPENTINE_SPAWNER = ITEMS.register("serpentine_spawner", () -> me.mss1r.siegeworks.platform.SiegePlatform.deploymentItem(SiegeworksEntities.SERPENTINE_ENTITY, new Item.Properties()));
     RegistrySupplier<Item> CULVERIN_SPAWNER = ITEMS.register("culverin_spawner", () -> me.mss1r.siegeworks.platform.SiegePlatform.deploymentItem(SiegeworksEntities.CULVERIN_ENTITY, new Item.Properties()));
+    RegistrySupplier<Item> NAVAL_CANNON_SPAWNER = ITEMS.register("naval_cannon_spawner", () -> me.mss1r.siegeworks.platform.SiegePlatform.deploymentItem(SiegeworksEntities.NAVAL_CANNON_ENTITY, new Item.Properties()));
+    RegistrySupplier<Item> CARGO_WAGON_SPAWNER = ITEMS.register("cargo_wagon_spawner", () -> me.mss1r.siegeworks.platform.SiegePlatform.deploymentItem(SiegeworksEntities.CARGO_WAGON_ENTITY, new Item.Properties()));
     RegistrySupplier<Item> BATTERING_RAM_SPAWNER = ITEMS.register("battering_ram_spawner", () -> me.mss1r.siegeworks.platform.SiegePlatform.deploymentItem(SiegeworksEntities.BATTERING_RAM_ENTITY, new Item.Properties()));
     RegistrySupplier<Item> ONAGER_SPAWNER = ITEMS.register("onager_spawner", () -> me.mss1r.siegeworks.platform.SiegePlatform.deploymentItem(SiegeworksEntities.ONAGER_ENTITY, new Item.Properties()));
     RegistrySupplier<Item> TREBUCHET_SPAWNER = ITEMS.register("trebuchet_spawner", () -> me.mss1r.siegeworks.platform.SiegePlatform.deploymentItem(SiegeworksEntities.TREBUCHET_ENTITY, new Item.Properties()));

@@ -1,4 +1,5 @@
 {
+  "max_supported_mass_kg": 140,
   "formatVersion": 3,
   "maxHealth": 65,
   "waxHoneycomb": 8,
