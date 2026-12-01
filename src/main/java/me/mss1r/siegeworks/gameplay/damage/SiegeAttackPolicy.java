@@ -38,6 +38,8 @@ public final class SiegeAttackPolicy {
         if (directAttacker instanceof SiegeProjectile) {
             return true;
         }
+        if (directAttacker instanceof me.mss1r.siegeworks.entity.base.AbstractSiegeEntity
+                && source.is(me.mss1r.axiomata.ballistics.ProjectileCombat.PHYSICAL_IMPACT)) return true;
 
         if (directAttacker != null && rules.allowsEntity(entityId(directAttacker))) {
             return true;
@@ -52,7 +54,7 @@ public final class SiegeAttackPolicy {
             return true;
         }
 
-        if ((source.is(DamageTypes.EXPLOSION) || source.is(DamageTypes.PLAYER_EXPLOSION))
+        if (source.is(net.minecraft.tags.DamageTypeTags.IS_EXPLOSION)
                 && rules.allowsDamageType("explosion")) {
             return true;
         }

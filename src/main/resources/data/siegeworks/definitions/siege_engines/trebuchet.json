@@ -1,7 +1,6 @@
 {
-  "formatVersion": 2,
+  "formatVersion": 3,
   "maxHealth": 200.0,
-  "baseDamage": 88.0,
   "muzzleVelocity": 43.0,
   "accuracyMultiplier": 0.25,
   "scattershot": {
@@ -33,5 +32,6 @@
       "explosion": true,
       "*": false
     }
-  }
+  },
+  "baseDamage": 88.0
 }

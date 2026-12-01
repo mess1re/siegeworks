@@ -5,9 +5,7 @@ import me.mss1r.axiomata.ballistics.profile.ProjectilePhysicsProfile;
 import me.mss1r.siegeworks.data.profile.ProjectileVariants;
 import me.mss1r.siegeworks.data.profile.SiegeProfileCatalogs;
 import me.mss1r.siegeworks.registry.SiegeworksEntities;
-import me.mss1r.siegeworks.gameplay.ballistics.ProjectileBlastResolver;
 import me.mss1r.siegeworks.gameplay.ballistics.ProjectileImpacts;
-import me.mss1r.siegeworks.gameplay.ballistics.ProjectilePhysics;
 import me.mss1r.siegeworks.entity.base.SiegeProjectile;
 import me.mss1r.siegeworks.particle.SiegeParticleEffects;
 import me.mss1r.siegeworks.registry.SiegeworksItems;
@@ -200,20 +198,13 @@ public class SingijeonProjectile extends SiegeProjectile {
         Entity hitTarget = hit.getEntity();
         LivingEntity directTarget = livingTarget(hitTarget);
         rememberHitTarget(hitTarget);
-        boolean directDamageApplied = false;
-        if (directTarget != null) {
-            float damage = ProjectilePhysics.entityDamage(getPhysicsProfile(), (float) getBaseDamage(),
-                    getDeltaMovement().length(), directTarget);
-            directDamageApplied = damageTarget(hitTarget, damage);
-        }
+        var result = directTarget == null ? null : impactTarget(hitTarget, hit.getLocation());
         if (isExplosive()) {
-            if (directDamageApplied) {
-                applyBlastEffects(directTarget, hit.getLocation());
-            }
-            explode(hit.getLocation(), directDamageApplied ? directTarget : null);
+            explode(hit.getLocation());
         } else {
             playNormalImpact(hit.getLocation());
-            discard();
+            if (result != null && result.physics().passedThrough()) continueThrough(result.physics());
+            else discard();
         }
     }
 
@@ -227,7 +218,7 @@ public class SingijeonProjectile extends SiegeProjectile {
             return;
         }
         if (isExplosive()) {
-            explode(drive.position(), null);
+            explode(drive.position());
         } else {
             playNormalImpact(drive.position());
             embedInBlock(new BlockHitResult(drive.position(), hit.getDirection(), drive.block(), false));
@@ -314,7 +305,7 @@ public class SingijeonProjectile extends SiegeProjectile {
                 3, 0.08D, 0.08D, 0.08D, 0.02D);
     }
 
-    private void explode(Vec3 center, LivingEntity excludedTarget) {
+    private void explode(Vec3 center) {
         if (level() instanceof ServerLevel serverLevel) {
             double speed = getDeltaMovement().length();
             float explosionPitch = 0.92F + random.nextFloat() * 0.2F;
@@ -333,25 +324,8 @@ public class SingijeonProjectile extends SiegeProjectile {
             }
             SiegeParticleEffects.rocketExplosion(serverLevel, center);
             arrive(serverLevel, center, speed);
-            ProjectileBlastResolver.applyShock(serverLevel, center, this, getPhysicsProfile(), excludedTarget, speed)
-                    .forEach(target -> applyBlastEffects(target, center));
         }
         discard();
-    }
-
-    private static void applyBlastEffects(LivingEntity target, Vec3 center) {
-        //? if forge {
-        /*target.setSecondsOnFire(5);
-        *///?} else {
-        target.igniteForSeconds(5.0F);
-        //?}
-        Vec3 away = target.position().subtract(center);
-        Vec3 horizontal = new Vec3(away.x, 0.0D, away.z);
-        if (horizontal.lengthSqr() > 1.0E-5D) {
-            horizontal = horizontal.normalize().scale(0.38D);
-            target.push(horizontal.x, 0.16D, horizontal.z);
-            target.hurtMarked = true;
-        }
     }
 
     @Override

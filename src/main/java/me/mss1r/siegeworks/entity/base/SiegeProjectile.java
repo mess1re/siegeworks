@@ -39,12 +39,18 @@ public abstract class SiegeProjectile extends BallisticProjectile {
     @Override protected Player responsiblePlayer(@Nullable Entity owner) { return SiegeBlockBreaker.responsiblePlayer(owner); }
     @Override protected Player resolvePlayer(ServerLevel level, @Nullable UUID id) { return SiegeBlockBreaker.playerFor(level, id); }
     @Override protected boolean mayHitTarget(Entity target) { return SiegeProjectileCombat.mayHit(this, target); }
-    @Override protected boolean damageTarget(Entity target, float damage, boolean breakShield) {
-        return SiegeProjectileCombat.damage(this, target, damage, breakShield);
+    @Override protected boolean mayHitFrom(@Nullable Entity machine, @Nullable Entity attacker, Entity target) {
+        return SiegeProjectileCombat.mayHit(machine, attacker, target);
     }
+    @Override protected Entity impactAttacker() { return SiegeProjectileCombat.responsibleAttacker(this); }
     @Override protected void onPayloadBurst(ServerLevel level, Vec3 position,
                                              ProjectilePhysicsProfile physics, @Nullable UUID responsible) {
-        IncendiaryPotBlock.detonateAround(level, position, physics.shock().radius(), responsible);
+        IncendiaryPotBlock.detonateAround(level, position, payloadFire(physics).radius(), responsible);
+    }
+
+    @Override public void setOwner(@Nullable Entity owner) {
+        super.setOwner(owner);
+        if (owner instanceof AbstractSiegeEntity engine) setReferenceSpeed(engine.getLaunchSpeed() * 20);
     }
 
     public boolean isFiredBySiege() { return canDamageBlocks(); }

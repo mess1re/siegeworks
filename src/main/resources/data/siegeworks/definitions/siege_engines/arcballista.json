@@ -1,8 +1,7 @@
 {
-  "formatVersion": 2,
+  "formatVersion": 3,
   "maxHealth": 65.0,
   "waxHoneycomb": 8,
-  "baseDamage": 42.0,
   "muzzleVelocity": 140.0,
   "accuracyMultiplier": 0.14,
   "damageConfig": {
@@ -27,5 +26,6 @@
       "explosion": true,
       "*": false
     }
-  }
+  },
+  "baseDamage": 42.0
 }

@@ -42,7 +42,7 @@ import java.util.function.Predicate;
  * Regression limits for crater size, material resistance and repeated-shot wall breaches.
  * Writes layer-by-layer crater maps to {@value #MAPS} for inspection.
  */
-@GameTestHolder(Siegeworks.MOD_ID)
+@GameTestHolder("siegeworks_impact_balance")
 @PrefixGameTestTemplate(false)
 public final class SiegeImpactBalanceGameTests {
     private static final ResourceLocation CANNON_BALL =

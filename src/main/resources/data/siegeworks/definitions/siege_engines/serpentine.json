@@ -1,10 +1,9 @@
 {
-  "formatVersion": 2,
+  "formatVersion": 3,
   "maxHealth": 85.0,
   "burnRate": 0.0075,
   "waxHoneycomb": 6,
   "bronzeCopper": 16,
-  "baseDamage": 95.0,
   "muzzleVelocity": 330.0,
   "accuracyMultiplier": 0.06,
   "scattershot": {
@@ -38,5 +37,6 @@
       "explosion": true,
       "*": false
     }
-  }
+  },
+  "baseDamage": 95.0
 }
