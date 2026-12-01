@@ -71,10 +71,11 @@ public final class FirearmAnimation implements ResourceManagerReloadListener {
     private final Map<LivingEntity, Playback> playing = new WeakHashMap<>();
     private final Map<LivingEntity, Playback> firstPersonPlaying = new WeakHashMap<>();
     private final FirearmFirstPerson firstPerson = new FirearmFirstPerson();
+    private final Map<String, FirearmAim.Stance> stances = new HashMap<>();
     private net.minecraft.client.model.PlayerModel<LivingEntity> wideModel, slimModel;
 
     @Override public void onResourceManagerReload(ResourceManager resources) {
-        models.clear(); playing.clear(); firstPersonPlaying.clear(); wideModel=null; slimModel=null;
+        models.clear(); stances.clear(); playing.clear(); firstPersonPlaying.clear(); wideModel=null; slimModel=null;
         firstPerson.reload(resources);
         for (String gun : List.of("hand_cannon", "arquebus")) {
             var id = MinecraftVersionCompat.id("siegeworks", "firearm/animations/"+gun+".json");
@@ -95,6 +96,10 @@ public final class FirearmAnimation implements ResourceManagerReloadListener {
                         frames.add(Map.copyOf(parts));
                     }
                     clips.put(entry.getKey(), new Clip(times,List.copyOf(frames)));
+                }
+                try (var stance = resources.getResourceOrThrow(MinecraftVersionCompat.id("siegeworks",
+                        "firearm/aim/" + gun + ".json")).openAsReader()) {
+                    stances.put(gun, FirearmAim.Stance.read(JsonParser.parseReader(stance).getAsJsonObject()));
                 }
                 models.put(gun,Map.copyOf(clips));
             } catch (Exception e) { me.mss1r.siegeworks.Siegeworks.LOG.error("Cannot load firearm animation {}",id,e); }
@@ -169,7 +174,7 @@ public final class FirearmAnimation implements ResourceManagerReloadListener {
         } else if (FirearmClient.aiming(entity)) {
             float support = handCannonShot ? 1 - ignitionReach(seconds) : 1;
             float yaw = entity.getMainArm() == HumanoidArm.LEFT ? -aimYaw : aimYaw;
-            result = aim(result, pitch, 0, yaw, support);
+            result = aim(result, pitch, 0, yaw, support, stances.get(gun.profile().getPath()), gun.profile().getPath());
         }
         // The matchlock fires immediately. A crossfade here would swallow the kick.
         float progress = action.equals("FIRE") && gun.matchlock() ? 1 : Mth.clamp((age-playback.changed)/6F,0,1);
@@ -179,7 +184,9 @@ public final class FirearmAnimation implements ResourceManagerReloadListener {
         if (firstPerson) {
             float loading = view.equals("loading") ? 1 : 0;
             playback.currentLoading = playback.previous.isEmpty() ? loading : Mth.lerp(progress, playback.previousLoading, loading);
-            result = this.firstPerson.hands(result, !action.equals("CARRY"), playback.currentLoading);
+            boolean support = action.equals("AIM") || action.equals("FIRE") && gun.matchlock();
+            result = this.firstPerson.hands(gun.profile().getPath(), result, !action.equals("CARRY"), support,
+                    playback.currentLoading);
         }
         else if (action.equals("BALL")) result = alignBall(result, gun.profile().getPath());
         return result;
@@ -261,28 +268,37 @@ public final class FirearmAnimation implements ResourceManagerReloadListener {
         }
     }
 
-    static Map<String,Part> aim(Map<String,Part> frame,float pitch,float headYaw,float bodyYaw,float support) {
+    static Map<String,Part> aim(Map<String,Part> frame,float pitch,float headYaw,float bodyYaw,float support,
+                               FirearmAim.Stance stance, String profile) {
         float yaw = Mth.wrapDegrees(bodyYaw - headYaw);
         Part gun=frame.get("weapon"), right=frame.get("right_arm"), left=frame.get("left_arm");
         Quaternionf look=new Quaternionf().rotationYXZ(yaw*Mth.DEG_TO_RAD,pitch*Mth.DEG_TO_RAD,0);
-        Vector3f rightGrip=right.rotation.transform(new Vector3f(-1,-9,0)).add(right.position);
         Vector3f leftGrip=left.rotation.transform(new Vector3f(1,-9,0)).add(left.position);
-        Vector3f rightOffset=look.transform(new Vector3f(rightGrip).sub(gun.position));
-        Vector3f cradle = gun.rotation.transform(new Vector3f(1.6F, -1.1F, .8F).mul(support));
-        Vector3f leftOffset=look.transform(new Vector3f(leftGrip).sub(gun.position).add(cradle));
-        Vector3f shoulderMid=new Vector3f(right.position).add(left.position).mul(.5F);
-        Vector3f desired=look.transform(new Vector3f(gun.position).add(2, 0, 0).sub(shoulderMid)).add(shoulderMid);
-        // Square the shoulders around the waist before solving the two hand contacts.
+        Quaternionf orientation = new Quaternionf(look).mul(gun.rotation);
+        Quaternionf mainRotation = new Quaternionf(look).mul(right.rotation);
+        Quaternionf supportRotation = new Quaternionf(look).mul(left.rotation);
+        Vector3f ignitionOffset=look.transform(new Vector3f(leftGrip).sub(gun.position));
         Part torso = frame.get("torso");
         Vector3f waist = torso.rotation.transform(new Vector3f(0, -12, 0)).add(torso.position);
-        Quaternionf turn = new Quaternionf().rotationY(15 * Mth.DEG_TO_RAD);
-        float rightReach = rightGrip.distance(right.position), leftReach = leftGrip.distance(left.position);
+        Vector3f forward = torso.rotation.transform(new Vector3f(0, 0, 1));
+        float torsoYaw = (float)Math.atan2(forward.x,forward.z);
+        float elevation = stance.elevationWeight(pitch);
+        float turnYaw = Mth.lerp(elevation, stance.torsoYaw(), stance.elevated().torsoYaw());
+        Vector3f shoulderOffset = new Vector3f(stance.shoulderOffset()).lerp(stance.elevated().shoulderOffset(), elevation);
+        Quaternionf heading = new Quaternionf().rotationY(yaw*Mth.DEG_TO_RAD);
+        Quaternionf turn = new Quaternionf(heading).rotateX(pitch*stance.elevationLean()*Mth.DEG_TO_RAD)
+                .rotateY(turnYaw*Mth.DEG_TO_RAD-torsoYaw);
         right = turnAround(right, waist, turn);
         left = turnAround(left, waist, turn);
-        rightGrip = right.rotation.transform(new Vector3f(-1, -9, 0)).add(right.position);
-        leftGrip = left.rotation.transform(new Vector3f(1, -9, 0)).add(left.position);
-        Vector3f position=FirearmAim.position(new Vector3f(right.position).sub(rightOffset),
-                new Vector3f(left.position).sub(leftOffset),rightReach,leftReach,desired);
+        Vector3f shoulder = heading.transform(shoulderOffset).add(right.position);
+        Vector3f position = shoulder.sub(orientation.transform(new Vector3f(stance.weaponShoulder()).mul(gun.scale)));
+        float depth=stance.palmDepth();
+        float reach=(float)Math.sqrt(1+FirearmAim.PALM_REACH*FirearmAim.PALM_REACH+depth*depth);
+        Part held = new Part(position,orientation,gun.scale);
+        var mainContact=FirearmAim.contact(FirearmMesh.INSTANCE.gripRail(profile,stance.gripPart(),stance.mainGrip().x),
+                held,right.position,stance.mainGrip(),reach);
+        var supportContact=FirearmAim.contact(FirearmMesh.INSTANCE.gripRail(profile,stance.gripPart(),stance.supportGrip().x),
+                held,left.position,stance.supportGrip(),reach);
         Map<String,Part> result=new HashMap<>(frame);
         result.put("torso", turnAround(torso, waist, turn));
         result.put("head", turnAround(frame.get("head"), waist, turn));
@@ -291,8 +307,16 @@ public final class FirearmAnimation implements ResourceManagerReloadListener {
             if(part!=null)result.put(name,new Part(look.transform(new Vector3f(part.position).sub(gun.position)).add(position),
                     new Quaternionf(look).mul(part.rotation),part.scale));
         }
-        result.put("right_arm",reach(right,rightGrip,new Vector3f(position).add(rightOffset)));
-        result.put("left_arm",reach(left,leftGrip,new Vector3f(position).add(leftOffset)));
+        result.put("right_arm", new Part(right.position, FirearmAim.palm(
+                new Vector3f(mainContact).sub(right.position),mainRotation,-1,depth),right.scale));
+        Part supported = new Part(left.position, FirearmAim.palm(
+                new Vector3f(supportContact).sub(left.position),supportRotation,1,depth),left.scale);
+        if (support < 1) {
+            Vector3f oldGrip=left.rotation.transform(new Vector3f(1,-9,0)).add(left.position);
+            Part ignition=reach(left,oldGrip,new Vector3f(position).add(ignitionOffset));
+            supported=ignition.blend(supported,support);
+        }
+        result.put("left_arm",supported);
         return result;
     }
 
@@ -415,9 +439,21 @@ public final class FirearmAnimation implements ResourceManagerReloadListener {
         // Study coordinates: Y up, Z forward. Vanilla model coordinates: Y down, Z back.
         q.set(q.x,-q.y,-q.z,q.w);
         if (left) q.set(q.x,-q.y,-q.z,q.w);
-        Vector3f angles=q.getEulerAnglesZYX(new Vector3f());
+        Vector3f angles=modelAngles(q);
         target.setPos(left ? -p.x : p.x,-p.y,-p.z);
         target.setRotation(angles.x,angles.y,angles.z);
+    }
+
+    /** Decompose the exact Rz * Ry * Rx order used by ModelPart. */
+    static Vector3f modelAngles(Quaternionf rotation) {
+        var matrix = new org.joml.Matrix3f().rotation(new Quaternionf(rotation).normalize());
+        float horizontal = (float)Math.hypot(matrix.m00(), matrix.m01());
+        float y = (float)Math.atan2(-matrix.m02(), horizontal);
+        if (horizontal < 1e-6F) {
+            return new Vector3f((float)Math.atan2(-matrix.m21(), matrix.m11()), y, 0);
+        }
+        return new Vector3f((float)Math.atan2(matrix.m12(), matrix.m22()), y,
+                (float)Math.atan2(matrix.m01(), matrix.m00()));
     }
 
     /** Called at the layer root, before vanilla applies the hand/item transforms. */

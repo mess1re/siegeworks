@@ -14,6 +14,18 @@ import java.util.Map;
 import static org.junit.jupiter.api.Assertions.*;
 
 class FirearmFirstPersonTest {
+    @org.junit.jupiter.api.BeforeEach void loadMeshes() throws Exception {
+        var resources = org.mockito.Mockito.mock(net.minecraft.server.packs.resources.ResourceManager.class);
+        org.mockito.Mockito.when(resources.getResourceOrThrow(org.mockito.ArgumentMatchers.any())).thenAnswer(call -> {
+            net.minecraft.resources.ResourceLocation id = call.getArgument(0);
+            var resource = org.mockito.Mockito.mock(net.minecraft.server.packs.resources.Resource.class);
+            org.mockito.Mockito.when(resource.openAsReader()).thenAnswer(ignored -> new java.io.BufferedReader(new InputStreamReader(
+                    getClass().getResourceAsStream("/assets/" + id.getNamespace() + "/" + id.getPath()), StandardCharsets.UTF_8)));
+            return resource;
+        });
+        FirearmMesh.INSTANCE.onResourceManagerReload(resources);
+    }
+
     @Test void idleWeaponsClearTheCameraAndStayBesideTheSightLine() throws Exception {
         for (String gun : new String[]{"arquebus", "hand_cannon"}) {
             try (var placements = new InputStreamReader(getClass().getResourceAsStream(
@@ -35,7 +47,7 @@ class FirearmFirstPersonTest {
                 Part arm = placed.get("right_arm"), weapon = placed.get("weapon");
                 var grip = arm.rotation().transform(new Vector3f(-1,-9,0)).add(arm.position());
                 assertEquals(0, grip.distance(origin), .0001F, "resting hand moved with the weapon pivot");
-                Part viewArm = new FirearmFirstPerson().hands(placed, false, 0).get("right_arm");
+                Part viewArm = new FirearmFirstPerson().hands(gun, placed, false, false, 0).get("right_arm");
                 for (var part : JsonParser.parseReader(meshReader).getAsJsonObject().getAsJsonArray("parts")) {
                     for (var quad : part.getAsJsonObject().getAsJsonArray("quads")) for (var vertex : quad.getAsJsonArray()) {
                         var v = vertex.getAsJsonArray();
@@ -46,8 +58,10 @@ class FirearmFirstPersonTest {
                         assertTrue(point.x < -3, gun + " crosses the centre of the view");
                         var local = new Quaternionf(viewArm.rotation()).conjugate()
                                 .transform(new Vector3f(point).sub(viewArm.position()));
-                        assertFalse(Math.abs(local.x)<2.25F && Math.abs(local.z)<2.25F && local.y>-7 && local.y<2,
-                                gun + "/" + part.getAsJsonObject().get("name") + " intersects the forearm above the fist");
+                        float handEnd = gun.equals("arquebus") ? -10.25F : -7;
+                        float shoulderEnd = gun.equals("arquebus") ? 2.25F : 2;
+                        assertFalse(Math.abs(local.x)<2.25F && Math.abs(local.z)<2.25F && local.y>handEnd && local.y<shoulderEnd,
+                                gun + "/" + part.getAsJsonObject().get("name") + " intersects the fist or forearm");
                     }
                 }
             }
@@ -71,7 +85,7 @@ class FirearmFirstPersonTest {
                     var frames = clips.getAsJsonObject(action).getAsJsonArray("frames");
                     Part reference = frame(frames.get(0)).get("weapon");
                     for (var value : frames) {
-                        var posed = new FirearmFirstPerson().hands(FirearmFirstPerson.place(frame(value), reference, destination), true, 1);
+                        var posed = new FirearmFirstPerson().hands(gun, FirearmFirstPerson.place(frame(value), reference, destination), true, false, 1);
                         var bore = posed.get("weapon").rotation().transform(new Vector3f(0, 0, 1));
                         float minimumRise = action.equals("RAM") ? .4F : .5F;
                         assertTrue(bore.y > minimumRise, gun + " " + action + " points the muzzle too low to load");
@@ -109,7 +123,7 @@ class FirearmFirstPersonTest {
                             assertEquals(source.get(name).scale(), placed.get(name).scale());
                         }
                         if (action.equals("RAM")) {
-                            var posed = new FirearmFirstPerson().hands(placed, true, 1);
+                            var posed = new FirearmFirstPerson().hands(gun, placed, true, false, 1);
                             Part arm = posed.get("left_arm"), rod = posed.get("ramrod");
                             var inverse = new Quaternionf(arm.rotation()).conjugate();
                             var axis = inverse.transform(rod.rotation().transform(new Vector3f(0, 0, 1)));

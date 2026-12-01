@@ -1,7 +1,6 @@
 package me.mss1r.siegeworks.integration.epicfight;
 
 import me.mss1r.siegeworks.client.firearm.FirearmAnimation;
-import me.mss1r.siegeworks.item.FirearmItem;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.HumanoidArm;
 import net.minecraft.world.item.ItemStack;
@@ -53,8 +52,7 @@ public final class EpicFirearmRig {
         boolean left = entity.getMainArm() == HumanoidArm.LEFT;
         float sign = left ? -1 : 1;
         OpenMatrix4f model = patch.getModelMatrix(partialTick);
-        if (!viewSpace && actionMotion == LivingMotions.AIM
-                && ((FirearmItem) entity.getMainHandItem().getItem()).matchlock()) {
+        if (!viewSpace && actionMotion == LivingMotions.AIM) {
             var motion = EpicFirearmMotion.sample(entity, action, false, 0, 0, partialTick);
             return shoulderStance(patch.getArmature(), pose, motion, sign, model,
                     entity.getViewVector(partialTick), entity.getViewYRot(partialTick));
@@ -104,9 +102,9 @@ public final class EpicFirearmRig {
         float yaw = (float) Mth.atan2(-heading.x, -heading.z);
         float pitch = (float) Math.asin(Mth.clamp(direction.y, -1, 1)) * Mth.RAD_TO_DEG;
         float kick = -motion.gun().rotation().getEulerAnglesXYZ(new Vector3f()).x * Mth.RAD_TO_DEG;
-        Pose authored = EpicFirearmAnimations.arquebusPose(sign < 0, Mth.clamp(pitch + kick, -90, 90));
+        Pose authored = EpicFirearmAnimations.shoulderPose(sign < 0, Mth.clamp(pitch + kick, -90, 90));
         authored.getJointTransformData().forEach((name, transform) -> {
-            if (!name.equals("Root")) pose.putJointData(name, transform);
+            if (!name.equals("Root")) pose.putJointData(name, transform.copy());
         });
         Joint root = armature.searchJointByName("Root");
         OpenMatrix4f[] keyed = armature.getPoseAsTransformMatrix(pose, false);
@@ -123,6 +121,11 @@ public final class EpicFirearmRig {
         Vector3f origin = toArmature(wrist.getTranslation(new Vector3f()), sign).mul(16)
                 .sub(orientation.transform(new Vector3f(motion.mainGrip()).mul(scale)));
         var gun = new FirearmAnimation.Part(origin, orientation, scale);
+        // The keyed stance owns the torso and main wrist. Only the support hand
+        // follows the weapon's fore-end or ignition gesture.
+        Arm supportArm = new Arm(armature, joints, sign > 0 ? "L" : "R");
+        supportArm.solve(pose, toArmature(EpicFirearmMotion.supportPoint(gun, motion), sign),
+                new Vector3f(-sign * .45F, -1, .18F));
         var equipment = motion.equipment();
         equipment.put("weapon", gun);
         if (motion.trigger() != null) {
@@ -132,7 +135,7 @@ public final class EpicFirearmRig {
                     change.transform(new Vector3f(trigger.position()).sub(motion.gun().position())).add(origin),
                     new Quaternionf(change).mul(trigger.rotation()), scale));
         }
-        return new Frame(pose, equipment, new Vector3f(), false, ItemStack.EMPTY);
+        return new Frame(pose, equipment, new Vector3f(), motion.showOffhand(), motion.material());
     }
 
     private static void poseTorso(Pose pose, float turn, float lean, float loading, boolean viewSpace) {

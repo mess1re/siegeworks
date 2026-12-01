@@ -3,6 +3,7 @@ package me.mss1r.siegeworks.client.firearm;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
+import me.mss1r.siegeworks.gameplay.firearm.FirearmRamming;
 import org.joml.Quaternionf;
 import org.joml.Vector3f;
 import org.junit.jupiter.api.Test;
@@ -13,6 +14,52 @@ import java.nio.charset.StandardCharsets;
 import static org.junit.jupiter.api.Assertions.*;
 
 class FirearmRigTest {
+    @Test void ramrodSoundsAndEpicTimingFollowEveryAuthoredPush() throws Exception {
+        for (String gun : new String[]{"hand_cannon", "arquebus"}) {
+            var clip = clips(gun).getAsJsonObject("RAM");
+            var frames = clip.getAsJsonArray("frames");
+            var times = clip.getAsJsonArray("times");
+            float length = times.get(times.size() - 1).getAsFloat();
+            boolean matchlock = gun.equals("arquebus");
+            var motion = FirearmRamming.forWeapon(matchlock);
+            int duration = frames.size() - 1;
+            float muzzle = matchlock ? 20.25F : 14.95F;
+            float deepest = Float.POSITIVE_INFINITY;
+            float[] depth = new float[frames.size()];
+            boolean[] aligned = new boolean[frames.size()];
+            for (int i = 0; i < frames.size(); i++) {
+                var frame = frames.get(i).getAsJsonObject();
+                var weapon = frame.getAsJsonArray("weapon");
+                var rod = frame.getAsJsonArray("ramrod");
+                var inverse = rotation(weapon).conjugate();
+                depth[i] = inverse.transform(position(rod).sub(position(weapon)))
+                        .div(weapon.get(7).getAsFloat()).z;
+                aligned[i] = inverse.transform(rotation(rod).transform(new Vector3f(0, 0, 1))).z > .999F;
+                if (aligned[i]) deepest = Math.min(deepest, depth[i]);
+            }
+            int pushes = 0;
+            boolean pushing = false;
+            for (int i = 1; i < frames.size(); i++) {
+                boolean inward = aligned[i] && aligned[i - 1] && depth[i - 1] <= muzzle + .001F
+                        && depth[i - 1] - depth[i] > .002F;
+                if (inward && !pushing) {
+                    assertTrue(pushes < motion.strokeCount(), gun + ": silent push at frame " + i);
+                    float tick = times.get(i - 1).getAsFloat() / length * duration;
+                    assertEquals(tick, motion.strokeTick(pushes++, duration), 1.5F,
+                            gun + ": sound misses the start of a push");
+                }
+                pushing = inward;
+                float progress = times.get(i).getAsFloat() / length;
+                if (aligned[i] && progress >= motion.alignedAt() && progress <= motion.clearedAt()) {
+                    float insertion = (muzzle - depth[i]) / (muzzle - deepest);
+                    assertEquals(insertion, motion.insertion(progress), .06F,
+                            gun + ": EF ramrod loses the authored stroke at frame " + i);
+                }
+            }
+            assertEquals(pushes, motion.strokeCount(), gun + ": extra ramrod sound");
+        }
+    }
+
     @Test void bothWeaponsUseTheSameGroundedOneHandedCarry() throws Exception {
         var hand = clips("hand_cannon").getAsJsonObject("CARRY").getAsJsonArray("frames").get(0).getAsJsonObject();
         var arquebus = clips("arquebus").getAsJsonObject("CARRY").getAsJsonArray("frames").get(0).getAsJsonObject();
@@ -20,7 +67,7 @@ class FirearmRigTest {
             assertEquals(hand.get(part), arquebus.get(part), part);
         }
         var weapon = arquebus.getAsJsonArray("weapon");
-        var grip = rotation(weapon).transform(new Vector3f(0, -.3F, -4).mul(weapon.get(7).getAsFloat())).add(position(weapon));
+        var grip = rotation(weapon).transform(new Vector3f(0, -.42F, -4).mul(weapon.get(7).getAsFloat())).add(position(weapon));
         var arm = arquebus.getAsJsonArray("right_arm");
         var palm = rotation(arm).transform(new Vector3f(-1,-9,0)).add(position(arm));
         assertEquals(0, grip.distance(palm), .001F);

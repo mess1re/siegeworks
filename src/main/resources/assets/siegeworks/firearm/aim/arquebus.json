@@ -1,0 +1,35 @@
+{
+  "torso_yaw": -35,
+  "shoulder_offset": [
+    0.2,
+    -0.8,
+    1.8
+  ],
+  "weapon_shoulder": [
+    0,
+    -2.52,
+    -20.15
+  ],
+  "main_grip": [
+    0,
+    -2.6,
+    -10.5
+  ],
+  "support_grip": [
+    0.75,
+    -1.3,
+    -3.5
+  ],
+  "palm_depth": 2.3,
+  "elevation_lean": 0.35,
+  "grip_part": "stock",
+  "elevated": {
+    "angle": 25,
+    "torso_yaw": -60,
+    "shoulder_offset": [
+      -3.05,
+      -0.8,
+      3
+    ]
+  }
+}

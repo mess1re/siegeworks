@@ -60,7 +60,7 @@ final class FirearmFirstPerson {
         return result;
     }
 
-    Map<String,Part> hands(Map<String,Part> frame, boolean active, float loading) {
+    Map<String,Part> hands(String gun, Map<String,Part> frame, boolean active, boolean support, float loading) {
         if(frame.isEmpty())return frame;
         Map<String,Part> result=new HashMap<>(frame);
         for(boolean left:new boolean[]{false,true}) {
@@ -75,7 +75,17 @@ final class FirearmFirstPerson {
                 float distance=new Vector3f(grip).sub(rod.position()).dot(shaft);
                 grip=new Vector3f(rod.position()).add(new Vector3f(shaft).mul(Math.max(0,Math.min(24,distance))));
             } else if(component) grip=new Vector3f(frame.get("component").position());
-            result.put(name,arm(grip,left,active ? shaft : null,component,active,loading));
+            Part hand = arm(grip,left,active ? shaft : null,component,active,loading);
+            if (gun.equals("arquebus") && (!left || support && !component && shaft == null)) {
+                Part weapon = frame.get("weapon");
+                var weaponToGrip = new org.joml.Matrix4f().rotation(new Quaternionf(hand.rotation()).conjugate())
+                        .translate(new Vector3f(weapon.position()).sub(grip))
+                        .rotate(weapon.rotation()).scale(weapon.scale());
+                float offset = FirearmMesh.INSTANCE.palmOffset(gun, weaponToGrip);
+                hand = new Part(new Vector3f(hand.position()).add(
+                        hand.rotation().transform(new Vector3f(0, 0, offset))), hand.rotation(), hand.scale());
+            }
+            result.put(name,hand);
         }
         Part left = result.get("left_arm");
         result.put("offhand", new Part(left.rotation().transform(new Vector3f(0, -9, -2.3F)).add(left.position()),

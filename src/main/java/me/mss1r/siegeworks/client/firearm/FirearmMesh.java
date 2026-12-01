@@ -22,10 +22,17 @@ public final class FirearmMesh implements ResourceManagerReloadListener {
     private record Quad(float[][] vertices, Vector3f normal) {}
     public record LoadingSocket(Vector3f muzzle, float diameter) {}
     private record Model(ResourceLocation texture, Map<String,List<Quad>> parts, LoadingSocket loading, Vector3f ignition, Vector3f groundOrigin) {}
+    private record PalmFit(org.joml.Matrix4f transform, float offset) {}
+    public record GripSegment(Vector3f start, Vector3f end) {}
+    private record GripKey(String model, String part, float x) {}
     private final Map<String, Model> models = new HashMap<>();
+    private final Map<String, List<PalmFit>> palmFits = new HashMap<>();
+    private final Map<GripKey, List<GripSegment>> gripRails = new HashMap<>();
 
     @Override public void onResourceManagerReload(ResourceManager manager) {
         models.clear();
+        palmFits.clear();
+        gripRails.clear();
         for (String name : List.of("hand_cannon", "arquebus", "firearm_loading_ramrod")) {
             ResourceLocation id = MinecraftVersionCompat.id("siegeworks", "models/firearm/" + name + ".json");
             try (var reader = manager.getResourceOrThrow(id).openAsReader()) {
@@ -74,6 +81,75 @@ public final class FirearmMesh implements ResourceManagerReloadListener {
     public Vector3f ignitionSocket(String name) {
         Model model = models.get(name);
         return model == null || model.ignition == null ? null : new Vector3f(model.ignition);
+    }
+
+    /** Move a viewmodel fist out to the palm surface, including the sleeve's quarter-pixel shell. */
+    public float palmOffset(String name, org.joml.Matrix4f weaponToGrip) {
+        Model model = models.get(name);
+        if (model == null) return 0;
+        var fits = palmFits.computeIfAbsent(name, ignored -> new ArrayList<>(2));
+        for (PalmFit fit : fits) if (fit.transform.equals(weaponToGrip, 1e-5F)) return fit.offset;
+        float furthest = Float.NEGATIVE_INFINITY;
+        for (var quads : model.parts.values()) for (Quad quad : quads) {
+            var polygon = new ArrayList<Vector3f>(4);
+            for (float[] vertex : quad.vertices) {
+                polygon.add(weaponToGrip.transformPosition(point(vertex)));
+            }
+            // In fist space the whole arm lies within this rectangle. Clipping
+            // faces, rather than testing vertices, also catches long barrel faces.
+            polygon = clipGrip(polygon, 0, -2.25F, true);
+            polygon = clipGrip(polygon, 0, 2.25F, false);
+            polygon = clipGrip(polygon, 1, -1.25F, true);
+            polygon = clipGrip(polygon, 1, 11.25F, false);
+            for (Vector3f point : polygon) furthest = Math.max(furthest, point.z);
+        }
+        float offset = Math.max(0, furthest + 2.3F);
+        if (fits.size() == 2) fits.remove(0);
+        fits.add(new PalmFit(new org.joml.Matrix4f(weaponToGrip), offset));
+        return offset;
+    }
+
+    private static ArrayList<Vector3f> clipGrip(ArrayList<Vector3f> polygon, int axis,
+                                               float bound, boolean above) {
+        var result = new ArrayList<Vector3f>(polygon.size() + 1);
+        for (int i = 0; i < polygon.size(); i++) {
+            Vector3f a = polygon.get(i), b = polygon.get((i + 1) % polygon.size());
+            boolean aInside = above ? a.get(axis) >= bound : a.get(axis) <= bound;
+            boolean bInside = above ? b.get(axis) >= bound : b.get(axis) <= bound;
+            if (aInside) result.add(a);
+            if (aInside != bInside) {
+                result.add(new Vector3f(a).lerp(b, (bound - a.get(axis)) / (b.get(axis) - a.get(axis))));
+            }
+        }
+        return result;
+    }
+
+    public List<GripSegment> gripRail(String name, String part, float x) {
+        return gripRails.computeIfAbsent(new GripKey(name, part, x), key -> {
+            Model model = models.get(name);
+            if (model == null) return List.of();
+            var segments = new ArrayList<GripSegment>();
+            for (Quad quad : model.parts.getOrDefault(part, List.of())) {
+                for (int[] indices : new int[][]{{0, 1, 2}, {0, 2, 3}}) {
+                    Vector3f a = point(quad.vertices[indices[0]]), b = point(quad.vertices[indices[1]]),
+                            c = point(quad.vertices[indices[2]]);
+                    if (new Vector3f(b).sub(a).cross(new Vector3f(c).sub(a)).y >= -1e-7F) continue;
+                    Vector3f[] triangle = {a, b, c};
+                    var hits = new ArrayList<Vector3f>(3);
+                    for (int i = 0; i < 3; i++) {
+                        Vector3f p = triangle[i], q = triangle[(i + 1) % 3];
+                        if (Math.abs(p.x - x) < 1e-6F) hits.add(new Vector3f(p));
+                        if ((p.x - x) * (q.x - x) < 0) hits.add(new Vector3f(p).lerp(q, (x - p.x) / (q.x - p.x)));
+                    }
+                    for (int i = 0; i < hits.size(); i++) for (int j = i + 1; j < hits.size(); j++) {
+                        if (hits.get(i).distanceSquared(hits.get(j)) > 1e-8F) {
+                            segments.add(new GripSegment(hits.get(i), hits.get(j)));
+                        }
+                    }
+                }
+            }
+            return List.copyOf(segments);
+        });
     }
 
     public void alignGround(String name, PoseStack poses) {

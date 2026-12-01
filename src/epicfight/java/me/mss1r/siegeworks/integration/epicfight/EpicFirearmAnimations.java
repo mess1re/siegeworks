@@ -30,7 +30,7 @@ public final class EpicFirearmAnimations {
                 id -> new StaticAnimation(true, id, yesman.epicfight.gameasset.Armatures.BIPED));
     }
 
-    static yesman.epicfight.api.animation.Pose arquebusPose(boolean left, float pitch) {
+    static yesman.epicfight.api.animation.Pose shoulderPose(boolean left, float pitch) {
         return (left ? ARQUEBUS_LEFT : ARQUEBUS_RIGHT).get().getRawPose((pitch + 90) / 180);
     }
 

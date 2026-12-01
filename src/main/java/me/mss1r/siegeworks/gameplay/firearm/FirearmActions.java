@@ -36,9 +36,6 @@ public final class FirearmActions {
     public static final int HAND_CANNON_FUSE_TICKS = 20;
     public static final int HAND_CANNON_SHOT_TICK = HAND_CANNON_IGNITION_TICK + HAND_CANNON_FUSE_TICKS;
 
-    // Stroke starts measured from the ramrod's motion relative to the barrel.
-    // Fractions follow the animation when its playback duration changes.
-
     private static final Map<LivingEntity, Session> SESSIONS = new WeakHashMap<>();
     private static final class Session {
         final ItemStack weapon, material;
@@ -346,16 +343,16 @@ public final class FirearmActions {
             }
             case RAM -> {
                 int duration = duration(RAM, matchlock);
-                // The first and last cues land inside the feed and withdrawal motions of both clips.
-                int feed = duration * 35 / 100;
-                int seat = commitTick(RAM, matchlock);
-                int withdraw = duration * 74 / 100;
-                if (session.soundTick < feed && age >= feed) {
-                    ArtilleryLoadingSounds.playRamStroke(level, position, .65F, 1.20F);
+                var motion = FirearmRamming.forWeapon(matchlock);
+                for (int stroke = 0; stroke < motion.strokeCount(); stroke++) {
+                    int tick = motion.strokeTick(stroke, duration);
+                    if (session.soundTick < tick && age >= tick) {
+                        boolean tamping = motion.isTamping(stroke);
+                        ArtilleryLoadingSounds.playRamStroke(level, position,
+                                tamping ? 1 : .65F, tamping ? 1.15F : 1.20F);
+                    }
                 }
-                if (session.soundTick < seat && age >= seat) {
-                    ArtilleryLoadingSounds.playRamStroke(level, position, 1, 1.15F);
-                }
+                int withdraw = motion.withdrawTick(duration);
                 if (session.soundTick < withdraw && age >= withdraw
                         && player.getOffhandItem().is(SiegeworksItems.FIREARM_RAMROD.get())) {
                     ArtilleryLoadingSounds.playRamStroke(level, position, .60F, 1.25F);

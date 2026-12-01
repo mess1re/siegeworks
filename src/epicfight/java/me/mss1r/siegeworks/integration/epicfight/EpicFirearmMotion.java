@@ -3,6 +3,7 @@ package me.mss1r.siegeworks.integration.epicfight;
 import me.mss1r.siegeworks.client.firearm.FirearmAnimation.Part;
 import me.mss1r.siegeworks.client.firearm.FirearmMesh;
 import me.mss1r.siegeworks.gameplay.firearm.FirearmActions;
+import me.mss1r.siegeworks.gameplay.firearm.FirearmRamming;
 import me.mss1r.siegeworks.gameplay.firearm.FirearmLoad.Operation;
 import me.mss1r.siegeworks.item.FirearmItem;
 import me.mss1r.siegeworks.platform.MinecraftVersionCompat;
@@ -20,11 +21,11 @@ import java.util.WeakHashMap;
 /** Poses authored for EF. Contacts are in a right-handed stance, in blocks, with +Z forward. */
 final class EpicFirearmMotion {
     private static final Vector3f CANNON_GRIP = new Vector3f(-1.6F, .1F, 1.1F);
-    private static final Vector3f ARQUEBUS_GRIP = new Vector3f(-1.9F, -1, -11.1F);
-    private static final Vector3f ARQUEBUS_LOAD_GRIP = new Vector3f(-1.75F, -1.8F, 8.2F);
+    private static final Vector3f ARQUEBUS_GRIP = new Vector3f(-2.66F, -1.4F, -11.1F);
+    private static final Vector3f ARQUEBUS_LOAD_GRIP = new Vector3f(-2.45F, -2.52F, 8.2F);
     private static final Vector3f CANNON_LOAD_GRIP = new Vector3f(-1.55F, -1.1F, 6.6F);
-    private static final Vector3f ARQUEBUS_BUTT = new Vector3f(0, -1.8F, -20.15F);
-    private static final Vector3f ARQUEBUS_SUPPORT = new Vector3f(1.7F, -2.65F, -4.6F);
+    private static final Vector3f ARQUEBUS_BUTT = new Vector3f(0, -2.52F, -20.15F);
+    private static final Vector3f ARQUEBUS_SUPPORT = new Vector3f(2.38F, -3.71F, -4.6F);
     private static final Vector3f CANNON_SUPPORT = new Vector3f(1.0F, -1.9F, 4.8F);
     private static final Vector3f RELAXED_HAND = new Vector3f(.37F, .88F, .08F);
     private static final float ROD_SCALE = 1;
@@ -123,7 +124,7 @@ final class EpicFirearmMotion {
             default -> throw new IllegalArgumentException("No Epic Fight firearm action: " + action);
         };
         // A shot from the matchlock is immediate. Keep the first recoil frame.
-        boolean shoulderStance = !firstPerson && weapon.matchlock() && (action.equals("AIM") || action.equals("FIRE"));
+        boolean shoulderStance = !firstPerson && (action.equals("AIM") || action.equals("FIRE"));
         float blend = shoulderStance || action.equals("FIRE") && weapon.matchlock()
                 ? 1 : ease(now - playback.changed, 0, 5);
         Frame result = playback.previous == null || blend == 1 ? target : blend(playback.previous, target, blend);
@@ -224,16 +225,14 @@ final class EpicFirearmMotion {
                 prop = new Prop("component", at(ballPosition, gun.rotation(), visible), material);
             }
             case RAM -> {
-                float align = ease(t, 0, .24F) * (1 - ease(t, .87F, 1));
-                float strikeStart = commit - (matchlock ? 7F : 6F) / duration;
-                float feed = ease(t, .24F, strikeStart);
-                float thrust = ease(t, strikeStart, commit);
-                float withdraw = ease(t, commit + .06F, .87F);
-                float insertion = (.78F * feed + .22F * thrust) * (1 - withdraw);
+                var motion = FirearmRamming.forWeapon(matchlock);
+                float align = ease(t, 0, motion.alignedAt()) * (1 - ease(t, motion.clearedAt(), 1));
+                float feed = motion.feed(t);
+                float withdraw = motion.withdrawal(t);
+                float insertion = motion.insertion(t);
                 float depth = (matchlock ? .83F : .47F) * insertion;
                 Vector3f head = new Vector3f(muzzle).fma(.035F - depth, axis);
                 // Slide the grip along the shaft while feeding it into the bore.
-                // There is one inward stroke and one withdrawal along the same axis.
                 float grasp = 3.2F + (matchlock ? 6F : 3.5F) * feed * (1 - withdraw);
                 float gripAlongRod = Mth.lerp(align, 10, grasp);
                 Vector3f boreGrip = new Vector3f(head).fma(grasp / 16, axis);
@@ -277,8 +276,14 @@ final class EpicFirearmMotion {
         return part.rotation().transform(new Vector3f(local).mul(part.scale())).add(part.position()).div(16);
     }
 
+    static Vector3f supportPoint(Part gun, Frame reference) {
+        Vector3f local = new Quaternionf(reference.gun().rotation()).conjugate().transform(
+                new Vector3f(reference.support()).mul(16).sub(reference.gun().position())).div(reference.gun().scale());
+        return point(gun, local);
+    }
+
     private static Part trigger(Part gun, float press) {
-        Vector3f pivot = new Vector3f(0, -1.36F, -7.24F);
+        Vector3f pivot = new Vector3f(0, -1.604F, -7.336F);
         Quaternionf moved = new Quaternionf(gun.rotation()).rotateX(-18 * press * Mth.DEG_TO_RAD);
         return place(point(gun, pivot), moved, pivot, gun.scale());
     }
