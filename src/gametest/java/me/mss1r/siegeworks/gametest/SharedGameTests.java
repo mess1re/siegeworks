@@ -13,6 +13,7 @@ import java.util.function.UnaryOperator;
 public final class SharedGameTests {
     private record Suite(Class<?> type, String namespace) {}
     private static final List<Suite> SUITES = List.of(
+            new Suite(ImpactImpulseGameTests.class, "siegeworks_impulses"),
             new Suite(ManualRecipeGameTests.class, "siegeworks_recipes"),
             new Suite(SiegeAdvancementGameTests.class, "siegeworks_advancements"),
             new Suite(FirearmGameTests.class, "siegeworks_firearms"),

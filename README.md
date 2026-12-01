@@ -23,6 +23,9 @@ Recruits integration on NeoForge 1.21.1 supports both the official Villager Recr
 [multiloader port](https://github.com/mess1re/recruits/tree/stonecutter-multiloader). Fabric 1.20.1/1.21.1 uses
 the multiloader port. RTS Command is only available on Forge 1.20.1.
 
+Heavy impacts can trigger live knockdowns in Visceral on Forge 1.20.1 and Sable Ragdolls on NeoForge 1.21.1.
+Both are optional; without them, impact impulses use normal entity motion.
+
 Usage, configuration and data formats are documented in the [Siegeworks wiki](https://github.com/mess1re/siegeworks/wiki).
 
 ## Contributing

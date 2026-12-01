@@ -57,6 +57,7 @@ public final class Siegeworks {
       SiegeworksNetworking.register();
       LadderCarry.register();
       FirearmActions.register();
+      me.mss1r.siegeworks.integration.RagdollCompat.register();
       me.mss1r.siegeworks.gameplay.ladder.LadderPush.register();
       CommandRegistrationEvent.EVENT.register(SiegeworksCommands::register);
       LifecycleEvent.SERVER_BEFORE_START.register(server -> SiegeworksDebug.reset());

@@ -2,6 +2,7 @@ package me.mss1r.siegeworks.gametest;
 
 import me.mss1r.axiomata.ResourceIds;
 import me.mss1r.axiomata.ballistics.FragmentFlight;
+import me.mss1r.axiomata.ballistics.damage.StructuralDamageSystem;
 import me.mss1r.axiomata.ballistics.ImpactSource;
 import me.mss1r.axiomata.ballistics.ProjectileCombat;
 import me.mss1r.axiomata.ballistics.ProjectilePhysics;
@@ -9,9 +10,11 @@ import me.mss1r.axiomata.ballistics.impact.Fragmentation;
 import me.mss1r.axiomata.ballistics.impact.LayeredImpact;
 import me.mss1r.axiomata.ballistics.profile.ImpactMaterialProfile;
 import me.mss1r.siegeworks.entity.projectile.CannonProjectile;
+import me.mss1r.siegeworks.entity.projectile.GiantCannonProjectile;
 import me.mss1r.siegeworks.gameplay.ballistics.SiegeBallisticsEnvironment;
 import me.mss1r.siegeworks.registry.SiegeworksEntities;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.server.level.ServerLevel;
@@ -25,6 +28,7 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.EntityHitResult;
 import net.minecraft.world.phys.Vec3;
 
@@ -32,6 +36,49 @@ import net.minecraft.world.phys.Vec3;
 public final class PhysicalImpactGameTests {
     public static final String NAMESPACE = "siegeworks_physical_impacts";
     private PhysicalImpactGameTests() {}
+
+    @GameTest(template = "empty", batch = "physical_wall_edge")
+    public static void aWallEdgeHitDoesNotTurnIntoAGroundImpact(GameTestHelper helper) {
+        var level = helper.getLevel();
+        var base = helper.absolutePos(new BlockPos(5, 8, 5));
+        for (BlockPos pos : BlockPos.betweenClosed(base.offset(-3, -5, -2), base.offset(3, 3, 5)))
+            level.setBlock(pos, Blocks.AIR.defaultBlockState(), 2);
+        StructuralDamageSystem.tick(level);
+        for (BlockPos pos : BlockPos.betweenClosed(base.offset(-3, -5, -2), base.offset(3, 3, 5))) {
+            var block = pos.getY() < base.getY() ? Blocks.DIRT
+                    : pos.getZ() >= base.getZ() && pos.getZ() < base.getZ() + 4 ? Blocks.COBBLESTONE : Blocks.AIR;
+            level.setBlock(pos, block.defaultBlockState(), 2);
+        }
+        var before = me.mss1r.siegeworks.config.SiegeworksServerConfig.getBlockDamage();
+        me.mss1r.siegeworks.config.SiegeworksServerConfig.setBlockDamage(me.mss1r.siegeworks.config.SiegeBlockDamage.EVERYWHERE);
+        try {
+            var shot = new GiantCannonProbe(level);
+            var at = new Vec3(base.getX() + .5, base.getY(), base.getZ());
+            shot.setPos(at);
+            shot.setDeltaMovement(0, 0, 315.0 / 20);
+            shot.reachBlocksAs(null);
+            shot.hit(new BlockHitResult(at, Direction.NORTH, base, false));
+            helper.assertTrue(new Vec3(0, 0, -1).equals(shot.face), "Wall edge selected a ground face: " + shot.face);
+            helper.assertTrue(level.getBlockState(base).isAir(), "The fixture did not break the struck wall");
+            for (BlockPos pos : BlockPos.betweenClosed(base.offset(-1, -4, -1), base.offset(1, -3, 2)))
+                helper.assertTrue(level.getBlockState(pos).is(Blocks.DIRT), "Horizontal wall hit dug down into the ground at " + pos);
+        } finally {
+            FragmentFlight.clear();
+            me.mss1r.siegeworks.config.SiegeworksServerConfig.setBlockDamage(before);
+        }
+        helper.succeed();
+    }
+
+    private static final class GiantCannonProbe extends GiantCannonProjectile {
+        private Vec3 face;
+        GiantCannonProbe(ServerLevel level) { super(SiegeworksEntities.GIANT_CANNON_BALL_PROJECTILE.get(), level); }
+        void hit(BlockHitResult hit) { onHitBlock(hit); }
+        @Override protected me.mss1r.axiomata.ballistics.ImpactResults.Drive driveInto(ServerLevel level, BlockHitResult hit, double limit) {
+            var drive = super.driveInto(level, hit, limit);
+            face = drive.face();
+            return drive;
+        }
+    }
 
     @GameTest(template = "empty")
     public static void physicalDamageDoesNotApplyVanillaArmorAgain(GameTestHelper helper) {
@@ -125,6 +172,42 @@ public final class PhysicalImpactGameTests {
         helper.assertTrue(target.getDeltaMovement().lengthSqr() > 0,
                 "The fragment dealt damage without transferring its resolved momentum");
         target.discard();
+        helper.succeed();
+    }
+
+    @GameTest(template = "empty", batch = "physical_fragment_terrain")
+    public static void fineFragmentsLeaveTerrainAndCrackProgressUnchanged(GameTestHelper helper) {
+        var level = helper.getLevel();
+        BlockPos floor = helper.absolutePos(new BlockPos(6, 8, 6));
+        BlockPos min = floor.offset(-4, -2, -4);
+        BlockPos max = floor.offset(4, 0, 4);
+        for (BlockPos pos : BlockPos.betweenClosed(min, max.above(4)))
+            level.setBlock(pos, Blocks.AIR.defaultBlockState(), 2);
+        StructuralDamageSystem.tick(level);
+        for (BlockPos pos : BlockPos.betweenClosed(min, max))
+            level.setBlock(pos, Blocks.DIRT.defaultBlockState(), 2);
+        var before = me.mss1r.siegeworks.config.SiegeworksServerConfig.getBlockDamage();
+        me.mss1r.siegeworks.config.SiegeworksServerConfig.setBlockDamage(me.mss1r.siegeworks.config.SiegeBlockDamage.EVERYWHERE);
+        FragmentFlight.clear();
+        try {
+            var material = ImpactMaterialProfile.STONE;
+            var fragments = Fragmentation.release(.05, 8_000_000, material.fragmentation());
+            FragmentFlight.emit(level, SiegeBallisticsEnvironment.IMPACTS, ImpactSource.environmental(level, null),
+                    Vec3.atCenterOf(floor).add(0, 3, 0), new Vec3(0, -1, 0), fragments, material,
+                    ResourceIds.id("minecraft", "stone"), 6, null);
+            helper.assertTrue(FragmentFlight.activeTrajectories(level) > 0, "The fixture emitted no fragments");
+            for (int tick = 0; tick < 110 && FragmentFlight.activeTrajectories(level) > 0; tick++)
+                FragmentFlight.tick(level);
+            for (BlockPos pos : BlockPos.betweenClosed(min, max)) {
+                var state = level.getBlockState(pos);
+                helper.assertTrue(state.is(Blocks.DIRT), "Fine fragments removed terrain at " + pos);
+                helper.assertTrue(StructuralDamageSystem.progress(level, pos, state) == 0,
+                        "Fine fragments added cracks at " + pos);
+            }
+        } finally {
+            FragmentFlight.clear();
+            me.mss1r.siegeworks.config.SiegeworksServerConfig.setBlockDamage(before);
+        }
         helper.succeed();
     }
 
