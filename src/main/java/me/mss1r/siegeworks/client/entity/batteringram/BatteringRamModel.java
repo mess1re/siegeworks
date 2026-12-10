@@ -43,7 +43,12 @@ public class BatteringRamModel extends TowedSiegeModel<BatteringRamEntity> {
         super.setCustomAnimations(animatable, instanceId, animationState);
         float direction = getWheelTravelDirection(animatable);
         float recoil = animatable.wheelRecoilDegrees(animationState.getPartialTick());
-        setWheelRotation(leftWheelBone(), direction * animatable.getLeftWheelRotation() + recoil);
-        setWheelRotation(rightWheelBone(), direction * animatable.getRightWheelRotation() + recoil);
+        setRamWheelRotation(leftWheelBone(), direction * animatable.getLeftWheelRotation() + recoil);
+        setRamWheelRotation(rightWheelBone(), direction * animatable.getRightWheelRotation() + recoil);
+    }
+
+    private void setRamWheelRotation(String name, float degrees) {
+        getBone(name).ifPresent(bone -> bone.setRotX(bone.getInitialSnapshot().getRotX()
+                + (float) Math.toRadians(degrees)));
     }
 }

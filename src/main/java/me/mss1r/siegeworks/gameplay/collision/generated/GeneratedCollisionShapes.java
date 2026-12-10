@@ -106,39 +106,9 @@ public final class GeneratedCollisionShapes {
             )
     );
 
-    public static final CollisionShape BATTERING_RAM_BODY = new CollisionShape(
-            new Vec3(-1D, 2.1875D, 2D),
-            List.of(
-                    orientedBox(-1.37228D, 1.79733D, -1.68157D, 0.3125D, 2.09375D, 0.1875D, -0.9961946981D, 0.0713938048D, -0.0499904803D, 0D, 0.5735764364D, 0.8191520443D, 0.0871557427D, 0.8160349235D, -0.5713938048D),
-                    orientedBox(-0.41356D, 4.65318D, 0D, 0.09375D, 0.59375D, 0.0625D, -0.8191520443D, 0.5735764364D, 0D, 0.5735764364D, 0.8191520443D, 0D, 0D, 0D, -1D),
-                    orientedBox(0.41356D, 4.65318D, 0D, 0.09375D, 0.59375D, 0.0625D, -0.8191520443D, -0.5735764364D, 0D, -0.5735764364D, 0.8191520443D, 0D, 0D, 0D, -1D),
-                    orientedBox(0D, 5.3125D, 0D, 1.9375D, 0.25D, 0.375D, -1D, 0D, 0D, 0D, 1D, 0D, 0D, 0D, -1D),
-                    orientedBox(1.24104D, 2.92772D, 0D, 0.40625D, 2.25D, 0.25D, -0.9914448614D, -0.1305261922D, 0D, -0.1305261922D, 0.9914448614D, 0D, 0D, 0D, -1D),
-                    orientedBox(-1.24104D, 2.92772D, 0D, 0.40625D, 2.25D, 0.25D, -0.9914448614D, 0.1305261922D, 0D, 0.1305261922D, 0.9914448614D, 0D, 0D, 0D, -1D),
-                    orientedBox(-1.37228D, 1.79733D, 1.68157D, 0.3125D, 2.09375D, 0.1875D, -0.9961946981D, 0.0713938048D, 0.0499904803D, 0D, 0.5735764364D, -0.8191520443D, -0.0871557427D, -0.8160349235D, -0.5713938048D),
-                    orientedBox(1.3718D, 1.79733D, -1.67067D, 0.3125D, 2.09375D, 0.1875D, -0.9961946981D, -0.0713938048D, 0.0499904803D, 0D, 0.5735764364D, 0.8191520443D, -0.0871557427D, 0.8160349235D, -0.5713938048D),
-                    orientedBox(1.3718D, 1.79733D, 1.67067D, 0.3125D, 2.09375D, 0.1875D, -0.9961946981D, -0.0713938048D, -0.0499904803D, 0D, 0.5735764364D, -0.8191520443D, 0.0871557427D, -0.8160349235D, -0.5713938048D),
-                    orientedBox(1.53125D, 0.5D, 0D, 0.40625D, 0.25D, 4.5D, -1D, 0D, 0D, 0D, 1D, 0D, 0D, 0D, -1D),
-                    orientedBox(-1.53125D, 0.5D, 0D, 0.40625D, 0.25D, 4.5D, -1D, 0D, 0D, 0D, 1D, 0D, 0D, 0D, -1D),
-                    orientedBox(0D, 0.5625D, 0D, 1.125D, 0.1875D, 0.25D, -1D, 0D, 0D, 0D, 1D, 0D, 0D, 0D, -1D),
-                    orientedBox(0D, 0.5625D, 3.3125D, 1.125D, 0.1875D, 0.25D, -1D, 0D, 0D, 0D, 1D, 0D, 0D, 0D, -1D),
-                    orientedBox(0D, 0.5625D, -3.3125D, 1.125D, 0.1875D, 0.25D, -1D, 0D, 0D, 0D, 1D, 0D, 0D, 0D, -1D)
-            )
-    );
+    public static final CollisionShape BATTERING_RAM_BODY = GeneratedBatteringRamShapes.BODY;
 
-    public static final CollisionShape BATTERING_RAM_BEAM = new CollisionShape(
-            new Vec3(-1D, 2.1875D, 2D),
-            List.of(
-                    orientedBox(0D, 2.25D, -3.0625D, 0.4375D, 0.4375D, 0.1875D, -1D, 0D, 0D, 0D, 1D, 0D, 0D, 0D, -1D),
-                    orientedBox(0D, 2.25D, -2.125D, 0.4375D, 0.4375D, 0.1875D, -1D, 0D, 0D, 0D, 1D, 0D, 0D, 0D, -1D),
-                    orientedBox(0D, 2.25D, -1.25D, 0.4375D, 0.4375D, 0.1875D, -1D, 0D, 0D, 0D, 1D, 0D, 0D, 0D, -1D),
-                    orientedBox(0D, 2.25D, 1.25D, 0.4375D, 0.4375D, 0.1875D, -1D, 0D, 0D, 0D, 1D, 0D, 0D, 0D, -1D),
-                    orientedBox(0D, 2.25D, 2.1875D, 0.4375D, 0.4375D, 0.1875D, -1D, 0D, 0D, 0D, 1D, 0D, 0D, 0D, -1D),
-                    orientedBox(0D, 2.25D, 3D, 0.4375D, 0.4375D, 0.1875D, -1D, 0D, 0D, 0D, 1D, 0D, 0D, 0D, -1D),
-                    orientedBox(0D, 2.25D, -0.125D, 0.375D, 0.375D, 3.875D, -1D, 0D, 0D, 0D, 1D, 0D, 0D, 0D, -1D),
-                    orientedBox(0D, 2.25D, 4.125D, 0.3125D, 0.3125D, 0.375D, -1D, 0D, 0D, 0D, 1D, 0D, 0D, 0D, -1D)
-            )
-    );
+    public static final CollisionShape BATTERING_RAM_BEAM = GeneratedBatteringRamShapes.BEAM;
 
     public static final CollisionShape MONS_MEG_BODY = new CollisionShape(
             new Vec3(0D, 0.7D, -0.125D),

@@ -136,7 +136,7 @@ public final class SiegeDeploymentItemRenderer extends BlockEntityWithoutLevelRe
             case "onager" -> new PreviewTransform(0.180F, 1.50F, 0.0F, 0.0F, 1.05F, 0.31F);
             case "mantlet" -> new PreviewTransform(0.120F, 2.10F, 0.0F, -0.05F, 1.00F, 0.35F);
             case "mons_meg" -> new PreviewTransform(0.115F, 1.30F, -0.05F, 0.0F, 1.00F, 0.31F);
-            case "battering_ram" -> new PreviewTransform(0.080F, 2.80F, 0.0F, 0.0F, 1.00F, 0.37F);
+            case "battering_ram" -> new PreviewTransform(0.100F, 2.25F, 0.0F, 0.0F, 1.00F, 0.37F);
             case "trebuchet" -> new PreviewTransform(0.070F, 4.00F, 0.0F, 0.0F, 0.92F, 0.41F);
             case "siege_tower" -> new PreviewTransform(0.042F, 8.60F, 0.0F, 0.0F, 1.00F, 0.45F);
             default -> new PreviewTransform(0.150F, 1.50F, 0.0F, 0.0F, 1.00F, 0.31F);

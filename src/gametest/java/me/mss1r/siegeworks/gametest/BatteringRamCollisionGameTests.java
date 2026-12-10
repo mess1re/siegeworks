@@ -1,13 +1,16 @@
 package me.mss1r.siegeworks.gametest;
 
 import java.util.List;
+import com.google.gson.JsonParser;
+import java.io.InputStreamReader;
+import java.nio.charset.StandardCharsets;
 import me.mss1r.siegeworks.registry.SiegeworksEntities;
 import me.mss1r.siegeworks.entity.siege.BatteringRamEntity;
 import me.mss1r.axiomata.collision.CollisionGroup;
 import me.mss1r.axiomata.collision.CollisionPart;
 import me.mss1r.axiomata.collision.Rotation3;
 import me.mss1r.axiomata.collision.StructureCollisionResolver;
-import me.mss1r.siegeworks.gameplay.collision.generated.GeneratedCollisionShapes;
+import me.mss1r.siegeworks.gameplay.collision.generated.GeneratedBatteringRamShapes;
 import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
@@ -24,15 +27,40 @@ public final class BatteringRamCollisionGameTests {
     }
 
     @GameTest(template = "empty")
+    public static void ramAttackRangeReachesAuthoredHead(GameTestHelper helper) {
+        BatteringRamEntity ram = createRam(helper);
+        try (var stream = BatteringRamCollisionGameTests.class.getResourceAsStream(
+                "/assets/siegeworks/geo/battering_ram.geo.json")) {
+            helper.assertTrue(stream != null, "Missing ram geometry");
+            var geometry = JsonParser.parseReader(new InputStreamReader(stream, StandardCharsets.UTF_8))
+                    .getAsJsonObject().getAsJsonArray("minecraft:geometry").get(0).getAsJsonObject();
+            double furthest = 0.0D;
+            for (var entry : geometry.getAsJsonArray("bones")) {
+                var bone = entry.getAsJsonObject();
+                if (!bone.get("name").getAsString().equals("ram")) continue;
+                for (var cube : bone.getAsJsonArray("cubes")) {
+                    furthest = Math.max(furthest,
+                            -cube.getAsJsonObject().getAsJsonArray("origin").get(2).getAsDouble() / 16.0D);
+                }
+            }
+            helper.assertTrue(Math.abs(ram.getAutomatedAttackRange() - furthest) < EPSILON,
+                    "Ram attack range still uses the old model size");
+        } catch (java.io.IOException error) {
+            throw new IllegalStateException("Cannot read ram geometry", error);
+        }
+        helper.succeed();
+    }
+
+    @GameTest(template = "empty")
     public static void ramCollisionUsesAuthoredCubesWithoutWheelsOrRopes(GameTestHelper helper) {
         BatteringRamEntity ram = createRam(helper);
         List<String> groupNames = ram.collisionGroups().stream().map(CollisionGroup::name).toList();
 
         helper.assertTrue(groupNames.equals(List.of("body", "ram")),
                 "Battering ram collision contains visual-only groups: " + groupNames);
-        helper.assertTrue(GeneratedCollisionShapes.BATTERING_RAM_BODY.parts().size() == 14,
+        helper.assertTrue(GeneratedBatteringRamShapes.BODY.parts().size() == 14,
                 "Battering ram body was split or lost authored cubes");
-        helper.assertTrue(GeneratedCollisionShapes.BATTERING_RAM_BEAM.parts().size() == 8,
+        helper.assertTrue(GeneratedBatteringRamShapes.BEAM.parts().size() == 8,
                 "Battering ram beam was split or lost authored cubes");
         helper.succeed();
     }
@@ -41,7 +69,7 @@ public final class BatteringRamCollisionGameTests {
     public static void ramMovementHullContainsItsCentralFrame(GameTestHelper helper) {
         BatteringRamEntity ram = createRam(helper);
         AABB hull = ram.getBoundingBox();
-        AABB body = GeneratedCollisionShapes.BATTERING_RAM_BODY.enclosingBounds();
+        AABB body = GeneratedBatteringRamShapes.BODY.enclosingBounds();
 
         helper.assertTrue(hull.getXsize() + EPSILON >= body.getXsize(),
                 "Battering ram movement hull is narrower than its central frame");
@@ -55,7 +83,7 @@ public final class BatteringRamCollisionGameTests {
     @GameTest(template = "empty")
     public static void authoredCubeRotationsRemainRigid(GameTestHelper helper) {
         boolean foundRotatedPart = false;
-        for (CollisionPart part : GeneratedCollisionShapes.BATTERING_RAM_BODY.parts()) {
+        for (CollisionPart part : GeneratedBatteringRamShapes.BODY.parts()) {
             Rotation3 rotation = part.pose().rotation();
             Vec3 x = rotation.axis(0);
             Vec3 y = rotation.axis(1);

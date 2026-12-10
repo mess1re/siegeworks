@@ -10,7 +10,7 @@ import me.mss1r.axiomata.collision.CollisionPose;
 import me.mss1r.axiomata.collision.OrientedBox;
 import me.mss1r.axiomata.collision.Rotation3;
 import me.mss1r.axiomata.collision.system.StructureMotionSystem;
-import me.mss1r.siegeworks.gameplay.collision.generated.GeneratedCollisionShapes;
+import me.mss1r.siegeworks.gameplay.collision.generated.GeneratedBatteringRamShapes;
 import me.mss1r.siegeworks.registry.SiegeworksSounds;
 import me.mss1r.siegeworks.entity.base.AbstractSiegeEntity;
 import me.mss1r.siegeworks.gameplay.audio.SiegeSoundProfile;
@@ -73,8 +73,8 @@ public class BatteringRamEntity extends AbstractSiegeEntity implements GeoEntity
     private static final int FULL_DRAFT_TEAM = 2;
     private static final float PUSHER_VIEW_LIMIT = 35.0F;
     private static final double MODEL_UNITS_PER_BLOCK = 16.0D;
-    private static final double DRAFT_TEAM_LATERAL_OFFSET = 24.5D / MODEL_UNITS_PER_BLOCK;
-    private static final double TOW_DISTANCE = 71.0D / MODEL_UNITS_PER_BLOCK + 2.0D;
+    private static final double DRAFT_TEAM_LATERAL_OFFSET = 19.6D / MODEL_UNITS_PER_BLOCK;
+    private static final double TOW_DISTANCE = 59.6D / MODEL_UNITS_PER_BLOCK + 2.0D;
     private static final int ATTACK_IMPACT_TICK = 70;
     private static final int RAM_RELEASE_SOUND_TICK = 63;
     private static final int ATTACK_ANIMATION_TICKS = 80;
@@ -83,14 +83,14 @@ public class BatteringRamEntity extends AbstractSiegeEntity implements GeoEntity
     private static final float RAM_RETURN_END_TICK = 66.666F;
     private static final float RAM_RECOIL_END_TICK = 75.834F;
     private static final float FRAME_RECOIL_START_TICK = 70.834F;
-    private static final double RAM_HEAD_CENTER_FORWARD = 75.0D / 16.0D;
-    private static final double RAM_HEAD_CENTER_HEIGHT = 36.0D / 16.0D;
-    private static final double RAM_HEAD_HALF_WIDTH = 5.0D / 16.0D;
-    private static final double RAM_HEAD_HALF_HEIGHT = 5.0D / 16.0D;
-    private static final double RAM_HEAD_HALF_DEPTH = 6.0D / 16.0D;
+    private static final double RAM_HEAD_CENTER_FORWARD = 52.8D / 16.0D;
+    private static final double RAM_HEAD_CENTER_HEIGHT = 30.0D / 16.0D;
+    private static final double RAM_HEAD_HALF_WIDTH = 4.0D / 16.0D;
+    private static final double RAM_HEAD_HALF_HEIGHT = 4.0D / 16.0D;
+    private static final double RAM_HEAD_HALF_DEPTH = 5.0D / 16.0D;
     private static final Vec3[] PUSHER_OFFSETS = {
-            new Vec3(24.0D / 16.0D, 0.0D, 87.0D / 16.0D),
-            new Vec3(-25.0D / 16.0D, 0.0D, 87.0D / 16.0D)
+            new Vec3(19.2D / 16.0D, 0.0D, 69.8D / 16.0D),
+            new Vec3(-19.2D / 16.0D, 0.0D, 69.8D / 16.0D)
     };
     private static final EntityDataAccessor<Integer> ATTACK_ANIMATION_TICK =
             SynchedEntityData.defineId(BatteringRamEntity.class, EntityDataSerializers.INT);
@@ -290,7 +290,7 @@ public class BatteringRamEntity extends AbstractSiegeEntity implements GeoEntity
 
     public float wheelRecoilDegrees(float partialTick) {
         int tick = getAttackAnimationTick();
-        return tick < 0 ? 0.0F : (float) (-10.0D * framePositionAt(tick + partialTick).z / 3.0D);
+        return tick < 0 ? 0.0F : (float) (-10.0D * framePositionAt(tick + partialTick).z / 2.0D);
     }
 
     /** Metres per second immediately before the ram head reaches the end of its forward stroke. */
@@ -318,8 +318,8 @@ public class BatteringRamEntity extends AbstractSiegeEntity implements GeoEntity
         CollisionPose framePose = CollisionPose.fromGeckoBonePosition(framePositionAt(animationTick));
         CollisionPose ramPose = CollisionPose.fromGeckoBonePosition(ramPositionAt(animationTick)).then(framePose);
         return List.of(
-                new CollisionGroup("body", GeneratedCollisionShapes.BATTERING_RAM_BODY, framePose),
-                new CollisionGroup("ram", GeneratedCollisionShapes.BATTERING_RAM_BEAM, ramPose));
+                new CollisionGroup("body", GeneratedBatteringRamShapes.BODY, framePose),
+                new CollisionGroup("ram", GeneratedBatteringRamShapes.BEAM, ramPose));
     }
 
     private static Vec3 framePositionAt(float tick) {
@@ -328,11 +328,11 @@ public class BatteringRamEntity extends AbstractSiegeEntity implements GeoEntity
         }
         if (tick < RAM_RECOIL_END_TICK) {
             return new Vec3(0.0D, 0.0D,
-                    lerp(tick, FRAME_RECOIL_START_TICK, RAM_RECOIL_END_TICK, 0.0D, 3.0D));
+                    lerp(tick, FRAME_RECOIL_START_TICK, RAM_RECOIL_END_TICK, 0.0D, 2.0D));
         }
         if (tick < ATTACK_ANIMATION_TICKS) {
             return new Vec3(0.0D, 0.0D,
-                    lerp(tick, RAM_RECOIL_END_TICK, ATTACK_ANIMATION_TICKS, 3.0D, 0.0D));
+                    lerp(tick, RAM_RECOIL_END_TICK, ATTACK_ANIMATION_TICKS, 2.0D, 0.0D));
         }
         return Vec3.ZERO;
     }
@@ -343,25 +343,25 @@ public class BatteringRamEntity extends AbstractSiegeEntity implements GeoEntity
         }
         if (tick < RAM_DRAW_END_TICK) {
             double progress = tick / RAM_DRAW_END_TICK;
-            return new Vec3(0.0D, 3.0D * progress, 10.0D * progress);
+            return new Vec3(0.0D, 2.0D * progress, 8.0D * progress);
         }
         if (tick < RAM_DRAW_HOLD_END_TICK) {
-            return new Vec3(0.0D, 3.0D, 10.0D);
+            return new Vec3(0.0D, 2.0D, 8.0D);
         }
         if (tick < RAM_RETURN_END_TICK) {
             double progress = inverseLerp(tick, RAM_DRAW_HOLD_END_TICK, RAM_RETURN_END_TICK);
-            return new Vec3(0.0D, 3.0D * (1.0D - progress), 10.0D * (1.0D - progress));
+            return new Vec3(0.0D, 2.0D * (1.0D - progress), 8.0D * (1.0D - progress));
         }
         if (tick < ATTACK_IMPACT_TICK) {
             return new Vec3(0.0D, 0.0D,
-                    lerp(tick, RAM_RETURN_END_TICK, ATTACK_IMPACT_TICK, 0.0D, -9.0D));
+                    lerp(tick, RAM_RETURN_END_TICK, ATTACK_IMPACT_TICK, 0.0D, -7.0D));
         }
         if (tick < RAM_RECOIL_END_TICK) {
             double progress = easeInElastic(inverseLerp(tick, ATTACK_IMPACT_TICK, RAM_RECOIL_END_TICK));
-            return new Vec3(0.0D, 0.0D, -9.0D + 12.0D * progress);
+            return new Vec3(0.0D, 0.0D, -7.0D + 9.0D * progress);
         }
         return new Vec3(0.0D, 0.0D,
-                lerp(tick, RAM_RECOIL_END_TICK, ATTACK_ANIMATION_TICKS, 3.0D, 0.0D));
+                lerp(tick, RAM_RECOIL_END_TICK, ATTACK_ANIMATION_TICKS, 2.0D, 0.0D));
     }
 
     private static double lerp(float tick, float startTick, float endTick, double start, double end) {

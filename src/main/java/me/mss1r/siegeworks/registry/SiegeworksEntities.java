@@ -61,7 +61,7 @@ public interface SiegeworksEntities {
     RegistrySupplier<EntityType<BatteringRamEntity>> BATTERING_RAM_ENTITY =
             ENTITY_TYPES.register("battering_ram", () ->
                     EntityType.Builder.of(BatteringRamEntity::new, MobCategory.MISC)
-                            .sized(4.0f, 5.75f)
+                            .sized(3.25f, 4.625f)
                             .clientTrackingRange(DEFAULT_TRACKING_RANGE)
                             .updateInterval(DEFAULT_UPDATE_INTERVAL)
                             .build("battering_ram"));

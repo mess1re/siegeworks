@@ -8,18 +8,18 @@
           "position": {
             "0.0": {"vector":[0,0,0]},
             "3.5417": {"vector":[0,0,0]},
-            "3.7917": {"vector":[0,0,3]},
+            "3.7917": {"vector":[0,0,2]},
             "4.0": {"vector":[0,0,0]}
           }
         },
         "ram": {
           "position": {
             "0.0": {"vector":[0,0,0]},
-            "3.0": {"vector":[0,3,10],"easing":"linear"},
-            "3.1667": {"vector":[0,3,10]},
+            "3.0": {"vector":[0,2,8],"easing":"linear"},
+            "3.1667": {"vector":[0,2,8]},
             "3.3333": {"vector":[0,0,0],"easing":"linear"},
-            "3.5": {"vector":[0,0,-9],"easing":"linear"},
-            "3.7917": {"vector":[0,0,3],"easing":"easeInElastic"},
+            "3.5": {"vector":[0,0,-7],"easing":"linear"},
+            "3.7917": {"vector":[0,0,2],"easing":"easeInElastic"},
             "4.0": {"vector":[0,0,0]}
           }
         },
