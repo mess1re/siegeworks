@@ -11,7 +11,6 @@ import net.minecraft.world.entity.MoverType;
 import net.minecraft.world.entity.animal.horse.AbstractHorse;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.phys.AABB;
-import net.minecraft.world.phys.shapes.VoxelShape;
 import me.mss1r.axiomata.collision.StructureTransform;
 import me.mss1r.siegeworks.gameplay.collision.SiegeTerrainCollision;
 import net.minecraft.world.phys.Vec3;
@@ -56,7 +55,9 @@ public final class SiegeMovementPhysics {
     private static boolean mountsStrike(AbstractSiegeEntity siege, Vec3 shift) {
         for (AbstractHorse mount : siege.getTowingMounts()) {
             AABB standing = mount.getBoundingBox().deflate(MOUNT_CLEARANCE);
-            if (!mountFits(mount, standing, mountBox(siege, mount, shift))) {
+            Vec3 seat = mountSeat(siege, mount, shift);
+            MountCollisionProbe probe = new MountCollisionProbe(siege, mount, seat, Vec3.ZERO);
+            if (!probe.fits(probe.intrusion(standing), probe.boxAt(seat))) {
                 return true;
             }
         }
@@ -68,16 +69,18 @@ public final class SiegeMovementPhysics {
      * them. Each animal is placed on the ground and may only move where it fits or out of a block it's stuck in;
      * against a wall the team slides along it.
      */
-    private static Vec3 clampForMounts(AbstractSiegeEntity siege, Vec3 travel) {
+    static Vec3 clampForMounts(AbstractSiegeEntity siege, Vec3 travel) {
         Vec3 flat = new Vec3(travel.x, 0.0D, travel.z);
         for (AbstractHorse mount : siege.getTowingMounts()) {
             if (flat.horizontalDistanceSqr() < 1.0E-12D) {
                 break;
             }
-            AABB box = mountBox(siege, mount, Vec3.ZERO);
+            Vec3 seat = mountSeat(siege, mount, Vec3.ZERO);
+            MountCollisionProbe probe = new MountCollisionProbe(siege, mount, seat, new Vec3(flat.x, travel.y, flat.z));
+            double startingIntrusion = probe.intrusion(probe.boxAt(seat));
             Vec3 allowed = Vec3.ZERO;
             for (Vec3 way : new Vec3[]{flat, new Vec3(flat.x, 0.0D, 0.0D), new Vec3(0.0D, 0.0D, flat.z)}) {
-                Vec3 reach = way.scale(furthestShare(siege, mount, box, way, travel.y));
+                Vec3 reach = way.scale(furthestShare(probe, seat, startingIntrusion, way, travel.y));
                 if (reach.horizontalDistanceSqr() > allowed.horizontalDistanceSqr()) {
                     allowed = reach;
                 }
@@ -91,19 +94,18 @@ public final class SiegeMovementPhysics {
     }
 
     /** Fraction of a step an animal can take before colliding. */
-    private static double furthestShare(AbstractSiegeEntity siege, Entity mount, AABB box, Vec3 way, double rise) {
+    private static double furthestShare(MountCollisionProbe probe, Vec3 seat, double startingIntrusion, Vec3 way, double rise) {
         if (way.horizontalDistanceSqr() < 1.0E-12D) {
             return 0.0D;
         }
-        Vec3 seat = mountSeat(siege, mount, Vec3.ZERO);
-        if (mountFits(mount, box, footed(siege, mount, seat.add(way.x, rise, way.z)))) {
+        if (probe.fits(startingIntrusion, probe.boxAt(seat.add(way.x, rise, way.z)))) {
             return 1.0D;
         }
         double low = 0.0D;
         double high = 1.0D;
         for (int i = 0; i < MOUNT_SEARCH_STEPS; i++) {
             double middle = (low + high) * 0.5D;
-            if (mountFits(mount, box, footed(siege, mount, seat.add(way.x * middle, rise, way.z * middle)))) {
+            if (probe.fits(startingIntrusion, probe.boxAt(seat.add(way.x * middle, rise, way.z * middle)))) {
                 low = middle;
             } else {
                 high = middle;
@@ -117,38 +119,43 @@ public final class SiegeMovementPhysics {
         return siege.position().add(shift).add(SiegePassengerPhysics.rotatedSeatOffset(siege, mount));
     }
 
-    /** Body position of a hitched animal for the engine's current pose, offset by the given shift. */
-    private static AABB mountBox(AbstractSiegeEntity siege, Entity mount, Vec3 shift) {
-        return footed(siege, mount, mountSeat(siege, mount, shift));
-    }
+    /** A snapshot for one animal's turn or translation, including all binary-search and sliding probes. */
+    private static final class MountCollisionProbe {
+        private final AbstractSiegeEntity siege;
+        private final Entity mount;
+        private final List<AABB> blocks;
 
-    /** An animal's bounding box placed on the ground under a seat. */
-    private static AABB footed(AbstractSiegeEntity siege, Entity mount, Vec3 seat) {
-        Vec3 feet = SiegePassengerPhysics.mountFooting(siege, mount, seat);
-        return mount.getBoundingBox().move(feet.subtract(mount.position())).deflate(MOUNT_CLEARANCE);
-    }
+        private MountCollisionProbe(AbstractSiegeEntity siege, Entity mount, Vec3 seat, Vec3 travel) {
+            this.siege = siege;
+            this.mount = mount;
+            double halfWidth = mount.getBbWidth() * 0.5D;
+            AABB region = new AABB(seat.x - halfWidth, seat.y, seat.z - halfWidth,
+                    seat.x + halfWidth, seat.y + mount.getBbHeight(), seat.z + halfWidth)
+                    .expandTowards(travel).inflate(0.0D, siege.geometryStepHeight(), 0.0D)
+                    .minmax(mount.getBoundingBox());
+            blocks = SiegePassengerPhysics.mountBlockParts(mount, region);
+        }
 
-    /**
-     * Whether an animal can move between positions: into free space, or anywhere that reduces its overlap with blocks
-     * it's stuck in.
-     */
-    private static boolean mountFits(Entity mount, AABB from, AABB to) {
-        double inside = intrusion(mount, to);
-        return inside <= 0.0D || inside < intrusion(mount, from) - 1.0E-9D;
-    }
+        private AABB boxAt(Vec3 seat) {
+            Vec3 feet = SiegePassengerPhysics.mountFooting(siege, mount, seat, blocks);
+            return mount.getBoundingBox().move(feet.subtract(mount.position())).deflate(MOUNT_CLEARANCE);
+        }
 
-    /** Volume of the box inside solid blocks. */
-    private static double intrusion(Entity mount, AABB box) {
-        double volume = 0.0D;
-        for (VoxelShape shape : mount.level().getBlockCollisions(mount, box)) {
-            for (AABB part : shape.toAabbs()) {
+        private boolean fits(double startingIntrusion, AABB to) {
+            double inside = intrusion(to);
+            return inside <= 0.0D || inside < startingIntrusion - 1.0E-9D;
+        }
+
+        private double intrusion(AABB box) {
+            double volume = 0.0D;
+            for (AABB part : blocks) {
                 if (part.intersects(box)) {
                     AABB overlap = part.intersect(box);
                     volume += overlap.getXsize() * overlap.getYsize() * overlap.getZsize();
                 }
             }
+            return volume;
         }
-        return volume;
     }
 
     private static StructureTransform shifted(StructureTransform pose, Vec3 shift) {

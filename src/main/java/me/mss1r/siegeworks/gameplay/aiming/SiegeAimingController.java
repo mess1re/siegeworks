@@ -342,6 +342,8 @@ public final class SiegeAimingController {
         hasPassengerPitchTarget = false;
     }
 
+    // TODO: Consolidate entity access: direct siege calls and this broad Host expose overlapping dependencies.
+    // Keep synced aim storage separate from turn limits/behaviour; preserve subclass aim overrides.
     public interface Host {
         float trackedYaw();
         void setTrackedYaw(float yaw);

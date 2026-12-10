@@ -21,15 +21,29 @@ public final class ProjectileFlightSoundController {
     private static final int FADE_OUT_TICKS = 10;
     private static final Map<Entity, ProjectileFlightSoundInstance> ACTIVE = new IdentityHashMap<>();
 
+    private static final Map<Entity, FlightSoundProfile> PROJECTILES = new IdentityHashMap<>();
+    private static final FlightSoundProfile TREBUCHET = new FlightSoundProfile(0.95F, 0.95F);
+    private static final FlightSoundProfile GIANT_CANNON = new FlightSoundProfile(1.35F, 0.62F);
+    private static final FlightSoundProfile CANNON = new FlightSoundProfile(1.05F, 0.78F);
     private static ClientLevel trackedLevel;
 
     private ProjectileFlightSoundController() {
     }
 
+    public static void track(Entity entity) {
+        FlightSoundProfile profile = profileFor(entity);
+        if (profile == null || !(entity.level() instanceof ClientLevel level)) return;
+        if (level != trackedLevel) {
+            clear();
+            trackedLevel = level;
+        }
+        PROJECTILES.put(entity, profile);
+    }
+
     public static void tick(Minecraft minecraft) {
         ClientLevel level = minecraft.level;
         if (level != trackedLevel) {
-            stopAll();
+            clear();
             trackedLevel = level;
         }
         if (level == null) {
@@ -39,19 +53,26 @@ public final class ProjectileFlightSoundController {
         Iterator<Map.Entry<Entity, ProjectileFlightSoundInstance>> iterator = ACTIVE.entrySet().iterator();
         while (iterator.hasNext()) {
             Map.Entry<Entity, ProjectileFlightSoundInstance> entry = iterator.next();
-            if (entry.getValue().isStopped() && entry.getKey().isRemoved()) {
+            if (entry.getKey().isRemoved() && (entry.getValue().isStopped()
+                    || !minecraft.getSoundManager().isActive(entry.getValue()))) {
                 iterator.remove();
             }
         }
 
-        for (Entity entity : level.entitiesForRendering()) {
-            FlightSoundProfile profile = profileFor(entity);
-            if (profile == null || ACTIVE.containsKey(entity)
+        Iterator<Map.Entry<Entity, FlightSoundProfile>> projectiles = PROJECTILES.entrySet().iterator();
+        while (projectiles.hasNext()) {
+            var entry = projectiles.next();
+            Entity entity = entry.getKey();
+            if (entity.isRemoved() || entity.level() != level || level.getEntity(entity.getId()) != entity) {
+                projectiles.remove();
+                continue;
+            }
+            if (ACTIVE.containsKey(entity)
                     || entity.tickCount < 1 || entity.getDeltaMovement().lengthSqr() < MIN_FLIGHT_SPEED_SQR) {
                 continue;
             }
 
-            ProjectileFlightSoundInstance sound = new ProjectileFlightSoundInstance(entity, profile);
+            ProjectileFlightSoundInstance sound = new ProjectileFlightSoundInstance(entity, entry.getValue());
             ACTIVE.put(entity, sound);
             minecraft.getSoundManager().play(sound);
         }
@@ -59,20 +80,22 @@ public final class ProjectileFlightSoundController {
 
     private static FlightSoundProfile profileFor(Entity entity) {
         if (entity instanceof TrebuchetProjectile) {
-            return new FlightSoundProfile(0.95F, 0.95F);
+            return TREBUCHET;
         }
         if (entity instanceof GiantCannonProjectile) {
-            return new FlightSoundProfile(1.35F, 0.62F);
+            return GIANT_CANNON;
         }
         if (entity instanceof CannonProjectile && !(entity instanceof ScattershotProjectile)) {
-            return new FlightSoundProfile(1.05F, 0.78F);
+            return CANNON;
         }
         return null;
     }
 
-    private static void stopAll() {
+    public static void clear() {
         ACTIVE.values().forEach(ProjectileFlightSoundInstance::stopNow);
         ACTIVE.clear();
+        PROJECTILES.clear();
+        trackedLevel = null;
     }
 
     private record FlightSoundProfile(float volume, float pitch) {

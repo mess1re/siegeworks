@@ -1941,6 +1941,8 @@ public abstract class AbstractSiegeEntity extends LivingEntity
      * An engine is as sturdy as it is built: its health is capped by the share of construction work done, at least a
      * tenth. A finished stage adds its share; damage already taken stays.
      */
+    // TODO: Make ownership of construction progress and health transitions explicit together with
+    // SiegeConstructionController; the current split requires reading both classes to follow one build lifecycle.
     private void followConstructionHealth() {
         float share = isFullyBuilt() ? 1.0F : construction.workShare();
         if (constructionShare < 0.0F) {

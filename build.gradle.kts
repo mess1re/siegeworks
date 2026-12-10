@@ -88,6 +88,8 @@ dependencies {
 }
 
 tasks.withType<Test>().configureEach {
+    // Entity tests need the same remapped mod APIs as main; they are compile-only in the common module.
+    classpath += sourceSets.main.get().compileClasspath
     useJUnitPlatform()
     maxHeapSize = "2G"
 }

@@ -33,6 +33,8 @@ import java.util.List;
 public final class SiegeMaintenanceController {
     private static final int HIT_COOLDOWN_TICKS = 5;
 
+    // TODO: Choose a direct siege dependency or a genuinely narrow maintenance contract.
+    // Returning the entire entity here bypasses the Host boundary and duplicates its forwarded methods.
     public interface Host {
         AbstractSiegeEntity siege();
 

@@ -2,6 +2,8 @@ package me.mss1r.siegeworks.gameplay.crew;
 
 import com.google.common.collect.MapMaker;
 import java.util.Map;
+import java.util.ArrayList;
+import java.util.List;
 import me.mss1r.siegeworks.entity.base.AbstractSiegeEntity;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
@@ -144,6 +146,22 @@ public final class SiegePassengerPhysics {
      * and engine movement keeps it clear.
      */
     public static Vec3 mountFooting(AbstractSiegeEntity siege, Entity mount, Vec3 seat) {
+        double halfWidth = mount.getBbWidth() * 0.5D;
+        double step = siege.geometryStepHeight();
+        AABB region = new AABB(seat.x - halfWidth, seat.y, seat.z - halfWidth,
+                seat.x + halfWidth, seat.y + mount.getBbHeight(), seat.z + halfWidth)
+                .deflate(FOOTING_INSET, 0.0D, FOOTING_INSET).inflate(0.0D, step, 0.0D);
+        return mountFooting(siege, mount, seat, mountBlockParts(mount, region));
+    }
+
+    /** One block query per movement probe; the resulting parts must not be cached across ticks. */
+    public static List<AABB> mountBlockParts(Entity mount, AABB region) {
+        List<AABB> parts = new ArrayList<>();
+        for (VoxelShape shape : mount.level().getBlockCollisions(mount, region)) parts.addAll(shape.toAabbs());
+        return parts;
+    }
+
+    public static Vec3 mountFooting(AbstractSiegeEntity siege, Entity mount, Vec3 seat, List<AABB> blockParts) {
         double step = siege.geometryStepHeight();
         double halfWidth = mount.getBbWidth() * 0.5D;
         AABB standing = new AABB(seat.x - halfWidth, seat.y, seat.z - halfWidth,
@@ -152,22 +170,20 @@ public final class SiegePassengerPhysics {
         // Applying the inset twice can allow a step into an upper block at a narrow edge.
         AABB footprint = standing.deflate(FOOTING_INSET, 0.0D, FOOTING_INSET);
         double highest = Double.NEGATIVE_INFINITY;
-        for (VoxelShape shape : mount.level().getBlockCollisions(mount,
-                footprint.expandTowards(0.0D, -step, 0.0D).expandTowards(0.0D, step, 0.0D))) {
-            for (AABB part : shape.toAabbs()) {
-                if (part.maxX > footprint.minX && part.minX < footprint.maxX
-                        && part.maxZ > footprint.minZ && part.minZ < footprint.maxZ
-                        && part.maxY <= seat.y + step + FOOTING_INSET && part.maxY >= seat.y - step) {
-                    highest = Math.max(highest, part.maxY);
-                }
+        for (AABB part : blockParts) {
+            if (part.maxX > footprint.minX && part.minX < footprint.maxX
+                    && part.maxZ > footprint.minZ && part.minZ < footprint.maxZ
+                    && part.maxY <= seat.y + step + FOOTING_INSET && part.maxY >= seat.y - step) {
+                highest = Math.max(highest, part.maxY);
             }
         }
         if (highest == Double.NEGATIVE_INFINITY || Math.abs(highest - seat.y) < FOOTING_INSET) {
             return descendTo(mount, seat);
         }
         AABB there = standing.move(0.0D, highest - seat.y, 0.0D).deflate(FOOTING_INSET);
-        return mount.level().getBlockCollisions(mount, there).iterator().hasNext()
-                ? descendTo(mount, seat)
-                : descendTo(mount, new Vec3(seat.x, highest, seat.z));
+        for (AABB part : blockParts) {
+            if (part.intersects(there)) return descendTo(mount, seat);
+        }
+        return descendTo(mount, new Vec3(seat.x, highest, seat.z));
     }
 }

@@ -12,7 +12,6 @@ import net.minecraft.client.renderer.entity.layers.RenderLayer;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.phys.Vec3;
-import org.joml.Matrix3f;
 import org.joml.Matrix4f;
 import org.joml.Vector3f;
 
@@ -27,14 +26,13 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.UUID;
 
 /** Renders embedded bolts in the target model, matching vanilla's stuck-arrow approach. */
 public final class StuckBoltLayer<T extends LivingEntity, M extends EntityModel<T>> extends RenderLayer<T, M> {
-    private static final double SEARCH_PADDING = 2.0D;
-
     private final CrossbowBoltRenderer<AbstractBoltProjectile> boltRenderer;
     private final List<ModelPart> modelRoots;
-    private final Map<Integer, ModelAttachment> attachments = new HashMap<>();
+    private final Map<UUID, ModelAttachment> attachments = new HashMap<>();
 
     public StuckBoltLayer(EntityRendererProvider.Context context, LivingEntityRenderer<T, M> parent) {
         super(parent);
@@ -50,18 +48,15 @@ public final class StuckBoltLayer<T extends LivingEntity, M extends EntityModel<
             return;
         }
 
-        List<AbstractBoltProjectile> bolts = target.level().getEntitiesOfClass(
-                AbstractBoltProjectile.class,
-                target.getBoundingBox().inflate(SEARCH_PADDING),
-                bolt -> bolt.isAttachedTo(target));
-        for (AbstractBoltProjectile bolt : bolts) {
+        for (AbstractBoltProjectile bolt : ClientBoltAttachments.forTarget(target)) {
+            if (bolt.isRemoved() || !bolt.isAttachedTo(target)) continue;
             renderBolt(poseStack, buffer, packedLight, target, bolt);
         }
     }
 
     private void renderBolt(PoseStack poseStack, MultiBufferSource buffer, int packedLight,
                             LivingEntity target, AbstractBoltProjectile bolt) {
-        ModelAttachment attachment = attachments.get(bolt.getId());
+        ModelAttachment attachment = attachments.get(bolt.getUUID());
         if (attachment == null || attachment.targetId() != target.getId()) {
             attachment = createAttachment(poseStack, target, bolt);
             if (attachment == null) {
@@ -70,18 +65,16 @@ public final class StuckBoltLayer<T extends LivingEntity, M extends EntityModel<
             if (attachments.size() >= 256) {
                 attachments.clear();
             }
-            attachments.put(bolt.getId(), attachment);
+            attachments.put(bolt.getUUID(), attachment);
         }
 
-        AttachmentPose pose = findAttachmentPose(poseStack, attachment);
-        if (pose == null) {
-            attachments.remove(bolt.getId());
+        if (attachment.parts().isEmpty()) {
+            attachments.remove(bolt.getUUID());
             return;
         }
 
         poseStack.pushPose();
-        poseStack.last().pose().set(pose.pose());
-        poseStack.last().normal().set(pose.normal());
+        for (ModelPart part : attachment.parts()) part.translateAndRotate(poseStack);
         poseStack.translate(
                 attachment.localPosition().x,
                 attachment.localPosition().y,
@@ -137,25 +130,22 @@ public final class StuckBoltLayer<T extends LivingEntity, M extends EntityModel<
         AttachmentCandidate candidate = closest[0];
         return candidate == null ? null : new ModelAttachment(
                 target.getId(),
-                candidate.rootIndex(),
-                candidate.path(),
-                candidate.cubeIndex(),
+                partPath(modelRoots.get(candidate.rootIndex()), candidate.path()),
                 candidate.localPosition(),
                 candidate.localDirection());
     }
 
-    private AttachmentPose findAttachmentPose(PoseStack poseStack, ModelAttachment attachment) {
-        if (attachment.rootIndex() < 0 || attachment.rootIndex() >= modelRoots.size()) {
-            return null;
+    static List<ModelPart> partPath(ModelPart root, String path) {
+        List<ModelPart> parts = new ArrayList<>();
+        ModelPart part = root;
+        parts.add(part);
+        for (String child : path.split("/")) {
+            if (child.isEmpty()) continue;
+            if (!part.hasChild(child)) return List.of();
+            part = part.getChild(child);
+            parts.add(part);
         }
-
-        AttachmentPose[] selected = new AttachmentPose[1];
-        modelRoots.get(attachment.rootIndex()).visit(poseStack, (pose, path, cubeIndex, cube) -> {
-            if (selected[0] == null && cubeIndex == attachment.cubeIndex() && path.equals(attachment.path())) {
-                selected[0] = new AttachmentPose(new Matrix4f(pose.pose()), new Matrix3f(pose.normal()));
-            }
-        });
-        return selected[0];
+        return List.copyOf(parts);
     }
 
     static List<ModelPart> findModelRoots(EntityModel<?> model) {
@@ -202,10 +192,8 @@ public final class StuckBoltLayer<T extends LivingEntity, M extends EntityModel<
                                        Vector3f localPosition, Vector3f localDirection) {
     }
 
-    private record ModelAttachment(int targetId, int rootIndex, String path, int cubeIndex,
+    private record ModelAttachment(int targetId, List<ModelPart> parts,
                                    Vector3f localPosition, Vector3f localDirection) {
     }
 
-    private record AttachmentPose(Matrix4f pose, Matrix3f normal) {
-    }
 }

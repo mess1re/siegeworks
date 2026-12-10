@@ -813,6 +813,10 @@ public abstract class AbstractBoltProjectile extends SiegeProjectile {
         return attachedTargetUuid != null || entityData.get(ATTACHED_TARGET_ID) >= 0;
     }
 
+    public int getAttachedTargetId() {
+        return entityData.get(ATTACHED_TARGET_ID);
+    }
+
     public boolean isAttachedTo(LivingEntity target) {
         return target != null && entityData.get(ATTACHED_TARGET_ID) == target.getId();
     }

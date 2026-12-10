@@ -69,6 +69,19 @@ public final class SiegeworksClient {
         registerEntityRenderers();
         KeyMappingRegistry.register(SiegeworksKeyMappings.FREE_LOOK);
         KeyMappingRegistry.register(SiegeworksKeyMappings.BARREL_SIGHT);
+        dev.architectury.event.events.common.EntityEvent.ADD.register((entity, level) -> {
+            if (level.isClientSide) {
+                me.mss1r.siegeworks.client.projectile.ClientBoltAttachments.track(entity);
+                ProjectileFlightSoundController.track(entity);
+            }
+            return dev.architectury.event.EventResult.pass();
+        });
+        ClientTickEvent.CLIENT_POST.register(client ->
+                me.mss1r.siegeworks.client.projectile.ClientBoltAttachments.tick(client.level));
+        ClientPlayerEvent.CLIENT_PLAYER_QUIT.register(player -> {
+            me.mss1r.siegeworks.client.projectile.ClientBoltAttachments.clear();
+            ProjectileFlightSoundController.clear();
+        });
         ClientTickEvent.CLIENT_POST.register(ProjectileFlightSoundController::tick);
         ClientTickEvent.CLIENT_POST.register(SiegeworksClientGameEvents::onClientTick);
         ClientTickEvent.CLIENT_PRE.register(LadderCarryClient::beforeTick);
