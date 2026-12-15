@@ -39,10 +39,9 @@ import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
+import java.util.Iterator;
 import java.util.Comparator;
-import java.util.HashSet;
 import java.util.List;
-import java.util.Set;
 import java.util.UUID;
 import java.util.function.Predicate;
 
@@ -266,9 +265,9 @@ public final class RecruitsCompat {
                                      Predicate<AbstractRecruitEntity> chosen) {
         if (order != TowerOrder.BOARD && !lowerTowerBridge(player, tower)) return 0;
         return switch (order) {
-            case BOARD -> boardTower(tower, nearTower(player, tower, chosen), false);
+            case BOARD -> boardTower(tower, nearbyCrew(player, tower, chosen), false);
             case UNLOAD -> unloadTowerPassengers(player, tower, chosen);
-            case RETURN -> returnTowerCrew(tower, nearTower(player, tower, chosen));
+            case RETURN -> returnTowerCrew(tower, nearbyCrew(player, tower, chosen));
         };
     }
 
@@ -288,12 +287,12 @@ public final class RecruitsCompat {
             }
             if (recruit instanceof SiegeEngineerEntity && !driverAssigned && !tower.isTowed()
                     && tower.reserveDriver(recruit)) {
-                RecruitsSiegeTraversal.requestBoarding(recruit, tower);
+                RecruitBoarding.board(recruit, tower);
                 driverAssigned = true;
                 returned++;
                 continue;
             }
-            if (RecruitsSiegeTraversal.requestTowerReturn(recruit, tower)) {
+            if (RecruitBoarding.returnToTower(recruit, tower)) {
                 returned++;
             }
         }
@@ -302,13 +301,15 @@ public final class RecruitsCompat {
 
     public static int crewTower(ServerPlayer player, SiegeTowerEntity tower,
                                 Predicate<AbstractRecruitEntity> chosen) {
-        return boardTower(tower, nearTower(player, tower, chosen), true);
+        return boardTower(tower, nearbyCrew(player, tower, chosen), true);
     }
 
     // "Crew machine" also fills the draft team. "Board" only assigns places on the tower.
     private static int boardTower(SiegeTowerEntity tower, List<AbstractRecruitEntity> recruits, boolean includeMounts) {
         boolean driverAssigned = tower.hasActiveDriver();
-        Set<UUID> taken = includeMounts ? new HashSet<>() : Set.of();
+        List<AbstractHorse> team = tower.getTowingMounts();
+        boolean towed = !team.isEmpty();
+        Iterator<AbstractHorse> mounts = freeMounts(team);
         int placed = 0;
         for (AbstractRecruitEntity recruit : recruits) {
             if (recruit.isPassenger() && recruit.getVehicle() != tower) {
@@ -320,42 +321,38 @@ public final class RecruitsCompat {
                 continue;
             }
 
-            if (recruit instanceof SiegeEngineerEntity && !driverAssigned && (includeMounts || !tower.isTowed())) {
-                AbstractHorse lead = includeMounts ? freeLeadMount(tower, taken) : null;
-                if (lead != null) {
-                    taken.add(lead.getUUID());
-                    sendToMount(recruit, lead);
-                } else if (tower.isTowed()) {
-                    continue;
+            if (recruit instanceof SiegeEngineerEntity && !driverAssigned && (includeMounts || !towed)) {
+                if (towed) {
+                    // Only the lead animal can steer. Don't send the driver to a spare mount.
+                    if (!team.get(0).getPassengers().isEmpty() || !mounts.hasNext()) continue;
+                    sendToMount(recruit, mounts.next());
                 } else {
                     if (!tower.reserveDriver(recruit)) continue;
-                    if (recruit.getVehicle() != tower) RecruitsSiegeTraversal.requestBoarding(recruit, tower);
+                    if (recruit.getVehicle() != tower) RecruitBoarding.board(recruit, tower);
                 }
                 driverAssigned = true;
                 placed++;
                 continue;
             }
 
-            AbstractHorse mount = includeMounts ? freeDraftMount(tower, taken) : null;
-            if (mount != null) {
-                taken.add(mount.getUUID());
-                sendToMount(recruit, mount);
+            if (includeMounts && mounts.hasNext()) {
+                sendToMount(recruit, mounts.next());
                 placed++;
                 continue;
             }
 
-            boolean placedHere = tower.isTowed()
+            boolean placedHere = towed
                     ? tower.reserveInteriorSeat(recruit)
                     : tower.reservePusher(recruit) || tower.reserveInteriorSeat(recruit);
             if (!placedHere) {
-                if (includeMounts && tower.isTowed() && recruit.getVehicle() == tower && tower.isPusher(recruit)) {
+                if (includeMounts && towed && recruit.getVehicle() == tower && tower.isPusher(recruit)) {
                     recruit.stopRiding();
                     recruit.dismount = 180;
                 }
                 continue;
             }
             if (recruit.getVehicle() != tower) {
-                RecruitsSiegeTraversal.requestBoarding(recruit, tower);
+                RecruitBoarding.board(recruit, tower);
             }
             placed++;
         }
@@ -363,8 +360,7 @@ public final class RecruitsCompat {
     }
 
     public static boolean leaveEngine(ServerPlayer player, AbstractRecruitEntity recruit) {
-        if (RecruitsSiegeTraversal.cancelBoarding(recruit)
-                || RecruitsSiegeTraversal.cancelTowerReturn(recruit)
+        if (RecruitBoarding.cancel(recruit)
                 || RecruitWork.cancel(recruit)) {
             return true;
         }
@@ -408,22 +404,16 @@ public final class RecruitsCompat {
                 candidates.add(recruit);
             }
         }
-        for (AbstractRecruitEntity recruit : player.serverLevel().getEntitiesOfClass(
+        candidates.addAll(player.serverLevel().getEntitiesOfClass(
                 AbstractRecruitEntity.class, siege.getBoundingBox().inflate(COMMAND_RANGE),
                 recruit -> !recruit.isPassenger() && commandable(player, recruit)
-                        && (RecruitsSiegeTraversal.isBoardingOn(recruit, siege)
-                                || siege.getUUID().equals(recruit.getMountUUID())))) {
-            candidates.add(recruit);
-        }
-
+                        && (RecruitBoarding.isBoardingOn(recruit, siege)
+                                || siege.getUUID().equals(recruit.getMountUUID()))));
         candidates.addAll(draftRiders(player, siege));
+        if (dryRun) return candidates.size();
 
         int applied = 0;
         for (AbstractRecruitEntity recruit : candidates) {
-            if (dryRun) {
-                applied++;
-                continue;
-            }
             boolean left = leaveEngine(player, recruit);
             RecruitsDebug.tower(recruit, left ? "told to leave the machine" : "had nothing to leave");
             if (left) {
@@ -454,36 +444,24 @@ public final class RecruitsCompat {
             recruit.stopRiding();
             recruit.dismount = 180;
         }
-        RecruitsSiegeTraversal.cancelBoarding(recruit);
+        RecruitBoarding.cancel(recruit);
         recruit.setShouldMovePos(false);
         RecruitsWalkOrders.stop(recruit);
         recruit.shouldMount(true, mount.getUUID());
     }
 
-    private static AbstractHorse freeDraftMount(AbstractSiegeEntity siege, Set<UUID> taken) {
-        for (AbstractHorse mount : siege.getTowingMounts()) {
-            if (mount.getPassengers().isEmpty() && !taken.contains(mount.getUUID())) {
-                return mount;
-            }
-        }
-        return null;
+    private static Iterator<AbstractHorse> freeMounts(List<AbstractHorse> team) {
+        return team.stream().filter(mount -> mount.getPassengers().isEmpty()).iterator();
     }
 
-    private static AbstractHorse freeLeadMount(AbstractSiegeEntity siege, Set<UUID> taken) {
-        AbstractHorse lead = siege.getTowingMount();
-        return lead != null && lead.getPassengers().isEmpty() && !taken.contains(lead.getUUID())
-                ? lead
-                : null;
-    }
-
-    private static List<AbstractRecruitEntity> nearTower(ServerPlayer player, SiegeTowerEntity tower,
+    private static List<AbstractRecruitEntity> nearbyCrew(ServerPlayer player, AbstractSiegeEntity siege,
                                                         Predicate<AbstractRecruitEntity> chosen) {
         List<AbstractRecruitEntity> recruits = player.serverLevel().getEntitiesOfClass(
-                AbstractRecruitEntity.class, tower.getBoundingBox().inflate(COMMAND_RANGE),
+                AbstractRecruitEntity.class, siege.getBoundingBox().inflate(COMMAND_RANGE),
                 chosen::test);
         recruits.sort(Comparator
                 .comparingInt((AbstractRecruitEntity recruit) -> recruit instanceof SiegeEngineerEntity ? 0 : 1)
-                .thenComparingDouble(recruit -> recruit.distanceToSqr(tower)));
+                .thenComparingDouble(recruit -> recruit.distanceToSqr(siege)));
         return recruits;
     }
 
@@ -535,7 +513,7 @@ public final class RecruitsCompat {
     static int awayFromTower(ServerPlayer player, SiegeTowerEntity tower,
                              Predicate<AbstractRecruitEntity> chosen) {
         int count = 0;
-        for (AbstractRecruitEntity recruit : nearTower(player, tower, chosen)) {
+        for (AbstractRecruitEntity recruit : nearbyCrew(player, tower, chosen)) {
             if (recruit.getVehicle() != tower && tower.getUUID().equals(recruit.getMountUUID())) {
                 count++;
             }
@@ -545,44 +523,12 @@ public final class RecruitsCompat {
 
     public static boolean driveMachine(ServerPlayer player, AbstractSiegeEntity siege, BlockPos target,
                                        boolean dryRun) {
-        SiegeEngineerEntity operator = commandedOperator(player, siege);
-        if (operator == null && freeEngineerFor(player, siege) == null) {
-            return false;
-        }
-        if (dryRun) {
-            return true;
-        }
-
-        RecruitsDriveOrders.replace(siege, target, player);
-        if (operator != null) {
-            operator.setShouldMovePos(false);
-            return true;
-        }
-        return board(player, siege);
+        return RecruitsDriveOrders.issue(player, siege, target, dryRun, false);
     }
 
     public static boolean queueDrive(ServerPlayer player, AbstractSiegeEntity siege, BlockPos target,
                                      boolean dryRun) {
-        SiegeEngineerEntity operator = commandedOperator(player, siege);
-        if (operator == null && freeEngineerFor(player, siege) == null) {
-            return false;
-        }
-        if (dryRun) {
-            return true;
-        }
-
-        RecruitsDriveOrders.append(siege, target, player);
-        return operator != null || board(player, siege);
-    }
-
-    private static boolean board(ServerPlayer player, AbstractSiegeEntity siege) {
-        SiegeEngineerEntity driver = freeEngineerFor(player, siege);
-        if (driver == null) {
-            RecruitsDriveOrders.forget(siege);
-            return false;
-        }
-        RecruitsSiegeTraversal.requestBoarding(driver, siege);
-        return true;
+        return RecruitsDriveOrders.issue(player, siege, target, dryRun, true);
     }
 
     static SiegeEngineerEntity operatorOf(AbstractSiegeEntity siege) {
@@ -600,26 +546,6 @@ public final class RecruitsCompat {
     static SiegeEngineerEntity commandedOperator(ServerPlayer player, AbstractSiegeEntity siege) {
         SiegeEngineerEntity engineer = operatorOf(siege);
         return engineer != null && commandable(player, engineer) ? engineer : null;
-    }
-
-    static void sendWhereToGo(SiegeEngineerEntity engineer, BlockPos target) {
-        if (engineer.siegeController instanceof SiegeworksRecruitController controller) {
-            controller.setDeploymentOverride(null);
-        }
-        engineer.setFollowState(0);
-        engineer.setMovePos(target.immutable());
-        engineer.setShouldMovePos(true);
-    }
-
-    private static SiegeEngineerEntity freeEngineerFor(ServerPlayer player, AbstractSiegeEntity siege) {
-        return player.serverLevel().getEntitiesOfClass(SiegeEngineerEntity.class,
-                        siege.getBoundingBox().inflate(COMMAND_RANGE),
-                        engineer -> !engineer.isPassenger()
-                                && commandable(player, engineer)
-                                && !RecruitWork.busy(engineer))
-                .stream()
-                .min(Comparator.comparingDouble(engineer -> engineer.distanceToSqr(siege)))
-                .orElse(null);
     }
 
     public static List<BlockPos> routeOf(AbstractSiegeEntity siege, UUID commander) {
@@ -655,14 +581,9 @@ public final class RecruitsCompat {
             return crewTower(player, tower, chosen);
         }
 
-        List<AbstractRecruitEntity> recruits = player.serverLevel().getEntitiesOfClass(
-                AbstractRecruitEntity.class, siege.getBoundingBox().inflate(COMMAND_RANGE),
-                chosen::test);
-        recruits.sort(Comparator
-                .comparingInt((AbstractRecruitEntity recruit) -> recruit instanceof SiegeEngineerEntity ? 0 : 1)
-                .thenComparingDouble(recruit -> recruit.distanceToSqr(siege)));
-
-        Set<UUID> taken = new HashSet<>();
+        List<AbstractRecruitEntity> recruits = nearbyCrew(player, siege, chosen);
+        List<AbstractHorse> team = siege.getTowingMounts();
+        Iterator<AbstractHorse> mounts = freeMounts(team);
         int sent = 0;
         int expected = siege.getPassengers().size();
         for (AbstractRecruitEntity recruit : recruits) {
@@ -671,15 +592,9 @@ public final class RecruitsCompat {
                 continue;
             }
 
-            if (siege.isTowed()) {
-                AbstractHorse mount = recruit instanceof SiegeEngineerEntity
-                        ? firstNonNull(freeLeadMount(siege, taken), freeDraftMount(siege, taken))
-                        : freeDraftMount(siege, taken);
-                if (mount == null) {
-                    continue;
-                }
-                taken.add(mount.getUUID());
-                sendToMount(recruit, mount);
+            if (!team.isEmpty()) {
+                if (!mounts.hasNext()) continue;
+                sendToMount(recruit, mounts.next());
                 sent++;
                 continue;
             }
@@ -688,7 +603,7 @@ public final class RecruitsCompat {
                     || expected >= siege.crewCapacity()) {
                 continue;
             }
-            if (RecruitsSiegeTraversal.requestBoarding(recruit, siege)) {
+            if (RecruitBoarding.board(recruit, siege)) {
                 expected++;
                 sent++;
             }
@@ -708,10 +623,6 @@ public final class RecruitsCompat {
 
     public static boolean takesCrew(AbstractSiegeEntity siege) {
         return siege.crewCapacity() > 0;
-    }
-
-    private static AbstractHorse firstNonNull(AbstractHorse first, AbstractHorse second) {
-        return first != null ? first : second;
     }
 
     public static boolean setMantletFlap(ServerPlayer player, AbstractSiegeEntity siege, boolean open,

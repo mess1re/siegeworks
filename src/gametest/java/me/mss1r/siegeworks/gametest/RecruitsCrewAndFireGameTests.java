@@ -125,6 +125,73 @@ public final class RecruitsCrewAndFireGameTests {
     }
 
     @GameTest(template = "empty")
+    public static void marchQueue(GameTestHelper helper) {
+        var level = helper.getLevel();
+        var origin = Vec3.atCenterOf(helper.absolutePos(new BlockPos(8, 8, 8)));
+        var commander = SiegeGameTestPlayers.create(level);
+        commander.setPos(origin);
+        var tower = SiegeworksEntities.SIEGE_TOWER_ENTITY.get().create(level);
+        tower.setPos(origin);
+        tower.claimOwnership(commander.getUUID());
+        level.addFreshEntity(tower);
+        var driver = engineer(helper, commander, origin.add(2, 0, 0));
+        driver.setGroupUUID(UUID.randomUUID());
+        var start = BlockPos.containing(origin);
+        helper.assertTrue(RecruitsCompat.driveMachine(commander, tower, null, true), "Missing driver");
+        helper.assertTrue(!driver.getShouldMount(), "Preview assigned a driver");
+        for (int i = 0; i < 16; i++) {
+            helper.assertTrue(RecruitsCompat.queueDrive(commander, tower, start.east(i), false), "Leg " + i);
+        }
+        for (boolean preview : new boolean[]{true, false}) {
+            helper.assertTrue(!RecruitsCompat.queueDrive(commander, tower, start.west(), preview), "Queue overflow");
+        }
+        helper.assertTrue(RecruitsCompat.routeOf(tower, commander.getUUID()).size() == 16, "Lost route");
+        helper.assertTrue(RecruitsCompat.driveMachine(commander, tower, start.west(), false), "Replace refused");
+        helper.assertTrue(RecruitsCompat.routeOf(tower, commander.getUUID()).equals(List.of(start.west())), "Old legs left");
+        RecruitsCompat.haltMachine(commander, tower, false);
+        RecruitsCompat.leaveEngine(commander, driver);
+        driver.discard();
+        tower.discard();
+        helper.succeed();
+    }
+
+    @GameTest(template = "empty")
+    public static void boardingRedirect(GameTestHelper helper) {
+        var level = helper.getLevel();
+        var origin = Vec3.atCenterOf(helper.absolutePos(new BlockPos(8, 8, 8)));
+        var commander = SiegeGameTestPlayers.create(level);
+        commander.setPos(origin);
+        var first = SiegeworksEntities.SIEGE_TOWER_ENTITY.get().create(level);
+        var second = SiegeworksEntities.SIEGE_TOWER_ENTITY.get().create(level);
+        first.setPos(origin);
+        second.setPos(origin.add(6, 0, 0));
+        for (var tower : List.of(first, second)) {
+            tower.claimOwnership(commander.getUUID());
+            level.addFreshEntity(tower);
+        }
+        var driver = engineer(helper, commander, origin.add(3, 0, 1));
+        var pusher = engineer(helper, commander, origin.add(3, 0, 4));
+        var crew = List.of(driver, pusher);
+        var destination = BlockPos.containing(origin.add(0, 0, 12));
+        pusher.setFollowState(0);
+        pusher.setMovePos(destination);
+        pusher.setShouldMovePos(true);
+        for (var tower : List.of(first, first, second)) {
+            helper.assertTrue(RecruitsCompat.crewTower(commander, tower, crew::contains) == 2, "Crew refused");
+            helper.assertTrue(tower.isPusher(pusher) && !pusher.getShouldMovePos(), "Pusher not assigned");
+        }
+        helper.assertTrue(!first.isPusher(pusher), "Old tower kept the pusher");
+        helper.assertTrue(first.getOperator() == null && second.getOperator() == null, "Driver still on foot");
+        crew.forEach(unit -> RecruitsCompat.leaveEngine(commander, unit));
+        helper.assertTrue(!second.isPusher(pusher), "Cancelled seat still reserved");
+        helper.assertTrue(pusher.getShouldMovePos() && destination.equals(pusher.getMovePos()), "Lost move order");
+        crew.forEach(unit -> unit.discard());
+        first.discard();
+        second.discard();
+        helper.succeed();
+    }
+
+    @GameTest(template = "empty")
     public static void crewSeatPriority(GameTestHelper helper) {
         assertTowerCrew(helper, false);
     }

@@ -122,7 +122,7 @@ public final class TowerBoarding {
             return false;
         }
         roster.assignDriver(passenger.getUUID());
-        tower.setOperator(passenger);
+        if (passenger.getVehicle() == tower) tower.setOperator(passenger);
         return true;
     }
 
@@ -172,6 +172,7 @@ public final class TowerBoarding {
 
     public void cancelReservation(Entity passenger) {
         if (passenger.getVehicle() != tower) {
+            if (roster.isDriver(passenger)) roster.clearDriver();
             roster.clearReservation(passenger.getUUID());
         }
     }
