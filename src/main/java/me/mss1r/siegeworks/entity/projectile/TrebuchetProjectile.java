@@ -194,8 +194,10 @@ public class TrebuchetProjectile extends SiegeProjectile {
         return new ProjectilePhysicsProfile.Fire(burst.fireRadius(), burst.fireChance(), burst.burnSeconds());
     }
 
+    @Override protected boolean canDeflect() { return !isPot() && !bursts() && super.canDeflect(); }
+
     @Override
-    protected void onHitBlock(BlockHitResult blockHitResult) {
+    protected void resolveBlockHit(BlockHitResult blockHitResult) {
         if (!(this.level() instanceof ServerLevel serverLevel)) {
             return;
         }
@@ -210,7 +212,9 @@ public class TrebuchetProjectile extends SiegeProjectile {
 
         BlockPos contact = blockHitResult.getBlockPos();
         BlockState struck = serverLevel.getBlockState(contact);
-        ProjectileImpacts.Drive drive = driveInto(serverLevel, blockHitResult);
+        ProjectileImpacts.Drive drive = redirectedThisTick()
+                ? driveInto(serverLevel, blockHitResult, remainingMoveDistance())
+                : driveInto(serverLevel, blockHitResult);
         if (drive.passedThrough()) {
             checkMasonryBreak(serverLevel, contact, struck);
             ProjectileImpactEffects.playPenetrationReport(serverLevel, blockHitResult.getLocation(), 2.0f, 1.1f);
@@ -234,7 +238,7 @@ public class TrebuchetProjectile extends SiegeProjectile {
     }
 
     @Override
-    protected void onHitEntity(EntityHitResult entityHitResult) {
+    protected void resolveEntityHit(EntityHitResult entityHitResult) {
         Entity hitTarget = entityHitResult.getEntity();
         LivingEntity target = livingTarget(hitTarget);
         rememberHitTarget(hitTarget);
@@ -242,6 +246,7 @@ public class TrebuchetProjectile extends SiegeProjectile {
             return;
         }
         var result = target == null ? null : impactTarget(hitTarget, entityHitResult.getLocation());
+        if (hasPendingRedirect()) return;
         if (bursts()) {
             burst(serverLevel, entityHitResult.getLocation(), result == null ? 0 : result.physics().exitSpeedMps() / 20);
             return;

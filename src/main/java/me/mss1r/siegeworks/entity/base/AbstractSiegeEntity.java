@@ -1,5 +1,6 @@
 package me.mss1r.siegeworks.entity.base;
 
+import me.mss1r.siegeworks.api.SiegeEvents;
 import java.util.Set;
 import me.mss1r.siegeworks.api.SiegeEngineControl;
 import me.mss1r.siegeworks.api.SiegeAmmunitionMode;
@@ -584,6 +585,16 @@ public abstract class AbstractSiegeEntity extends LivingEntity
         setCooldown(SiegeworksServerConfig.getRecoveryTicks(getType()));
     }
 
+    protected final boolean allowFire(LivingEntity operator) {
+        var request = new SiegeEvents.Request(new SiegeEvents.Action(this, operator, getOwnerUuid(), null));
+        SiegeEvents.FIRE_CHECK.invoker().check(request);
+        return request.allowed();
+    }
+
+    protected final void notifyFired(LivingEntity operator) {
+        SiegeEvents.FIRED.invoker().accept(new SiegeEvents.Action(this, operator, getOwnerUuid(), null));
+    }
+
     public final boolean requestDebugInstantFire(Player player) {
         if (!SiegeworksDebug.instantFire()
                 || !player.isCreative()
@@ -592,12 +603,13 @@ public abstract class AbstractSiegeEntity extends LivingEntity
             return false;
         }
 
-        if (!debugInstantFire(serverLevel, player)) {
+        if (!allowFire(player) || !debugInstantFire(serverLevel, player)) {
             return false;
         }
 
         loading.clear();
         setWindingTime(0);
+        notifyFired(player);
         return true;
     }
 
@@ -1584,9 +1596,13 @@ public abstract class AbstractSiegeEntity extends LivingEntity
     }
 
     private boolean applySiegeDamage(DamageSource source, float amount, @Nullable ServerLevel serverLevel) {
+        boolean wasAlive = isAlive();
         boolean damaged = super.hurt(source, me.mss1r.axiomata.ballistics.damage.StructureDamage.amount(this, source, amount));
         clearVanillaHurtVisuals();
         if (damaged && serverLevel != null) {
+            if (wasAlive && isDeadOrDying()) {
+                SiegeEvents.DESTROYED.invoker().accept(new SiegeEvents.Action(this, source.getEntity(), getOwnerUuid(), null));
+            }
             playSiegeDamageSound(serverLevel, isDeadOrDying() || getHealth() <= 0.0F);
         }
         return damaged;

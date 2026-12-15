@@ -1,0 +1,7 @@
+{
+  "entity": "siegeworks:serpentine",
+  "material": "axiomata:wood",
+  "groups": {
+    "cannon": "axiomata:iron"
+  }
+}

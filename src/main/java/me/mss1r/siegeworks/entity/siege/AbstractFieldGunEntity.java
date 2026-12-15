@@ -349,6 +349,10 @@ public abstract class AbstractFieldGunEntity extends AbstractSiegeEntity
             if (shouldPlayLoadingSoundOnStart()) playReloadSound(serverLevel);
         }
         if (!automatedLoading.tickComplete()) return SiegeActionResult.IN_PROGRESS;
+        if (stageItem == Items.FLINT_AND_STEEL && !allowFire(operator)) {
+            automatedLoading.reset();
+            return SiegeActionResult.DENIED;
+        }
         if (!AutomatedLoadingSession.finishStage(inventory, stage, stageItem, operator)) {
             automatedLoading.reset();
             pendingAutomatedScattershotCount = 0;
@@ -375,8 +379,9 @@ public abstract class AbstractFieldGunEntity extends AbstractSiegeEntity
             return SiegeActionResult.LOADED;
         }
         if (stageItem == Items.FLINT_AND_STEEL) {
-            fire(serverLevel);
             setOperator(operator);
+            fire(serverLevel);
+            notifyFired(operator);
             return SiegeActionResult.FIRED;
         }
 
@@ -443,10 +448,12 @@ public abstract class AbstractFieldGunEntity extends AbstractSiegeEntity
             return;
         }
 
+        if (stage.item() == Items.FLINT_AND_STEEL && !allowFire(player)) return;
         if (!consumeLoadingRequirement(player, hand, stage)) return;
         if (stage.item() == Items.FLINT_AND_STEEL) {
-            fire(serverLevel);
             setOperator(player);
+            fire(serverLevel);
+            notifyFired(player);
             return;
         }
         setLoadStage(stageIndex + 1);

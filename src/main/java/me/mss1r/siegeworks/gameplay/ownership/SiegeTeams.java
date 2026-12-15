@@ -1,5 +1,6 @@
 package me.mss1r.siegeworks.gameplay.ownership;
 
+import me.mss1r.siegeworks.api.SiegeRelations;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.player.Player;
@@ -32,6 +33,10 @@ public final class SiegeTeams {
         }
         if (level.getPlayerByUUID(playerUuid) != null || server.getPlayerList().getPlayer(playerUuid) != null) {
             return true;
+        }
+        if (SiegeRelations.hasResolvers()) {
+            return server.getPlayerList().getPlayers().stream().anyMatch(player ->
+                    SiegeAccess.relation(level, player.getUUID(), null, playerUuid).sameSide());
         }
         String teamName = teamOf(level, playerUuid);
         PlayerTeam team = teamName == null ? null : server.getScoreboard().getPlayerTeam(teamName);

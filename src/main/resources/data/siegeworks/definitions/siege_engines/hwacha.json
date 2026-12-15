@@ -1,6 +1,7 @@
 {
   "max_supported_mass_kg": 180,
   "formatVersion": 3,
+  "impactMaterial": "axiomata:wood",
   "maxHealth": 80,
   "waxHoneycomb": 8,
   "accuracyMultiplier": 1.15,

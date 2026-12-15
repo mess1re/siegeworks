@@ -1,5 +1,6 @@
 package me.mss1r.siegeworks.gametest;
 
+import me.mss1r.axiomata.ballistics.api.BlockDamagePolicy;
 import me.mss1r.siegeworks.Siegeworks;
 import me.mss1r.siegeworks.config.SiegeBlockDamage;
 import me.mss1r.siegeworks.config.SiegeworksServerConfig;
@@ -32,7 +33,11 @@ public final class SiegeTerrainRuleGameTests {
     /** Blocks a stand-in claim mod refuses to let anyone break. */
     private static final Set<BlockPos> CLAIMED = ConcurrentHashMap.newKeySet();
 
+    private static Player restricted;
+
     static {
+        BlockDamagePolicy.register(context -> restricted != null && context.player() == restricted
+                ? BlockDamagePolicy.Decision.DENY : BlockDamagePolicy.Decision.DEFAULT);
         //? if <1.21 {
         /*MinecraftForge.EVENT_BUS.addListener((BlockEvent.BreakEvent event) -> {
         *///?} else {
@@ -61,7 +66,11 @@ public final class SiegeTerrainRuleGameTests {
                     "A siege impact broke blocks although siege block damage was off");
             helper.assertTrue(broken(helper, SiegeBlockDamage.EVERYWHERE, true, breaker) > 0,
                     "A siege impact deferred to a claim although it may break blocks everywhere");
+            restricted = breaker;
+            helper.assertTrue(broken(helper, SiegeBlockDamage.EVERYWHERE, false, breaker) == 0,
+                    "An integration veto must also apply outside claims");
         } finally {
+            restricted = null;
             SiegeworksServerConfig.setBlockDamage(before);
             CLAIMED.clear();
         }

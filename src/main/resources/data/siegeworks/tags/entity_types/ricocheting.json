@@ -1,0 +1,11 @@
+{
+  "replace": false,
+  "values": [
+    "siegeworks:cannon_ball",
+    "siegeworks:stone_cannon_ball",
+    "siegeworks:naval_cannon_ball",
+    "siegeworks:giant_cannon_ball_projectile",
+    "siegeworks:arcballista_bolt_projectile",
+    "siegeworks:tower_crossbow_bolt_projectile"
+  ]
+}

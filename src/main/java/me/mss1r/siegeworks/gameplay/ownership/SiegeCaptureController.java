@@ -1,5 +1,6 @@
 package me.mss1r.siegeworks.gameplay.ownership;
 
+import me.mss1r.siegeworks.api.SiegeEvents;
 import me.mss1r.siegeworks.config.SiegeworksServerConfig;
 import me.mss1r.siegeworks.entity.base.AbstractSiegeEntity;
 import me.mss1r.siegeworks.gameplay.deployment.SiegeDeploymentLimits;
@@ -182,10 +183,15 @@ public final class SiegeCaptureController {
             return;
         }
         Component name = siege.getDisplayName();
+        var action = new SiegeEvents.Action(siege, entity, siege.getOwnerUuid(), captor);
+        var request = new SiegeEvents.Request(action);
+        SiegeEvents.CAPTURE_CHECK.invoker().check(request);
+        if (!request.allowed()) return;
         notifyOwner(Component.translatable("message.siegeworks.capture.lost", name));
         SiegeDeploymentLimits.Deployment deployment = SiegeDeploymentLimits.forOwner(level, captor);
         siege.setDeploymentIdentity(deployment.ownerUuid(), deployment.groupKey());
         siege.setOwnerUuid(captor);
+        SiegeEvents.CAPTURED.invoker().accept(action);
         ServerPlayer captorPlayer = level.getServer().getPlayerList().getPlayer(captor);
         if (captorPlayer != null) {
             captorPlayer.displayClientMessage(Component.translatable("message.siegeworks.capture.completed", name), true);
@@ -206,7 +212,7 @@ public final class SiegeCaptureController {
             boolean inRange = player.distanceToSqr(siege) <= BAR_RANGE_SQR;
             Team team = player.getTeam();
             boolean attacking = SiegeAccess.relation(level, player.getUUID(),
-                    team == null ? null : team.getName(), captor) != SiegeRelation.HOSTILE;
+                    team == null ? null : team.getName(), captor).sameSide();
             updateAudience(attackerBar, player, inRange && attacking);
             updateAudience(defenderBar, player, inRange && !attacking);
         }

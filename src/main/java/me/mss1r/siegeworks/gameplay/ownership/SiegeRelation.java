@@ -3,5 +3,8 @@ package me.mss1r.siegeworks.gameplay.ownership;
 public enum SiegeRelation {
     OWNER,
     FRIENDLY,
-    HOSTILE
+    NEUTRAL,
+    HOSTILE;
+
+    public boolean sameSide() { return this == OWNER || this == FRIENDLY; }
 }

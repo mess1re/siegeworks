@@ -1,5 +1,6 @@
 package me.mss1r.siegeworks.item;
 
+import me.mss1r.siegeworks.api.SiegeEvents;
 import me.mss1r.axiomata.blueprint.api.construction.ConstructionTarget;
 import me.mss1r.axiomata.collision.CollidableStructure;
 import me.mss1r.axiomata.collision.StructurePlacement;
@@ -122,6 +123,7 @@ public class SiegeDeploymentItem extends Item {
         }
         if (entity instanceof AbstractSiegeEntity siege) {
             SiegeDeploymentLimits.register(siege);
+            SiegeEvents.PLACED.invoker().accept(new SiegeEvents.Action(siege, context.getPlayer(), siege.getOwnerUuid(), null));
         }
         if (context.getPlayer() == null || !context.getPlayer().getAbilities().instabuild) {
             context.getItemInHand().shrink(1);

@@ -48,7 +48,7 @@ public class CannonProjectile extends SiegeProjectile {
                 return;
             }
 
-            sweepMissedBlockHit(serverLevel, previousPos, position(), previousMovement);
+            if (!redirectedThisTick()) sweepMissedBlockHit(serverLevel, previousPos, position(), previousMovement);
         }
     }
 
@@ -74,11 +74,13 @@ public class CannonProjectile extends SiegeProjectile {
     }
 
     @Override
-    protected void onHitBlock(BlockHitResult blockHitResult) {
+    protected void resolveBlockHit(BlockHitResult blockHitResult) {
         if (!(this.level() instanceof ServerLevel serverLevel)) {
             return;
         }
-        ProjectileImpacts.Drive drive = driveInto(serverLevel, blockHitResult);
+        ProjectileImpacts.Drive drive = redirectedThisTick()
+                ? driveInto(serverLevel, blockHitResult, remainingMoveDistance())
+                : driveInto(serverLevel, blockHitResult);
         if (drive.passedThrough()) {
             playPenetrationReport(serverLevel, blockHitResult.getLocation());
             ProjectileImpactEffects.spawnPenetrationParticles(serverLevel, blockHitResult.getLocation(),
@@ -103,7 +105,7 @@ public class CannonProjectile extends SiegeProjectile {
     }
 
     @Override
-    protected void onHitEntity(EntityHitResult entityHitResult) {
+    protected void resolveEntityHit(EntityHitResult entityHitResult) {
         Entity hitTarget = entityHitResult.getEntity();
         LivingEntity target = livingTarget(hitTarget);
         rememberHitTarget(hitTarget);
@@ -111,6 +113,7 @@ public class CannonProjectile extends SiegeProjectile {
         if (this.level() instanceof ServerLevel serverLevel && target != null) {
             Vec3 impact = entityHitResult.getLocation();
             var result = impactTarget(hitTarget, impact);
+            if (hasPendingRedirect()) return;
             playImpactReport(serverLevel, impact, 4.5f, 0.9f);
             if (result != null && result.physics().passedThrough()) {
                 continueThrough(result.physics());

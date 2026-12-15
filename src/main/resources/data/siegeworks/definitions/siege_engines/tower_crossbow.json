@@ -1,6 +1,7 @@
 {
   "max_supported_mass_kg": 220,
   "formatVersion": 3,
+  "impactMaterial": "axiomata:wood",
   "maxHealth": 90,
   "waxHoneycomb": 6,
   "muzzleVelocity": 120,

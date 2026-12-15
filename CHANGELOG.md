@@ -4,6 +4,13 @@
 
 ### Added
 
+- Field guns, the naval cannon and Mons Meg use iron for the cannon and wood for the carriage. The ram has separate iron fittings.
+- Data packs can define reusable materials in `definitions/materials` and assign them in `definitions/entity_materials`. Exact entity IDs take precedence over tags. The selected rule can override individual collision groups. Existing inline materials still work.
+- Added `SiegeEvents.PROJECTILE_IMPACT` for resolved hits and `SiegeEvents.RICOCHET` for deflections.
+- Cannonballs and both heavy bolts can ricochet off blocks, machine parts, shields and armor. Embedded shots stay put. Material profiles accept `ricochetSurface` (auto, wood, stone, metal, soft or none). Data packs can change eligible entity types with `siegeworks:ricocheting` and override surfaces with the block tags `siegeworks:ricochet/stone`, `wood`, `metal`, `soft` and `siegeworks:no_ricochet`.
+- Server integrations can decide block damage, resolve sides by player UUID and track placement, firing, capture and destruction.
+- Disable new deployments with `rules.enabledEngines.<id>` or specific blueprints with Axiomata's `construction.disabledBlueprints`.
+- Fresh configs use `RESPECT_PROTECTION` for `rules.terrain.blockDamage`. Existing settings are preserved.
 - Naval cannon and cargo wagon with their own construction blueprints. The wagon carries supplies or a compatible siege engine.
 - Hitch models and towing behavior for wagons and siege engines.
 - Load limits that deal damage to overloaded siege engines.

@@ -19,14 +19,14 @@ public record SiegeEngineProfile(Optional<Double> maxHealth, double baseDamage, 
                                  float accuracyMultiplier,
                                  SiegeDamageRules damageRules, ScattershotProfile scattershot,
                                  RamImpactProfile ramImpact, double burnRate, int waxHoneycomb,
-                                 int bronzeCopper, ImpactMaterialProfile impactMaterial, double maxSupportedMassKg) {
+                                 int bronzeCopper, Optional<ImpactMaterialProfile> materialOverride, double maxSupportedMassKg) {
     /** A wooden engine left burning is gone in a little over a minute. */
     public static final double DEFAULT_BURN_RATE = 0.015D;
 
     public SiegeEngineProfile(Optional<Double> maxHealth, double baseDamage, double muzzleVelocity,
                               float accuracyMultiplier, SiegeDamageRules damageRules, ScattershotProfile scattershot) {
         this(maxHealth, baseDamage, muzzleVelocity, accuracyMultiplier, damageRules, scattershot,
-                RamImpactProfile.DEFAULT, DEFAULT_BURN_RATE, 0, 0, ImpactMaterialProfile.WOOD, Double.MAX_VALUE);
+                RamImpactProfile.DEFAULT, DEFAULT_BURN_RATE, 0, 0, Optional.empty(), Double.MAX_VALUE);
     }
     private static final double DEFAULT_MUZZLE_VELOCITY = 60.0D;
     public static final SiegeEngineProfile DEFAULT = new SiegeEngineProfile(
@@ -49,9 +49,13 @@ public record SiegeEngineProfile(Optional<Double> maxHealth, double baseDamage, 
             Codec.DOUBLE.optionalFieldOf("burnRate", DEFAULT_BURN_RATE).forGetter(SiegeEngineProfile::burnRate),
             Codec.INT.optionalFieldOf("waxHoneycomb", 0).forGetter(SiegeEngineProfile::waxHoneycomb),
             Codec.INT.optionalFieldOf("bronzeCopper", 0).forGetter(SiegeEngineProfile::bronzeCopper),
-            ImpactMaterialProfile.CODEC.optionalFieldOf("impactMaterial", ImpactMaterialProfile.WOOD).forGetter(SiegeEngineProfile::impactMaterial),
+            ImpactMaterialProfile.CODEC.optionalFieldOf("impactMaterial").forGetter(SiegeEngineProfile::materialOverride),
             Codec.DOUBLE.optionalFieldOf("max_supported_mass_kg", Double.MAX_VALUE).forGetter(SiegeEngineProfile::maxSupportedMassKg)
     ).apply(instance, SiegeEngineProfile::new));
+
+    public ImpactMaterialProfile impactMaterial() {
+        return materialOverride.orElseGet(me.mss1r.axiomata.ballistics.profile.ImpactProfiles::wood);
+    }
 
     public Optional<String> validationError() {
         if (!Double.isFinite(maxSupportedMassKg) || maxSupportedMassKg <= 0) return Optional.of("max_supported_mass_kg must be positive");
@@ -77,7 +81,7 @@ public record SiegeEngineProfile(Optional<Double> maxHealth, double baseDamage, 
         if (waxHoneycomb < 0 || bronzeCopper < 0) {
             return Optional.of("waxHoneycomb and bronzeCopper must not be negative");
         }
-        var materialError = impactMaterial.validationError();
+        var materialError = materialOverride.flatMap(ImpactMaterialProfile::validationError);
         return materialError.isPresent() ? materialError : ramImpact.validationError();
     }
 }

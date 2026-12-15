@@ -1,10 +1,14 @@
 package me.mss1r.siegeworks.api;
 
+import org.jetbrains.annotations.Nullable;
+import java.util.UUID;
 import net.minecraft.world.Container;
 import net.minecraft.world.entity.LivingEntity;
 
 /** Common control surface used by recruits and external command mods. */
 public interface SiegeEngineControl {
+    default @Nullable UUID getOwnerUuid() { return null; }
+
     boolean canOperate(LivingEntity operator);
 
     boolean mountOperator(LivingEntity operator);

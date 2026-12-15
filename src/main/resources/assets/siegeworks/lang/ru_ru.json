@@ -1,4 +1,5 @@
 {
+  "message.siegeworks.engine_disabled": "На этом сервере отключена установка «%s».",
   "item.siegeworks.siege_manual": "Руководство осадного инженера",
   "gui.siegeworks.manual.wiki": "Подробнее — в вики Siegeworks",
   "gui.siegeworks.manual.contents": "Оглавление",

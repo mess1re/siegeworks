@@ -66,13 +66,15 @@ public final class OnagerPassengerProjectile extends SiegeProjectile {
         }
     }
 
+    @Override protected boolean canDeflect() { return false; }
+
     @Override
-    protected void onHitBlock(BlockHitResult hitResult) {
+    protected void resolveBlockHit(BlockHitResult hitResult) {
         releasePassengerAtImpact();
     }
 
     @Override
-    protected void onHitEntity(EntityHitResult hitResult) {
+    protected void resolveEntityHit(EntityHitResult hitResult) {
         releasePassengerAtImpact();
     }
 

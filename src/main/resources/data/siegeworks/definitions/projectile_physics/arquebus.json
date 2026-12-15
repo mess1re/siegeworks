@@ -3,17 +3,10 @@
   "mass": 0.013783737767625216,
   "diameter": 0.015,
   "hardness": 12,
-  "material": {
-    "density": 7800,
-    "strength": 300000000,
-    "drag": 7800,
-    "fractureEnergy": 5000000,
-    "surfaceEnergy": 20000,
-    "fragmentSize": 0.005,
-    "ejectionFraction": 0.15
-  },
+  "material": "axiomata:iron",
   "fragmentBlock": "minecraft:iron_block",
   "directHit": {
+    "disablesShield": true,
     "armorPiercing": 0.7,
     "damageType": "axiomata:solid_projectile",
     "damage": 50,

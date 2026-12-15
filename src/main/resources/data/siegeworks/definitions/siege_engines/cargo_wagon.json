@@ -1,6 +1,7 @@
 {
   "max_supported_mass_kg": 1500,
   "formatVersion": 3,
+  "impactMaterial": "axiomata:wood",
   "maxHealth": 100,
   "burnRate": 0.0075,
   "damageConfig": {

@@ -1,0 +1,5 @@
+{
+  "entity": "minecraft:minecart",
+  "material": "axiomata:wood",
+  "groups": {"rim": "axiomata:iron"}
+}

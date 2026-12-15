@@ -1,5 +1,6 @@
 package me.mss1r.siegeworks.event;
 
+import me.mss1r.axiomata.ballistics.profile.MaterialProfileLoader;
 import dev.architectury.registry.ReloadListenerRegistry;
 import dev.architectury.event.events.common.LifecycleEvent;
 import me.mss1r.siegeworks.Siegeworks;
@@ -20,21 +21,21 @@ public final class SiegeProfileReloads {
     }
 
     public static void register() {
-        ReloadListenerRegistry.register(PackType.SERVER_DATA, new JsonProfileReloadListener<>(
+        ReloadListenerRegistry.register(PackType.SERVER_DATA, new MaterialProfileLoader<>(
                         "definitions/siege_engines",
                         "siege engine profiles",
                         SiegeEngineProfile.CODEC,
                         SiegeEngineProfile::validationError,
                         SiegeProfileCatalogs.ENGINES, ProfileFormat::engine),
                 id("siege_engine_profiles"));
-        ReloadListenerRegistry.register(PackType.SERVER_DATA, new JsonProfileReloadListener<>(
+        ReloadListenerRegistry.register(PackType.SERVER_DATA, new MaterialProfileLoader<>(
                         "definitions/projectile_physics",
                         "projectile physics profiles",
                         ProjectilePhysicsProfile.CODEC,
                         ProjectilePhysicsProfile::validationError,
                         SiegeProfileCatalogs.PROJECTILES, ProfileFormat::projectile),
                 id("projectile_physics_profiles"));
-        ReloadListenerRegistry.register(PackType.SERVER_DATA, new JsonProfileReloadListener<>(
+        ReloadListenerRegistry.register(PackType.SERVER_DATA, new MaterialProfileLoader<>(
                         "definitions/block_materials", "block materials", BlockMaterialProfile.CODEC,
                         BlockMaterialProfile::validationError, BlockMaterialProfiles.CATALOG,
                         ProfileFormat::blockMaterial), id("block_materials"));

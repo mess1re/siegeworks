@@ -56,7 +56,7 @@ public final class BatteringRamCollisionGameTests {
         BatteringRamEntity ram = createRam(helper);
         List<String> groupNames = ram.collisionGroups().stream().map(CollisionGroup::name).toList();
 
-        helper.assertTrue(groupNames.equals(List.of("body", "ram")),
+        helper.assertTrue(groupNames.equals(List.of("body", "ram", "fittings")),
                 "Battering ram collision contains visual-only groups: " + groupNames);
         helper.assertTrue(GeneratedBatteringRamShapes.BODY.parts().size() == 14,
                 "Battering ram body was split or lost authored cubes");

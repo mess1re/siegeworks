@@ -1,0 +1,7 @@
+{
+  "entity": "siegeworks:battering_ram",
+  "material": "axiomata:wood",
+  "groups": {
+    "fittings": "axiomata:iron"
+  }
+}

@@ -11,6 +11,7 @@ import me.mss1r.siegeworks.registry.SiegeworksEntities;
 import me.mss1r.siegeworks.entity.projectile.GiantCannonProjectile;
 import me.mss1r.siegeworks.gameplay.ballistics.ScattershotVolley;
 import me.mss1r.axiomata.collision.CollisionGroup;
+import me.mss1r.axiomata.collision.CollisionShape;
 import me.mss1r.axiomata.collision.CollisionPose;
 import me.mss1r.axiomata.collision.ScalarAnimationCurve;
 import me.mss1r.axiomata.collision.system.StructureMotionSystem;
@@ -337,6 +338,10 @@ public class MonsMegEntity extends AbstractSiegeEntity implements GeoEntity, Sie
         if (!automatedLoading.tickComplete()) {
             return SiegeActionResult.IN_PROGRESS;
         }
+        if (stageItem == Items.FLINT_AND_STEEL && !allowFire(operator)) {
+            automatedLoading.reset();
+            return SiegeActionResult.DENIED;
+        }
         if (!AutomatedLoadingSession.finishStage(inventory, stage, stageItem, operator)) {
             automatedLoading.reset();
             pendingAutomatedScattershotCount = 0;
@@ -361,8 +366,9 @@ public class MonsMegEntity extends AbstractSiegeEntity implements GeoEntity, Sie
             return SiegeActionResult.LOADED;
         }
         if (stageItem == Items.FLINT_AND_STEEL) {
-            fireMonsMeg(serverLevel, operator);
             setOperator(operator);
+            fireMonsMeg(serverLevel, operator);
+            notifyFired(operator);
             return SiegeActionResult.FIRED;
         }
 
@@ -425,11 +431,13 @@ public class MonsMegEntity extends AbstractSiegeEntity implements GeoEntity, Sie
             return;
         }
 
+        if (required.item() == Items.FLINT_AND_STEEL && !allowFire(player)) return;
         if (!consumeLoadingRequirement(player, hand, required)) return;
 
         if (required.item() == Items.FLINT_AND_STEEL) {
-            fireMonsMeg(serverLevel, player);
             setOperator(player);
+            fireMonsMeg(serverLevel, player);
+            notifyFired(player);
             setLoadStage(0);
             return;
         }
@@ -515,6 +523,11 @@ public class MonsMegEntity extends AbstractSiegeEntity implements GeoEntity, Sie
         return collisionGroups(previousCollisionAimPitch, previousShootAnimationTick);
     }
 
+    // The export ends with one envelope for the barrel. Both groups share the original pose.
+    private static final CollisionShape BODY = GeneratedCollisionShapes.MONS_MEG_BODY;
+    private static final CollisionShape CARRIAGE = new CollisionShape(BODY.pivot(), BODY.parts().subList(0, 7));
+    private static final CollisionShape BARREL = new CollisionShape(BODY.pivot(), BODY.parts().subList(7, 8));
+
     private static List<CollisionGroup> collisionGroups(float aimPitch, float animationTick) {
         float sampledTick = Math.max(0.0F, animationTick);
         CollisionPose baseRecoil = CollisionPose.fromGeckoBoneX(
@@ -525,8 +538,8 @@ public class MonsMegEntity extends AbstractSiegeEntity implements GeoEntity, Sie
                 (float) Math.toRadians(-aimPitch));
         CollisionPose rootRecoil = CollisionPose.fromGeckoBonePosition(
                 new Vec3(0.0D, 0.0D, ROOT_RECOIL_Z.sample(sampledTick)));
-        return List.of(new CollisionGroup("body", GeneratedCollisionShapes.MONS_MEG_BODY,
-                baseRecoil.then(aim).then(rootRecoil)));
+        CollisionPose pose = baseRecoil.then(aim).then(rootRecoil);
+        return List.of(new CollisionGroup("body", CARRIAGE, pose), new CollisionGroup("cannon", BARREL, pose));
     }
 
     @Override

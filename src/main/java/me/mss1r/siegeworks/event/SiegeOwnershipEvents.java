@@ -1,5 +1,6 @@
 package me.mss1r.siegeworks.event;
 
+import me.mss1r.siegeworks.api.SiegeEvents;
 import dev.architectury.event.events.common.PlayerEvent;
 import me.mss1r.axiomata.blueprint.api.event.BlueprintEvents;
 import me.mss1r.axiomata.blueprint.api.event.BlueprintUsedEvent;
@@ -19,6 +20,7 @@ public final class SiegeOwnershipEvents {
     private static void onBlueprintUsed(BlueprintUsedEvent event) {
         if (event.placed() instanceof AbstractSiegeEntity siege) {
             siege.claimOwnership(event.player().getUUID());
+            SiegeEvents.PLACED.invoker().accept(new SiegeEvents.Action(siege, event.player(), siege.getOwnerUuid(), null));
         }
     }
 }

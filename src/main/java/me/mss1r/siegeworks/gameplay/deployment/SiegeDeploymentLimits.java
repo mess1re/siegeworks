@@ -82,6 +82,11 @@ public final class SiegeDeploymentLimits extends SavedData {
     public static boolean canDeployWithFeedback(ServerLevel level, EntityType<?> type,
                                                 @Nullable Deployment deployment,
                                                 @Nullable Player feedbackPlayer) {
+        if (!SiegeworksServerConfig.canDeploy(type)) {
+            if (feedbackPlayer != null) feedbackPlayer.displayClientMessage(
+                    Component.translatable("message.siegeworks.engine_disabled", type.getDescription()), true);
+            return false;
+        }
         LimitCheck check = check(level, type, deployment);
         if (!check.allowed() && feedbackPlayer instanceof ServerPlayer serverPlayer
                 && !me.mss1r.siegeworks.platform.MinecraftVersionCompat.isFakePlayer(feedbackPlayer)) {

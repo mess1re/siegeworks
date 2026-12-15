@@ -108,6 +108,9 @@
       "siegeworks:cannon_fire"
     ]
   },
+  "ricochet": {
+    "sounds": ["siegeworks:bolt_impact_3"]
+  },
   "bolt_impact": {
     "subtitle": "sounds.siegeworks.bolt_impact",
     "sounds": [

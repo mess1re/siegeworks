@@ -1,5 +1,9 @@
 package me.mss1r.siegeworks.gametest;
 
+import me.mss1r.axiomata.ballistics.profile.ImpactProfiles;
+import me.mss1r.siegeworks.registry.SiegeworksEntities;
+import net.minecraft.world.entity.EntityType;
+import me.mss1r.axiomata.ballistics.profile.EntityMaterials;
 import me.mss1r.siegeworks.testmixin.FireBlockInvoker;
 import me.mss1r.axiomata.blueprint.api.definition.BlueprintDefinitions;
 import me.mss1r.siegeworks.block.IncendiaryPotBlock;
@@ -27,6 +31,41 @@ public final class FabricPortGameTests implements FabricGameTest {
     private static final String TEMPLATE = "siegeworks_fabric_tests:empty";
     private static final String POT_BATCH = "fabric_pots";
     private static SiegeBlockDamage previousRule;
+
+    @GameTest(template=TEMPLATE)
+    public void materialsWorkWithoutMachineInterfaces(GameTestHelper helper) {
+        var world = helper.getLevel();
+        var engine = SiegeworksEntities.MANTLET_ENTITY.get().create(world);
+        helper.assertTrue(ImpactProfiles.MATERIALS.contains(MinecraftVersionCompat.id("axiomata", "wood"))
+                && me.mss1r.siegeworks.data.profile.SiegeEngineProfile.DEFAULT.impactMaterial() == ImpactProfiles.wood()
+                && ImpactProfiles.wood().equals(EntityMaterials.resolve(engine, "frame", Vec3.ZERO)),
+                "Default material did not come from the server catalog");
+        engine.discard();
+        var cart = EntityType.MINECART.create(world);
+        var chest = EntityType.CHEST_MINECART.create(world);
+        helper.assertTrue(EntityMaterials.assigned(cart, "").ricochetSurface().equals("wood"), "Expected exact match");
+        helper.assertTrue(EntityMaterials.assigned(cart, "rim").ricochetSurface().equals("metal"), "Group override lost");
+        helper.assertTrue(EntityMaterials.assigned(chest, "").ricochetSurface().equals("stone"), "Tag not applied");
+        helper.assertTrue(EntityMaterials.assigned(EntityType.COW.create(world), "") == null, "Unrelated mob changed");
+        cart.setPos(Vec3.atBottomCenterOf(helper.absolutePos(new BlockPos(4, 3, 4))));
+        world.addFreshEntity(cart);
+        var shot = SiegeworksEntities.CANNON_BALL.get().create(world);
+        shot.setPos(cart.position().add(.75, .35, -1.5));
+        shot.setDeltaMovement(-.5, 0, 3);
+        shot.tick();
+        helper.assertTrue(!shot.isRemoved() && shot.getDeltaMovement().x > 0, "Missed the vanilla box");
+        shot.discard();
+        var direct = SiegeworksEntities.CANNON_BALL.get().create(world);
+        direct.setBaseDamage(1);
+        direct.setReferenceSpeed(40);
+        direct.setPos(cart.position().add(1.5, .35, 0));
+        direct.setDeltaMovement(-2, 0, 0);
+        direct.tick();
+        helper.assertTrue(direct.isRemoved() && (cart.isRemoved() || cart.getDamage() > 0),
+                "The cart did not receive its own damage callback");
+        cart.discard();
+        helper.succeed();
+    }
 
     @GameTest(template=TEMPLATE)
     public void legacyRegistryNamesResolveToCanonicalValues(GameTestHelper helper) {

@@ -413,7 +413,9 @@ public abstract class AbstractBoltThrowerEntity extends AbstractSiegeEntity impl
             return;
         }
 
+        if (!allowFire(player)) return;
         fireBolt(serverLevel, player);
+        notifyFired(player);
     }
 
     @Override
@@ -426,7 +428,9 @@ public abstract class AbstractBoltThrowerEntity extends AbstractSiegeEntity impl
             return SiegeActionResult.IN_PROGRESS;
         }
         if (hasAmmoLoaded()) {
+            if (!allowFire(operator)) return SiegeActionResult.DENIED;
             fireBolt(serverLevel, operator);
+            notifyFired(operator);
             return SiegeActionResult.FIRED;
         }
 

@@ -67,8 +67,8 @@ public final class ProjectileCalibrationGameTests {
         shot.setReferenceSpeed(120);
         shot.setDeltaMovement(0, 0, .05);
         shot.hit(target);
-        helper.assertTrue(target.isAlive() && shot.isEmbedded(),
-                "Configured HP overrode the physical stop inside the body");
+        helper.assertTrue(target.isAlive() && shot.isRemoved() && !shot.isEmbedded(),
+                "A shallow stop should neither pass through nor leave the bolt pinned to the target");
         target.discard(); shot.discard(); helper.succeed();
     }
 
@@ -166,6 +166,54 @@ public final class ProjectileCalibrationGameTests {
                         "Changing baseDamage changed the physical impulse");
                 previousVelocity = velocity;
             } finally { target.discard(); shot.discard(); }
+        }
+        helper.succeed();
+    }
+
+    @GameTest(template = "empty")
+    public static void deeperStopStillAttaches(GameTestHelper helper) {
+        LivingEntity target = healthyTarget(helper.getLevel());
+        var shot = new BoltProbe(helper.getLevel());
+        try {
+            shot.setBaseDamage(10);
+            shot.setReferenceSpeed(10);
+            shot.setDeltaMovement(0, 0, .5);
+            shot.hit(target);
+            helper.assertTrue(shot.isAttachedTo(target) && !shot.isRemoved(), "A lodged bolt lost its attachment");
+        } finally {
+            target.discard();
+            shot.discard();
+        }
+        helper.succeed();
+    }
+
+    @GameTest(template = "empty")
+    public static void shieldChargesWearOnceAndStopsPinning(GameTestHelper helper) {
+        var player = new net.minecraft.world.entity.player.Player(helper.getLevel(), BlockPos.ZERO, 0,
+                new com.mojang.authlib.GameProfile(java.util.UUID.randomUUID(), "BoltTest")) {
+            @Override public boolean isSpectator() { return false; }
+            @Override public boolean isCreative() { return false; }
+        };
+        var shield = new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.SHIELD);
+        var hand = net.minecraft.world.InteractionHand.OFF_HAND;
+        player.setItemInHand(hand, shield);
+        player.startUsingItem(hand);
+        for (int tick = 0; tick < 6; tick++) player.tick();
+        helper.assertTrue(player.isBlocking(), "Expected an active shield");
+        var shot = new BoltProbe(helper.getLevel());
+        try {
+            shot.setPos(player.position().add(0, 1, 2));
+            shot.setBaseDamage(10);
+            shot.setReferenceSpeed(20);
+            shot.setDeltaMovement(0, 0, -1);
+            float before = player.getHealth();
+            shot.hit(player);
+            helper.assertTrue(player.getHealth() == before, "A stopped shot damaged the player");
+            helper.assertTrue(!shield.isEmpty() && shield.getDamageValue() == 11, "Unexpected wear: " + shield);
+            helper.assertTrue(!player.isBlocking() && player.getCooldowns().isOnCooldown(shield.getItem()), "Expected cooldown");
+            helper.assertTrue(!shot.hasTargetAttachment(), "A shallow shield contact attached to the player");
+        } finally {
+            shot.discard();
         }
         helper.succeed();
     }

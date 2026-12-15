@@ -1,4 +1,5 @@
 {
+  "message.siegeworks.engine_disabled": "New deployments of %s are disabled on this server.",
   "item.siegeworks.siege_manual": "Siege Engineer's Manual",
   "gui.siegeworks.manual.wiki": "Read more on the Siegeworks wiki",
   "gui.siegeworks.manual.contents": "Contents",

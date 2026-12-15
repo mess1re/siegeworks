@@ -1,5 +1,6 @@
 package me.mss1r.siegeworks.gameplay.ownership;
 
+import me.mss1r.siegeworks.api.SiegeRelations;
 import me.mss1r.siegeworks.api.SiegeAllianceRegistry;
 import me.mss1r.siegeworks.config.SiegeworksServerConfig;
 import me.mss1r.siegeworks.entity.base.AbstractSiegeEntity;
@@ -41,7 +42,7 @@ public final class SiegeAccess {
         return switch (relation) {
             case OWNER -> true;
             case FRIENDLY -> action != Action.DISMANTLE || SiegeworksServerConfig.teammatesMayDismantle();
-            case HOSTILE -> false;
+            case NEUTRAL, HOSTILE -> false;
         };
     }
 
@@ -50,7 +51,7 @@ public final class SiegeAccess {
         return ownerUuid == null
                 || !SiegeworksServerConfig.isOwnershipEnforced()
                 || actor instanceof Player player && player.hasPermissions(2)
-                || relationOf(actor, actor.level(), ownerUuid) != SiegeRelation.HOSTILE;
+                || relationOf(actor, actor.level(), ownerUuid).sameSide();
     }
 
     /** Uses the actor's own team, which recruits keep while their commanding player is offline. */
@@ -75,6 +76,12 @@ public final class SiegeAccess {
         }
         if (playerUuid.equals(ownerUuid)) {
             return SiegeRelation.OWNER;
+        }
+        switch (SiegeRelations.query(level, playerUuid, ownerUuid)) {
+            case FRIENDLY: return SiegeRelation.FRIENDLY;
+            case NEUTRAL: return SiegeRelation.NEUTRAL;
+            case HOSTILE: return SiegeRelation.HOSTILE;
+            case DEFAULT: break;
         }
         String playerTeam = playerTeamName != null ? playerTeamName : SiegeTeams.teamOf(level, playerUuid);
         String ownerTeam = SiegeTeams.teamOf(level, ownerUuid);

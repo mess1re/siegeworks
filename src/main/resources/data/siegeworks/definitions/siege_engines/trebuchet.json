@@ -1,6 +1,7 @@
 {
   "max_supported_mass_kg": 1100,
   "formatVersion": 3,
+  "impactMaterial": "axiomata:wood",
   "maxHealth": 200,
   "muzzleVelocity": 43,
   "accuracyMultiplier": 0.25,

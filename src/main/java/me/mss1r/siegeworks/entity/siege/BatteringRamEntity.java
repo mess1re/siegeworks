@@ -6,6 +6,7 @@ import me.mss1r.siegeworks.data.profile.SiegeProfileCatalogs;
 import me.mss1r.siegeworks.api.SiegeActionResult;
 import me.mss1r.siegeworks.api.SiegeMeleeControl;
 import me.mss1r.axiomata.collision.CollisionGroup;
+import me.mss1r.axiomata.collision.CollisionShape;
 import me.mss1r.axiomata.collision.CollisionPose;
 import me.mss1r.axiomata.collision.OrientedBox;
 import me.mss1r.axiomata.collision.Rotation3;
@@ -199,7 +200,9 @@ public class BatteringRamEntity extends AbstractSiegeEntity implements GeoEntity
         }
 
         if (getPassengers().isEmpty() && canBeginAttack() && player.isShiftKeyDown()) {
-            beginAttack(serverLevel, this);
+            if (!allowFire(player)) return InteractionResult.FAIL;
+            beginAttack(serverLevel, player);
+            notifyFired(player);
             return InteractionResult.SUCCESS;
         }
 
@@ -219,7 +222,9 @@ public class BatteringRamEntity extends AbstractSiegeEntity implements GeoEntity
             return SiegeActionResult.IN_PROGRESS;
         }
 
+        if (!allowFire(operator)) return SiegeActionResult.DENIED;
         beginAttack(serverLevel, operator);
+        notifyFired(operator);
         return SiegeActionResult.FIRED;
     }
 
@@ -304,6 +309,13 @@ public class BatteringRamEntity extends AbstractSiegeEntity implements GeoEntity
         entityData.set(ATTACK_ANIMATION_TICK, tick);
     }
 
+    // Export order: two bands, two bindings, two bands, beam, cap.
+    private static final CollisionShape BEAM = GeneratedBatteringRamShapes.BEAM;
+    private static final CollisionShape TIMBER = new CollisionShape(BEAM.pivot(), List.of(
+            BEAM.parts().get(2), BEAM.parts().get(3), BEAM.parts().get(6)));
+    private static final CollisionShape FITTINGS = new CollisionShape(BEAM.pivot(), List.of(
+            BEAM.parts().get(0), BEAM.parts().get(1), BEAM.parts().get(4), BEAM.parts().get(5), BEAM.parts().get(7)));
+
     @Override
     public List<CollisionGroup> collisionGroups() {
         return collisionGroups(getAttackAnimationTick());
@@ -319,7 +331,8 @@ public class BatteringRamEntity extends AbstractSiegeEntity implements GeoEntity
         CollisionPose ramPose = CollisionPose.fromGeckoBonePosition(ramPositionAt(animationTick)).then(framePose);
         return List.of(
                 new CollisionGroup("body", GeneratedBatteringRamShapes.BODY, framePose),
-                new CollisionGroup("ram", GeneratedBatteringRamShapes.BEAM, ramPose));
+                new CollisionGroup("ram", TIMBER, ramPose),
+                new CollisionGroup("fittings", FITTINGS, ramPose));
     }
 
     private static Vec3 framePositionAt(float tick) {
@@ -411,7 +424,7 @@ public class BatteringRamEntity extends AbstractSiegeEntity implements GeoEntity
         Player breaker = SiegeBlockBreaker.responsiblePlayer(this);
         double speed = strikeSpeed();
         double energy = 0.5D * impact.mass() * speed * speed;
-        SiegeBallisticsEnvironment.IMPACTS.contactImpact(serverLevel, contact, energy, impact.spread(), breaker);
+        SiegeBallisticsEnvironment.IMPACTS.contactImpact(serverLevel, contact, energy, impact.spread(), breaker, this);
     }
 
     private Vec3 getHorizontalForward() {

@@ -8,15 +8,7 @@
     "thrust": 4,
     "burnTime": 1
   },
-  "material": {
-    "density": 7800,
-    "strength": 300000000,
-    "drag": 7800,
-    "fractureEnergy": 5000000,
-    "surfaceEnergy": 20000,
-    "fragmentSize": 0.005,
-    "ejectionFraction": 0.15
-  },
+  "material": "axiomata:iron",
   "fragmentBlock": "minecraft:iron_block",
   "directHit": {
     "armorPiercing": 0.35,

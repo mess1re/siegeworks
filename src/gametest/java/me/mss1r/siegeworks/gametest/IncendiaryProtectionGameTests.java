@@ -1,5 +1,6 @@
 package me.mss1r.siegeworks.gametest;
 
+import com.electronwill.nightconfig.core.CommentedConfig;
 import me.mss1r.siegeworks.Siegeworks;
 import me.mss1r.siegeworks.config.SiegeBlockDamage;
 import me.mss1r.siegeworks.config.SiegeworksServerConfig;
@@ -54,6 +55,22 @@ public final class IncendiaryProtectionGameTests {
         //?}
             if (NO_PLACE.contains(event.getPos())) event.setCanceled(true);
         });
+    }
+
+    @GameTest(template = "empty")
+    public static void protectionDefaultsOnlyApplyToFreshSettings(GameTestHelper helper) {
+        var config = CommentedConfig.inMemory();
+        var spec = SiegeworksServerConfig.SPEC.unwrap();
+        spec.correct(config);
+        String key = "rules.terrain.blockDamage";
+        helper.assertTrue("RESPECT_PROTECTION".equals(config.getRaw(key).toString()), "Unsafe default");
+        helper.assertTrue(Boolean.TRUE.equals(config.getRaw("rules.enabledEngines.hwacha")), "Missing engine switch");
+        config.set(key, "EVERYWHERE");
+        config.set("rules.enabledEngines.hwacha", false);
+        spec.correct(config);
+        helper.assertTrue("EVERYWHERE".equals(config.getRaw(key).toString()), "Existing policy overwritten");
+        helper.assertTrue(Boolean.FALSE.equals(config.getRaw("rules.enabledEngines.hwacha")), "Disabled engine re-enabled");
+        helper.succeed();
     }
 
     @GameTest(template = "empty")

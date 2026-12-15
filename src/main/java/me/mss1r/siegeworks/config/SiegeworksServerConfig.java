@@ -8,6 +8,7 @@ import java.util.Map;
 
 public final class SiegeworksServerConfig {
     public static final SiegeworksConfigSpec SPEC;
+    private static final Map<String, SiegeworksConfigSpec.BooleanValue> ENABLED = new HashMap<>();
     private static final Map<String, SiegeworksConfigSpec.IntValue> DEPLOYMENT_LIMITS = new HashMap<>();
     private static final SiegeworksConfigSpec.BooleanValue GEOMETRY_TERRAIN_COLLISION;
     private static final SiegeworksConfigSpec.BooleanValue FLYING_BLOCK_DEBRIS_ENABLED;
@@ -62,6 +63,10 @@ public final class SiegeworksServerConfig {
         registerDeploymentLimit(builder, "hwacha");
         builder.pop();
 
+        builder.comment("Allow new deployments. Existing machines stay in the world.").push("enabledEngines");
+        DEPLOYMENT_LIMITS.keySet().stream().sorted().forEach(id -> ENABLED.put(id, builder.define(id, true)));
+        builder.pop();
+
         OVERLOAD_RATE = builder.comment("Maximum health lost per second at twice the rated load.")
                 .defineInRange("overloadDamageRate", 0.10D, 0.0D, 1.0D);
 
@@ -100,11 +105,11 @@ public final class SiegeworksServerConfig {
                 .push("terrain");
         BLOCK_DAMAGE = builder
                 .comment("Where projectiles and rams break blocks.",
-                        "EVERYWHERE: anywhere.",
-                        "RESPECT_PROTECTION: only where the player behind the engine could break the block by hand,",
-                        "as claim mods and spawn protection decide. An offline owner is judged by their own profile.",
+                        "EVERYWHERE: skip hand-break checks. Integrations can still veto damage.",
+                        "RESPECT_PROTECTION: require an attributed player and check hand-break permissions",
+                        "unless an integration grants access. Offline owners are checked by profile.",
                         "NEVER: siege weapons harm creatures and engines but leave blocks whole.")
-                .defineEnum("blockDamage", SiegeBlockDamage.EVERYWHERE);
+                .defineEnum("blockDamage", SiegeBlockDamage.RESPECT_PROTECTION);
         STONE_FRACTURE_ENERGY = builder
                 .comment("Energy in joules to fracture one cubic metre of solid stone.",
                         "50000 is a gameplay value: thick walls should take minutes of repeated artillery fire, not days.",
@@ -330,6 +335,11 @@ public final class SiegeworksServerConfig {
 
     public static int getRecruitFireZoneMaxRadius() {
         return RECRUIT_FIRE_ZONE_MAX_RADIUS.get();
+    }
+
+    public static boolean canDeploy(EntityType<?> type) {
+        var option = ENABLED.get(getEngineId(type));
+        return option == null || option.get();
     }
 
     public static int getDeploymentLimit(EntityType<?> type) {

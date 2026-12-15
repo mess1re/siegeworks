@@ -11,6 +11,9 @@ import java.util.Set;
 /** Checks the JSON before codecs can discard old or misspelled fields. */
 public final class ProfileFormat {
     public static final int VERSION = 3;
+    private static final Set<String> MATERIAL_FIELDS = Set.of("density", "strength", "drag", "fractureEnergy",
+            "surfaceEnergy", "fragmentSize", "ejectionFraction", "ricochetSurface");
+    private static final Set<String> SURFACES = Set.of("auto", "none", "wood", "metal", "stone", "soft");
     private static final Set<String> OLD_PROJECTILE_FIELDS = Set.of(
             "penetration", "drag", "impactFuse", "blockCostMultiplier", "blockDamageMultiplier",
             "energyLossMultiplier", "armorPiercing", "entityDamageMultiplier", "shockRadius",
@@ -24,8 +27,8 @@ public final class ProfileFormat {
             "blast", "fire", "directHit");
     private static final Map<String, Set<String>> PROJECTILE_PARTS = Map.of(
             "motor", Set.of("thrust", "burnTime"),
-            "directHit", Set.of("damage", "armorPiercing", "damageType", "referenceSpeed"),
-            "material", Set.of("density", "strength", "drag", "fractureEnergy", "surfaceEnergy", "fragmentSize", "ejectionFraction"),
+            "directHit", Set.of("damage", "armorPiercing", "damageType", "referenceSpeed", "disablesShield"),
+            "material", MATERIAL_FIELDS,
             "blast", Set.of("energy", "radius", "damage"),
             "fire", Set.of("radius", "chance", "burnSeconds"));
     private static final Set<String> EFFECT_FIELDS = Set.of("fireRadius", "fireChance", "burnSeconds", "blastEnergy");
@@ -39,7 +42,7 @@ public final class ProfileFormat {
                 "scattershot", Set.of("capacity", "minPellets", "maxPellets", "pelletsPerLoadedItemMin",
                         "pelletsPerLoadedItemMax", "spreadDegrees", "baseDamagePerPellet"),
                 "ramImpact", Set.of("mass", "width", "height", "spread"),
-                "impactMaterial", Set.of("density", "strength", "drag", "fractureEnergy", "surfaceEnergy", "fragmentSize", "ejectionFraction")));
+                "impactMaterial", MATERIAL_FIELDS));
     }
 
     public static Optional<String> projectile(JsonElement json) {
@@ -49,7 +52,7 @@ public final class ProfileFormat {
     public static Optional<String> blockMaterial(JsonElement json) {
         Optional<String> error = check(json, Set.of("formatVersion", "block", "tag", "priority",
                 "strength", "drag", "fractureEnergy", "projectileResistance", "impactMaterial"), Set.of(),
-                Map.of("impactMaterial", Set.of("density", "strength", "drag", "fractureEnergy", "surfaceEnergy", "fragmentSize", "ejectionFraction")));
+                Map.of("impactMaterial", MATERIAL_FIELDS));
         if (error.isEmpty() && json.getAsJsonObject().has("tag") && !json.getAsJsonObject().has("priority")) {
             return Optional.of("tag materials need an explicit priority");
         }
@@ -175,10 +178,15 @@ public final class ProfileFormat {
                 }
                 if (!part.getKey().equals("damageConfig")) {
                     for (var field : object.getAsJsonObject(part.getKey()).entrySet()) {
-                        boolean resourceId = field.getKey().equals("damageType");
-                        if (!field.getValue().isJsonPrimitive() || (resourceId ? !field.getValue().getAsJsonPrimitive().isString() : !field.getValue().getAsJsonPrimitive().isNumber())) {
-                            return Optional.of(part.getKey() + "." + field.getKey() + " must be a number");
-                        }
+                        var value = field.getValue().isJsonPrimitive() ? field.getValue().getAsJsonPrimitive() : null;
+                        String expected = switch (field.getKey()) {
+                            case "ricochetSurface" -> value != null && value.isString() && SURFACES.contains(value.getAsString())
+                                    ? null : "a known ricochet surface";
+                            case "damageType" -> value != null && value.isString() ? null : "a resource id";
+                            case "disablesShield" -> value != null && value.isBoolean() ? null : "a boolean";
+                            default -> value != null && value.isNumber() ? null : "a number";
+                        };
+                        if (expected != null) return Optional.of(part.getKey() + "." + field.getKey() + " must be " + expected);
                         if (field.getKey().equals("burnSeconds") && !isInteger(field.getValue())) return Optional.of("fire.burnSeconds must be an integer");
                     }
                 }

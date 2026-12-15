@@ -255,9 +255,11 @@ public class TrebuchetEntity extends AbstractSiegeEntity implements GeoEntity, S
             return showWindingProgress(player);
         }
 
+        if (!allowFire(player)) return InteractionResult.FAIL;
         beginShot();
         playShootSound(serverLevel);
         setOperator(player);
+        notifyFired(player);
 
         return InteractionResult.SUCCESS;
     }
@@ -272,10 +274,12 @@ public class TrebuchetEntity extends AbstractSiegeEntity implements GeoEntity, S
             return SiegeActionResult.IN_PROGRESS;
         }
         if (hasAmmoLoaded()) {
+            if (!allowFire(operator)) return SiegeActionResult.DENIED;
             pot.lightByCrew();
             beginShot();
             playShootSound(serverLevel);
             setOperator(operator);
+            notifyFired(operator);
             return SiegeActionResult.FIRED;
         }
 

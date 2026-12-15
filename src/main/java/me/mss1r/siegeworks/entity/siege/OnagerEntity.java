@@ -289,7 +289,9 @@ public class OnagerEntity extends AbstractSiegeEntity implements GeoEntity, Sieg
 
     private boolean beginShot(ServerLevel serverLevel, LivingEntity operator) {
         if (!hasLaunchLoad() || !isWindingComplete() || getCooldown() > 0) return false;
+        if (!allowFire(operator)) return false;
         startShot(serverLevel, operator);
+        notifyFired(operator);
         return true;
     }
 
@@ -331,8 +333,10 @@ public class OnagerEntity extends AbstractSiegeEntity implements GeoEntity, Sieg
             return SiegeActionResult.IN_PROGRESS;
         }
         if (hasLaunchLoad()) {
+            if (!allowFire(operator)) return SiegeActionResult.DENIED;
             pot.lightByCrew();
-            beginShot(serverLevel, operator);
+            startShot(serverLevel, operator);
+            notifyFired(operator);
             return SiegeActionResult.FIRED;
         }
 

@@ -674,7 +674,7 @@ public class SiegeLadderEntity extends AbstractSiegeEntity implements GeoEntity,
 
     public boolean canBeRelocatedBy(UUID playerUuid) {
         return playerUuid != null && (getOwnerUuid() == null
-                || SiegeAccess.relationOf(playerUuid, this) != SiegeRelation.HOSTILE);
+                || SiegeAccess.relationOf(playerUuid, this).sameSide());
     }
 
     public ItemStack createRelocationItem() {

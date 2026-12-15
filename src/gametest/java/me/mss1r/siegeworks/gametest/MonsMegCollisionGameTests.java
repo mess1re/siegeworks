@@ -26,7 +26,7 @@ public final class MonsMegCollisionGameTests {
         MonsMegEntity monsMeg = createMonsMeg(helper);
         List<String> groupNames = monsMeg.collisionGroups().stream().map(CollisionGroup::name).toList();
 
-        helper.assertTrue(groupNames.equals(List.of("body")),
+        helper.assertTrue(groupNames.equals(List.of("body", "cannon")),
                 "Mons Meg collision contains visual-only groups: " + groupNames);
         helper.assertTrue(GeneratedCollisionShapes.MONS_MEG_BODY.parts().size() == 8,
                 "Mons Meg collision must contain seven carriage parts and one barrel envelope");
@@ -38,7 +38,7 @@ public final class MonsMegCollisionGameTests {
     @GameTest(template = "empty")
     public static void monsMegAimRotatesCollisionAroundAuthoredPivot(GameTestHelper helper) {
         MonsMegEntity monsMeg = createMonsMeg(helper);
-        CollisionGroup level = monsMeg.collisionGroups().get(0);
+        CollisionGroup level = monsMeg.collisionGroups().get(1);
         CollisionPart barrel = level.parts().get(level.parts().size() - 1);
         AABB barrelBox = barrel.box();
         Vec3 muzzle = new Vec3(
@@ -48,7 +48,7 @@ public final class MonsMegCollisionGameTests {
         Vec3 levelMuzzle = level.fromPart(barrel, muzzle);
 
         monsMeg.setTrackedPitch(monsMeg.getMinAimPitch());
-        CollisionGroup raised = monsMeg.collisionGroups().get(0);
+        CollisionGroup raised = monsMeg.collisionGroups().get(1);
         Vec3 raisedMuzzle = raised.fromPart(barrel, muzzle);
         Vec3 pivot = GeneratedCollisionShapes.MONS_MEG_BODY.pivot();
 

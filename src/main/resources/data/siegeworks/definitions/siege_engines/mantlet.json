@@ -1,6 +1,7 @@
 {
   "max_supported_mass_kg": 200,
   "formatVersion": 3,
+  "impactMaterial": "axiomata:wood",
   "maxHealth": 300.0,
   "damageConfig": {
     "entityDamageSources": {

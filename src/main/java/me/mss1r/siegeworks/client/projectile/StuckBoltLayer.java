@@ -1,6 +1,12 @@
 package me.mss1r.siegeworks.client.projectile;
 
 import com.mojang.blaze3d.vertex.PoseStack;
+import com.mojang.math.Axis;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.model.ArmedModel;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.entity.HumanoidArm;
+import net.minecraft.world.item.ItemDisplayContext;
 import net.minecraft.client.model.EntityModel;
 import net.minecraft.client.model.HierarchicalModel;
 import net.minecraft.client.model.ListModel;
@@ -44,14 +50,36 @@ public final class StuckBoltLayer<T extends LivingEntity, M extends EntityModel<
     public void render(PoseStack poseStack, MultiBufferSource buffer, int packedLight, T target,
                        float limbSwing, float limbSwingAmount, float partialTick, float ageInTicks,
                        float netHeadYaw, float headPitch) {
-        if (modelRoots.isEmpty()) {
-            return;
-        }
-
         for (AbstractBoltProjectile bolt : ClientBoltAttachments.forTarget(target)) {
             if (bolt.isRemoved() || !bolt.isAttachedTo(target)) continue;
-            renderBolt(poseStack, buffer, packedLight, target, bolt);
+            if (bolt.shieldHand() != null) renderShieldBolt(poseStack, buffer, packedLight, target, bolt);
+            else if (!modelRoots.isEmpty()) renderBolt(poseStack, buffer, packedLight, target, bolt);
         }
+    }
+
+    private void renderShieldBolt(PoseStack pose, MultiBufferSource buffer, int light,
+                                  LivingEntity target, AbstractBoltProjectile bolt) {
+        if (!(getParentModel() instanceof ArmedModel model)) return;
+        var hand = bolt.shieldHand();
+        var stack = target.getItemInHand(hand);
+        if (stack.isEmpty()) return;
+        var arm = hand == InteractionHand.MAIN_HAND ? target.getMainArm() : target.getMainArm().getOpposite();
+        boolean left = arm == HumanoidArm.LEFT;
+        var context = left ? ItemDisplayContext.THIRD_PERSON_LEFT_HAND : ItemDisplayContext.THIRD_PERSON_RIGHT_HAND;
+        var shield = Minecraft.getInstance().getItemRenderer().getModel(stack, target.level(), target, target.getId());
+
+        // Follow the same hand and item transforms as ItemInHandLayer, including the lowered pose.
+        pose.pushPose();
+        model.translateToHand(arm, pose);
+        pose.mulPose(Axis.XP.rotationDegrees(-90));
+        pose.mulPose(Axis.YP.rotationDegrees(180));
+        pose.translate((left ? -1 : 1) / 16F, .125F, -.625F);
+        shield.getTransforms().getTransform(context).apply(left, pose);
+        Vec3 point = bolt.getTargetLocalPosition();
+        pose.translate(Mth.clamp(point.x, -.25, .25),
+                Mth.clamp(point.y - target.getBbHeight() * .6, -.4, .4), -.35);
+        boltRenderer.renderStuck(bolt, 0, 0, 1, pose, buffer, light);
+        pose.popPose();
     }
 
     private void renderBolt(PoseStack poseStack, MultiBufferSource buffer, int packedLight,

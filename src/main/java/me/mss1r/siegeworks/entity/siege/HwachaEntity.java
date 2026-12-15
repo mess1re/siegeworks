@@ -303,9 +303,10 @@ public class HwachaEntity extends AbstractSiegeEntity implements GeoEntity, Sieg
     protected void completeLoadingAction(ServerLevel serverLevel, Player player, InteractionHand hand, int stageIndex) {
         Item activeItem = getActiveLoadingItem();
         if (activeItem == Items.FLINT_AND_STEEL) {
-            if (consumeLoadingRequirement(player, hand, createPrimingStage())) {
+            if (allowFire(player) && consumeLoadingRequirement(player, hand, createPrimingStage())) {
                 playIgnitionSound(serverLevel);
                 startVolley(serverLevel, player);
+                notifyFired(player);
             }
             return;
         }
@@ -405,6 +406,10 @@ public class HwachaEntity extends AbstractSiegeEntity implements GeoEntity, Sieg
         if (!automatedLoading.tickComplete()) {
             return SiegeActionResult.IN_PROGRESS;
         }
+        if (!allowFire(operator)) {
+            automatedLoading.reset();
+            return SiegeActionResult.DENIED;
+        }
         if (!damageItem(inventory, Items.FLINT_AND_STEEL, operator)) {
             automatedLoading.reset();
             return SiegeActionResult.MISSING_AMMUNITION;
@@ -414,6 +419,7 @@ public class HwachaEntity extends AbstractSiegeEntity implements GeoEntity, Sieg
         ServerLevel serverLevel = (ServerLevel) level();
         playIgnitionSound(serverLevel);
         startVolley(serverLevel, operator);
+        notifyFired(operator);
         return SiegeActionResult.FIRED;
     }
 

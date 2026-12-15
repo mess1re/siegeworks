@@ -11,6 +11,7 @@ public final class SiegeAccessCheckEvent {
     private final AbstractSiegeEntity siege;
     private final SiegeAccess.Action action;
     private boolean allowed;
+    private boolean denied;
 
     public SiegeAccessCheckEvent(@Nullable Entity actor, AbstractSiegeEntity siege,
                                  SiegeAccess.Action action, boolean allowed) {
@@ -34,7 +35,7 @@ public final class SiegeAccessCheckEvent {
     }
 
     public boolean allowed() {
-        return allowed;
+        return allowed && !denied;
     }
 
     public void allow() {
@@ -42,6 +43,6 @@ public final class SiegeAccessCheckEvent {
     }
 
     public void deny() {
-        allowed = false;
+        denied = true;
     }
 }

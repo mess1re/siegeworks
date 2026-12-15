@@ -1,5 +1,8 @@
 package me.mss1r.siegeworks.entity.projectile;
 
+import me.mss1r.axiomata.platform.AxiomataPlatform;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.InteractionHand;
 import me.mss1r.siegeworks.gameplay.advancement.SiegeAdvancement;
 import me.mss1r.siegeworks.gameplay.ballistics.ProjectileImpacts;
 import me.mss1r.siegeworks.gameplay.ballistics.ProjectileImpactEffects;
@@ -112,6 +115,10 @@ public abstract class AbstractBoltProjectile extends SiegeProjectile {
     private int supportLossTicks;
     private UUID attachedStructureUuid;
     private UUID attachedTargetUuid;
+    private static final EntityDataAccessor<Integer> SHIELD_HAND =
+            SynchedEntityData.defineId(AbstractBoltProjectile.class, EntityDataSerializers.INT);
+    private ItemStack attachedShield;
+
     private final BoltPinningController pinning = new BoltPinningController(new BoltPinningController.Host() {
         @Override public Entity projectile() { return AbstractBoltProjectile.this; }
         @Override public double pinSearchDistance() { return getPinSearchDistance(); }
@@ -155,6 +162,7 @@ public abstract class AbstractBoltProjectile extends SiegeProjectile {
         data.define(ATTACHED_DIRECTION_Y, 0.0F);
         data.define(ATTACHED_DIRECTION_Z, 1.0F);
         data.define(ATTACHED_TARGET_ID, -1);
+        data.define(SHIELD_HAND, -1);
         data.define(TARGET_LOCAL_X, 0.0F);
         data.define(TARGET_LOCAL_Y, 0.0F);
         data.define(TARGET_LOCAL_Z, 0.0F);
@@ -192,6 +200,7 @@ public abstract class AbstractBoltProjectile extends SiegeProjectile {
         }
         if (attachedTargetUuid != null) {
             tag.putUUID(TAG_ATTACHED_TARGET, attachedTargetUuid);
+            if (shieldHand() != null) tag.putInt("ShieldHand", entityData.get(SHIELD_HAND));
             tag.putFloat(TAG_TARGET_LOCAL_X, entityData.get(TARGET_LOCAL_X));
             tag.putFloat(TAG_TARGET_LOCAL_Y, entityData.get(TARGET_LOCAL_Y));
             tag.putFloat(TAG_TARGET_LOCAL_Z, entityData.get(TARGET_LOCAL_Z));
@@ -236,6 +245,7 @@ public abstract class AbstractBoltProjectile extends SiegeProjectile {
         }
         if (tag.hasUUID(TAG_ATTACHED_TARGET)) {
             attachedTargetUuid = tag.getUUID(TAG_ATTACHED_TARGET);
+            if (tag.contains("ShieldHand")) entityData.set(SHIELD_HAND, tag.getInt("ShieldHand"));
             entityData.set(ATTACHED_TARGET_ID, -1);
             entityData.set(TARGET_LOCAL_X, tag.getFloat(TAG_TARGET_LOCAL_X));
             entityData.set(TARGET_LOCAL_Y, tag.getFloat(TAG_TARGET_LOCAL_Y));
@@ -331,7 +341,7 @@ public abstract class AbstractBoltProjectile extends SiegeProjectile {
 
         if (level() instanceof ServerLevel serverLevel && !isRemoved() && !inGround) {
             spawnFlightParticles(serverLevel);
-            if (supportLossTicks <= 0) {
+            if (!redirectedThisTick() && supportLossTicks <= 0) {
                 sweepMissedBlockHit(serverLevel, previousPos, position(), previousMovement);
             }
         }
@@ -342,8 +352,8 @@ public abstract class AbstractBoltProjectile extends SiegeProjectile {
     }
 
     @Override
-    protected void onHitBlock(BlockHitResult blockHitResult) {
-        Vec3 movement = lastFlightMovement.lengthSqr() > 1.0E-6D ? lastFlightMovement : getDeltaMovement();
+    protected void resolveBlockHit(BlockHitResult blockHitResult) {
+        Vec3 movement = !redirectedThisTick() && lastFlightMovement.lengthSqr() > 1.0E-6D ? lastFlightMovement : getDeltaMovement();
         Vec3 direction = movement.lengthSqr() > 1.0E-6D ? movement.normalize() : new Vec3(0.0D, 0.0D, 1.0D);
         Vec3 impact = blockHitResult.getLocation();
         BlockPos embeddedIn = blockHitResult.getBlockPos();
@@ -351,7 +361,9 @@ public abstract class AbstractBoltProjectile extends SiegeProjectile {
             if (getDeltaMovement().lengthSqr() < 1.0E-6D) {
                 setDeltaMovement(movement);
             }
-            ProjectileImpacts.Drive drive = driveInto(serverLevel, blockHitResult);
+            ProjectileImpacts.Drive drive = redirectedThisTick()
+                    ? driveInto(serverLevel, blockHitResult, remainingMoveDistance())
+                    : driveInto(serverLevel, blockHitResult);
             if (!drive.block().equals(blockHitResult.getBlockPos()) || drive.passedThrough()) {
                 playPenetration(serverLevel, impact);
             }
@@ -394,7 +406,7 @@ public abstract class AbstractBoltProjectile extends SiegeProjectile {
     private UUID penetratedTarget;
 
     @Override
-    protected void onHitEntity(EntityHitResult entityHitResult) {
+    protected void resolveEntityHit(EntityHitResult entityHitResult) {
         Entity hitTarget = entityHitResult.getEntity();
         LivingEntity target = livingTarget(hitTarget);
         if (!(level() instanceof ServerLevel serverLevel) || target == null) {
@@ -403,8 +415,23 @@ public abstract class AbstractBoltProjectile extends SiegeProjectile {
         }
 
         rememberHitTarget(hitTarget);
+        var hand = target.getUsedItemHand();
+        var shield = target.getUseItem();
         var result = impactTarget(hitTarget, entityHitResult.getLocation());
-        if (result != null && result.damageApplied() && !(target instanceof AbstractSiegeEntity)) {
+        if (hasPendingRedirect()) return;
+        if (result == null) {
+            discard();
+            return;
+        }
+        if (result.shieldStopped()) {
+            if (result.shieldEmbedded() && !shield.isEmpty() && target.getItemInHand(hand) == shield) {
+                attachedShield = shield;
+                entityData.set(SHIELD_HAND, hand.ordinal());
+                attachBoltToTarget(target, entityHitResult.getLocation(), getDeltaMovement().normalize());
+            } else discard();
+            return;
+        }
+        if (result.damageApplied() && !(target instanceof AbstractSiegeEntity)) {
             if (penetratedTarget != null && !penetratedTarget.equals(target.getUUID())) {
                 SiegeAdvancement.CLEAN_THROUGH.award(creditedShooter(serverLevel));
             }
@@ -420,7 +447,7 @@ public abstract class AbstractBoltProjectile extends SiegeProjectile {
                 impact.x, impact.y + target.getBbHeight() * 0.35D, impact.z,
                 10, 0.12D, 0.12D, 0.12D, 0.04D);
 
-        if (result != null && result.physics().passedThrough()) {
+        if (result.physics().passedThrough()) {
             clearEmbeddedBlockPos();
             clearStructureAttachment();
             clearTargetAttachment();
@@ -436,6 +463,10 @@ public abstract class AbstractBoltProjectile extends SiegeProjectile {
             return;
         }
 
+        if (!result.damageApplied() || !result.physics().embedded()) {
+            discard();
+            return;
+        }
         if (pinning.tryPin(serverLevel, target, impact, direction)) {
             serverLevel.playSound(null, impact.x, impact.y, impact.z,
                     SoundEvents.ANVIL_LAND, SoundSource.PLAYERS, 0.55F, 1.45F);
@@ -487,6 +518,8 @@ public abstract class AbstractBoltProjectile extends SiegeProjectile {
         yRotO = getYRot();
         xRotO = getXRot();
     }
+
+    @Override protected boolean embeddedAfterHit() { return isEmbedded(); }
 
     public boolean isEmbedded() {
         return inGround || this.entityData.get(EMBEDDED) || hasStructureAttachment() || hasTargetAttachment();
@@ -813,6 +846,14 @@ public abstract class AbstractBoltProjectile extends SiegeProjectile {
         return attachedTargetUuid != null || entityData.get(ATTACHED_TARGET_ID) >= 0;
     }
 
+    public InteractionHand shieldHand() {
+        return switch (entityData.get(SHIELD_HAND)) {
+            case 0 -> InteractionHand.MAIN_HAND;
+            case 1 -> InteractionHand.OFF_HAND;
+            default -> null;
+        };
+    }
+
     public int getAttachedTargetId() {
         return entityData.get(ATTACHED_TARGET_ID);
     }
@@ -862,6 +903,14 @@ public abstract class AbstractBoltProjectile extends SiegeProjectile {
                 entityData.get(TARGET_DIRECTION_X),
                 entityData.get(TARGET_DIRECTION_Y),
                 entityData.get(TARGET_DIRECTION_Z));
+        if (!level().isClientSide && shieldHand() != null) {
+            var held = target.getItemInHand(shieldHand());
+            if (attachedShield == null) attachedShield = held;
+            if (held != attachedShield || held.isEmpty() || !AxiomataPlatform.blocksWithShield(held)) {
+                discard();
+                return false;
+            }
+        }
         Vec3 worldPosition = target.position().add(rotateAroundY(localPosition, -target.yBodyRot));
         Vec3 worldDirection = rotateAroundY(localDirection, -target.yBodyRot).normalize();
         setPos(worldPosition.x, worldPosition.y, worldPosition.z);
@@ -873,6 +922,8 @@ public abstract class AbstractBoltProjectile extends SiegeProjectile {
 
     private void clearTargetAttachment() {
         attachedTargetUuid = null;
+        attachedShield = null;
+        entityData.set(SHIELD_HAND, -1);
         entityData.set(ATTACHED_TARGET_ID, -1);
     }
 

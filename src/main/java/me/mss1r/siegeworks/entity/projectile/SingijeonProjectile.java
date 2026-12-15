@@ -192,7 +192,7 @@ public class SingijeonProjectile extends SiegeProjectile {
     }
 
     @Override
-    protected void onHitEntity(EntityHitResult hit) {
+    protected void resolveEntityHit(EntityHitResult hit) {
         if (level().isClientSide()) {
             return;
         }
@@ -200,6 +200,7 @@ public class SingijeonProjectile extends SiegeProjectile {
         LivingEntity directTarget = livingTarget(hitTarget);
         rememberHitTarget(hitTarget);
         var result = directTarget == null ? null : impactTarget(hitTarget, hit.getLocation());
+        if (hasPendingRedirect()) return;
         if (isExplosive()) {
             explode(hit.getLocation());
         } else {
@@ -209,12 +210,16 @@ public class SingijeonProjectile extends SiegeProjectile {
         }
     }
 
+    @Override protected boolean canDeflect() { return !isExplosive() && super.canDeflect(); }
+
     @Override
-    protected void onHitBlock(BlockHitResult hit) {
+    protected void resolveBlockHit(BlockHitResult hit) {
         if (!(level() instanceof ServerLevel serverLevel)) {
             return;
         }
-        ProjectileImpacts.Drive drive = driveInto(serverLevel, hit);
+        ProjectileImpacts.Drive drive = redirectedThisTick()
+                ? driveInto(serverLevel, hit, remainingMoveDistance())
+                : driveInto(serverLevel, hit);
         if (drive.passedThrough()) {
             return;
         }
