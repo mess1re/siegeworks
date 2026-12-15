@@ -2,25 +2,33 @@ package me.mss1r.siegeworks.integration.recruits;
 
 import com.talhanation.recruits.entities.AbstractRecruitEntity;
 import com.talhanation.recruits.entities.SiegeEngineerEntity;
-import me.mss1r.siegeworks.registry.SiegeworksEntities;
 import me.mss1r.siegeworks.entity.siege.SiegeLadderEntity;
-import me.mss1r.siegeworks.item.SiegeLadderDeploymentItem;
 import me.mss1r.siegeworks.gameplay.deployment.SiegeDeploymentLimits;
-import me.mss1r.siegeworks.registry.SiegeworksItems;
+import me.mss1r.siegeworks.item.SiegeLadderDeploymentItem;
 import me.mss1r.siegeworks.platform.MinecraftVersionCompat;
+import me.mss1r.siegeworks.platform.SiegePlatform;
+import me.mss1r.siegeworks.registry.SiegeworksEntities;
+import me.mss1r.siegeworks.registry.SiegeworksItems;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.Container;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
+import org.jetbrains.annotations.Nullable;
 
+import java.util.Comparator;
 import java.util.UUID;
+import java.util.function.Predicate;
 
-final class RecruitsLadderRelocationController {
+final class LadderTransportTask {
     private static final String ACTION_TAG = "SiegeworksLadderRelocationAction";
     private static final String TARGET_ENTITY_TAG = "SiegeworksLadderRelocationTarget";
     private static final String TARGET_POS_TAG = "SiegeworksLadderRelocationPos";
@@ -30,20 +38,25 @@ final class RecruitsLadderRelocationController {
     private static final double WORK_RANGE_SQR = 2.4D * 2.4D;
     private static final int TASK_TIMEOUT_TICKS = 2_400;
 
-    private RecruitsLadderRelocationController() {
+    private LadderTransportTask() {
     }
 
     static boolean hasTask(AbstractRecruitEntity recruit) {
-        return me.mss1r.siegeworks.platform.SiegePlatform.persistentData(recruit).contains(ACTION_TAG);
+        return SiegePlatform.persistentData(recruit).contains(ACTION_TAG);
     }
 
-    static boolean canCarry(AbstractRecruitEntity recruit, SiegeLadderEntity ladder) {
-        UUID ownerUuid = recruit.getOwnerUUID();
-        return !recruit.isPassenger()
-                && !hasTask(recruit)
-                && ladder.canBeRelocated()
-                && ladder.canBeRelocatedBy(ownerUuid)
-                && recruit.getInventory().canAddItem(ladder.createRelocationItem());
+    private static boolean available(AbstractRecruitEntity recruit) {
+        return !recruit.isPassenger() && !RecruitWork.busy(recruit)
+                && !RecruitsSiegeTraversal.hasActiveLadderRoute(recruit);
+    }
+
+    // Leave engineers free when another carrier can do the job.
+    private static AbstractRecruitEntity carrier(ServerPlayer player, AABB area, Vec3 target,
+                                                 Predicate<AbstractRecruitEntity> eligible) {
+        return player.serverLevel().getEntitiesOfClass(AbstractRecruitEntity.class, area, eligible).stream()
+                .min(Comparator.comparingInt((AbstractRecruitEntity r) -> r instanceof SiegeEngineerEntity ? 1 : 0)
+                        .thenComparingDouble(r -> r.distanceToSqr(target)))
+                .orElse(null);
     }
 
     static boolean hasLadderItem(AbstractRecruitEntity recruit) {
@@ -55,10 +68,16 @@ final class RecruitsLadderRelocationController {
         return slot < 0 ? ItemStack.EMPTY : recruit.getInventory().getItem(slot);
     }
 
-    static boolean assignPickup(AbstractRecruitEntity recruit, SiegeLadderEntity ladder) {
-        if (!canCarry(recruit, ladder)) {
-            return false;
-        }
+    static boolean pickup(ServerPlayer player, SiegeLadderEntity ladder, Predicate<AbstractRecruitEntity> chosen,
+                          boolean dryRun) {
+        if (!ladder.canBeRelocated() || !ladder.canBeRelocatedBy(player.getUUID())) return false;
+
+        AABB area = ladder.getBoundingBox().inflate(RecruitsCompat.COMMAND_RANGE);
+        AbstractRecruitEntity recruit = carrier(player, area, ladder.position(), candidate ->
+                chosen.test(candidate) && available(candidate) && ladder.canBeRelocatedBy(candidate.getOwnerUUID())
+                        && candidate.getInventory().canAddItem(ladder.createRelocationItem()));
+        if (recruit == null) return false;
+        if (dryRun) return true;
 
         ladder.claimOwnership(recruit.getOwnerUUID());
         if (ladder.getDeploymentOwnerUuid() == null
@@ -68,8 +87,8 @@ final class RecruitsLadderRelocationController {
                     SiegeDeploymentLimits.forOwner(serverLevel, recruit.getOwnerUUID());
             ladder.setDeploymentIdentity(deployment.ownerUuid(), deployment.groupKey());
         }
-        prepareForTask(recruit);
-        CompoundTag data = me.mss1r.siegeworks.platform.SiegePlatform.persistentData(recruit);
+        RecruitWork.beginTask(recruit);
+        CompoundTag data = SiegePlatform.persistentData(recruit);
         data.putInt(ACTION_TAG, Action.PICKUP.ordinal());
         data.putUUID(TARGET_ENTITY_TAG, ladder.getUUID());
         data.putLong(TARGET_POS_TAG, ladder.blockPosition().asLong());
@@ -77,16 +96,32 @@ final class RecruitsLadderRelocationController {
         return true;
     }
 
-    static boolean assignPlacement(AbstractRecruitEntity recruit, BlockPos targetPos, float yaw) {
-        ItemStack ladderStack = getLadderItem(recruit);
-        UUID ownerUuid = recruit.getOwnerUUID();
-        if (recruit.isPassenger()
-                || hasTask(recruit)
-                || ladderStack.isEmpty()
-                || !SiegeLadderDeploymentItem.canBePlacedBy(ladderStack, recruit)) {
-            return false;
+    @Nullable
+    static Component place(ServerPlayer player, BlockPos targetPos, float yaw,
+                           Predicate<AbstractRecruitEntity> chosen, boolean dryRun) {
+        ServerLevel level = player.serverLevel();
+        if (!RecruitsCompat.isValidCommandTarget(player, targetPos)
+                || !level.mayInteract(player, targetPos)
+                || level.getBlockState(targetPos).getCollisionShape(level, targetPos).isEmpty()
+                || !level.getBlockState(targetPos.above()).canBeReplaced()) {
+            return Component.translatable("message.siegeworks.recruits.ladder_invalid_location");
         }
 
+        AABB area = new AABB(targetPos).inflate(RecruitsCompat.COMMAND_RANGE);
+        AbstractRecruitEntity recruit = carrier(player, area, Vec3.atCenterOf(targetPos), candidate -> {
+            if (!chosen.test(candidate) || !available(candidate)) return false;
+            ItemStack stack = getLadderItem(candidate);
+            return !stack.isEmpty() && SiegeLadderDeploymentItem.canBePlacedBy(stack, candidate);
+        });
+        if (recruit == null) return Component.translatable("gui.siegeworks.rts.action.no_ladder_carrier");
+
+        ItemStack ladderStack = getLadderItem(recruit);
+        if (!player.mayUseItemAt(targetPos, Direction.UP, ladderStack)) {
+            return Component.translatable("message.siegeworks.recruits.ladder_invalid_location");
+        }
+        if (dryRun) return null;
+
+        UUID ownerUuid = recruit.getOwnerUUID();
         if (SiegeLadderDeploymentItem.getRelocationOwner(ladderStack) == null && ownerUuid != null) {
             SiegeLadderDeploymentItem.withRelocationOwner(ladderStack, ownerUuid);
             if (recruit.level() instanceof ServerLevel serverLevel) {
@@ -94,17 +129,17 @@ final class RecruitsLadderRelocationController {
                         ladderStack, SiegeDeploymentLimits.forOwner(serverLevel, ownerUuid));
             }
         }
-        prepareForTask(recruit);
-        CompoundTag data = me.mss1r.siegeworks.platform.SiegePlatform.persistentData(recruit);
+        RecruitWork.beginTask(recruit);
+        CompoundTag data = SiegePlatform.persistentData(recruit);
         data.putInt(ACTION_TAG, Action.PLACE.ordinal());
         data.putLong(TARGET_POS_TAG, targetPos.asLong());
         data.putFloat(YAW_TAG, yaw);
         data.putInt(TASK_TICKS_TAG, 0);
-        return true;
+        return null;
     }
 
     static boolean tick(AbstractRecruitEntity recruit) {
-        CompoundTag data = me.mss1r.siegeworks.platform.SiegePlatform.persistentData(recruit);
+        CompoundTag data = SiegePlatform.persistentData(recruit);
         if (!data.contains(ACTION_TAG)) {
             return false;
         }
@@ -247,17 +282,6 @@ final class RecruitsLadderRelocationController {
         return -1;
     }
 
-    private static void prepareForTask(AbstractRecruitEntity recruit) {
-        if (recruit instanceof SiegeEngineerEntity engineer && engineer.siegeController != null) {
-            engineer.siegeController.reset();
-            engineer.siegeController = null;
-        }
-        recruit.shouldMount(false, null);
-        RecruitsTaskOrders.beginTask(recruit);
-        recruit.setTarget(null);
-        RecruitsWalkOrders.stop(recruit);
-    }
-
     private static void moveTo(AbstractRecruitEntity recruit, Vec3 destination) {
         RecruitsWalkOrders.walkTo(recruit, destination, APPROACH_SPEED);
     }
@@ -283,14 +307,13 @@ final class RecruitsLadderRelocationController {
     }
 
     private static void clear(AbstractRecruitEntity recruit) {
-        CompoundTag data = me.mss1r.siegeworks.platform.SiegePlatform.persistentData(recruit);
+        CompoundTag data = SiegePlatform.persistentData(recruit);
         data.remove(ACTION_TAG);
         data.remove(TARGET_ENTITY_TAG);
         data.remove(TARGET_POS_TAG);
         data.remove(YAW_TAG);
         data.remove(TASK_TICKS_TAG);
-        RecruitsWalkOrders.stop(recruit);
-        RecruitsTaskOrders.endTask(recruit);
+        RecruitWork.endTask(recruit);
     }
 
     private enum Action {

@@ -5,7 +5,7 @@ import static org.junit.jupiter.api.Assertions.*;
 import static me.mss1r.siegeworks.gameplay.firearm.FirearmLoad.Operation.*;
 
 class FirearmLoadTest {
-    @Test void firingRequirementsDistinguishChargeMatchAndExternalIgniter() {
+    @Test void ignitionRequirements() {
         assertEquals(FirearmLoad.FireRequirement.CHARGE,FirearmLoad.EMPTY.fireRequirement(false,true));
         var charged=reload(FirearmLoad.EMPTY,true);
         assertEquals(FirearmLoad.FireRequirement.IGNITER,charged.fireRequirement(false,false));
@@ -44,7 +44,7 @@ class FirearmLoadTest {
         assertThrows(IllegalStateException.class, () -> loaded.complete(FIRE, true));
     }
 
-    @Test void extinguishingDoesNotUseUpTheMatchOrTheCharge() {
+    @Test void extinguishedMatchKeepsCharge() {
         var load = reload(FirearmLoad.EMPTY, true).complete(INSERT_MATCH, true).complete(LIGHT_MATCH, true);
         for (int i = 0; i < 30; i++) {
             load = load.extinguish();
@@ -55,7 +55,7 @@ class FirearmLoadTest {
         assertEquals(FirearmLoad.Charge.READY, load.charge());
     }
 
-    @Test void handCannonDoesNotHaveAMatchAndCannotFireTwice() {
+    @Test void handCannonSingleUse() {
         assertFalse(FirearmLoad.EMPTY.accepts(INSERT_MATCH, false));
         var fired = reload(FirearmLoad.EMPTY, false).complete(FIRE, false);
         assertEquals(FirearmLoad.EMPTY, fired);

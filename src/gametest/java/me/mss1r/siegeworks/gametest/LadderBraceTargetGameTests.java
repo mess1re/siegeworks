@@ -21,7 +21,7 @@ public final class LadderBraceTargetGameTests {
     public static final String NAMESPACE = "siegeworks_pole_regression";
 
     @GameTest(template = "empty")
-    public static void reachableShaftWorksWhenTheTipIsOutOfReach(GameTestHelper helper) {
+    public static void braceBelowTip(GameTestHelper helper) {
         reachableShaft(helper, 0, 30);
     }
 
@@ -46,7 +46,7 @@ public final class LadderBraceTargetGameTests {
     }
 
     @GameTest(template = "empty")
-    public static void aLongLadderCanBeBracedBelowItsMiddleAtALowWall(GameTestHelper helper) {
+    public static void braceAtLowWall(GameTestHelper helper) {
         SiegeLadderEntity ladder = ladder(helper, 0, 30);
         Player player = defender(helper, ladder, ladder.position().lerp(ladder.topPoint(), .3));
         helper.assertTrue(player.getEyePosition().distanceTo(ladder.topPoint()) > 8,
@@ -77,7 +77,7 @@ public final class LadderBraceTargetGameTests {
     }
 
     @GameTest(template = "empty")
-    public static void solidStructureGeometryCanProvideTheFooting(GameTestHelper helper) {
+    public static void structureFooting(GameTestHelper helper) {
         SiegeLadderEntity ladder = ladder(helper, 0, 30);
         Player player = defender(helper, ladder, ladder.position().lerp(ladder.topPoint(), .6));
         BlockPos floor = BlockPos.containing(player.position().add(0, -.5, 0));
@@ -112,7 +112,7 @@ public final class LadderBraceTargetGameTests {
     }
 
     @GameTest(template = "empty")
-    public static void solidStructureGeometryAlsoObstructsThePole(GameTestHelper helper) {
+    public static void blockedByStructure(GameTestHelper helper) {
         SiegeLadderEntity ladder = ladder(helper, 0, 30);
         Vec3 contact = ladder.position().lerp(ladder.topPoint(), .6);
         Player player = defender(helper, ladder, contact);
@@ -164,7 +164,7 @@ public final class LadderBraceTargetGameTests {
     }
 
     @GameTest(template = "empty")
-    public static void aDefenderMustHaveFootingInsteadOfFloatingBesideTheLadder(GameTestHelper helper) {
+    public static void defenderFooting(GameTestHelper helper) {
         SiegeLadderEntity ladder = ladder(helper, 0, 30);
         Player player = defender(helper, ladder, ladder.position().lerp(ladder.topPoint(), .6));
         BlockPos floor = BlockPos.containing(player.position().add(0, -.5, 0));
@@ -186,7 +186,7 @@ public final class LadderBraceTargetGameTests {
     }
 
     @GameTest(template = "empty")
-    public static void aReachableRungBelowTheParapetWorksAcrossAGap(GameTestHelper helper) {
+    public static void braceAcrossGap(GameTestHelper helper) {
         SiegeLadderEntity ladder = ladder(helper, 0, 30);
         Vec3 contact = ladder.position().lerp(ladder.topPoint(), .6);
         Player player = defender(helper, ladder, contact);
@@ -207,7 +207,7 @@ public final class LadderBraceTargetGameTests {
     }
 
     @GameTest(template = "empty")
-    public static void lowerContactNeedsMoreEffortWithoutProgressJumps(GameTestHelper helper) {
+    public static void lowContactEffort(GameTestHelper helper) {
         SiegeLadderEntity ladder = ladder(helper, 0, 30);
         Player low = defender(helper, ladder, ladder.position().lerp(ladder.topPoint(), .3));
         Player high = defender(helper, ladder, ladder.position().lerp(ladder.topPoint(), .8));
@@ -236,7 +236,7 @@ public final class LadderBraceTargetGameTests {
     }
 
     @GameTest(template = "empty")
-    public static void aBlockBetweenThePoleAndTheLadderStopsBracing(GameTestHelper helper) {
+    public static void blockedPole(GameTestHelper helper) {
         SiegeLadderEntity ladder = ladder(helper, 0, 30);
         Vec3 contact = ladder.position().lerp(ladder.topPoint(), .6);
         Player player = defender(helper, ladder, contact);

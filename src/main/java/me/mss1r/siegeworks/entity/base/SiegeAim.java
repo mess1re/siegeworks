@@ -1,6 +1,6 @@
-package me.mss1r.siegeworks.gameplay.aiming;
+package me.mss1r.siegeworks.entity.base;
 
-import me.mss1r.siegeworks.entity.base.AbstractSiegeEntity;
+import me.mss1r.siegeworks.gameplay.movement.SiegeMovementPhysics;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
@@ -9,11 +9,14 @@ import net.minecraft.world.entity.player.Player;
 
 import java.util.Optional;
 
-public final class SiegeAimingController {
+final class SiegeAim {
     private static final String TAG_TRACKED_YAW = "TrackedYaw";
     private static final String TAG_TRACKED_PITCH = "TrackedPitch";
+    private static final float AIM_CORRECTION_DEGREES = 10.0F;
+
     private final AbstractSiegeEntity siege;
-    private final Host host;
+    private float predictedYaw;
+    private boolean predictingYaw;
     private boolean hasPassengerYawTarget;
     private float passengerYawTarget;
     private boolean hasPassengerPitchTarget;
@@ -29,17 +32,16 @@ public final class SiegeAimingController {
     private float lastRenderedTargetYaw;
     private float lastRenderedTargetPitch;
 
-    public SiegeAimingController(AbstractSiegeEntity siege, Host host) {
+    SiegeAim(AbstractSiegeEntity siege) {
         this.siege = siege;
-        this.host = host;
     }
 
-    public void save(CompoundTag tag) {
+    void save(CompoundTag tag) {
         tag.putFloat(TAG_TRACKED_YAW, trackedYaw());
         tag.putFloat(TAG_TRACKED_PITCH, trackedPitch());
     }
 
-    public void load(CompoundTag tag) {
+    void load(CompoundTag tag) {
         if (tag.contains(TAG_TRACKED_YAW)) {
             applyYaw(tag.getFloat(TAG_TRACKED_YAW));
         }
@@ -50,39 +52,74 @@ public final class SiegeAimingController {
         }
     }
 
-    public void setTrackedYaw(float yaw) {
-        host.setTrackedYaw(Mth.wrapDegrees(yaw));
+    void tickClient(boolean localControl) {
+        predictingYaw = false;
+        if (siege.usesReinSteering() && siege.isTowed()) {
+            // Match the three ticks used for position interpolation or the axle swings ahead.
+            float yaw = siege.tickCount <= 1 ? siege.getTrackedYaw()
+                    : Mth.rotLerp(1 / 3.0F, siege.getYRot(), siege.getTrackedYaw());
+            siege.setYRot(yaw);
+            siege.setYBodyRot(yaw);
+            siege.setYHeadRot(yaw);
+        } else if (localControl) {
+            updateFromController();
+            if (!siege.usesIndependentAimYaw()) {
+                SiegeMovementPhysics.updateClientSteering(siege);
+            }
+            predictedYaw = trackedYaw();
+            predictingYaw = true;
+        } else {
+            updateClientEntityRotation();
+        }
+        syncClientPitch();
     }
 
-    public float trackedYaw() {
-        return host.trackedYaw();
+    void onServerYaw() {
+        if (!predictingYaw || !siege.usesIndependentAimYaw() || !hasLocalPlayerControl()) return;
+        // A small correction is usually our own input coming back a round trip late.
+        float delta = Mth.wrapDegrees(trackedYaw() - predictedYaw);
+        if (delta != 0 && Math.abs(delta) < AIM_CORRECTION_DEGREES) {
+            setTrackedYaw(predictedYaw);
+        }
     }
 
-    public void setTrackedPitch(float pitch) {
-        host.setTrackedPitch(Mth.clamp(pitch, host.minimumPitch(), host.maximumPitch()));
+    void setTrackedYaw(float yaw) {
+        siege.getEntityData().set(AbstractSiegeEntity.TRACKED_YAW, Mth.wrapDegrees(yaw));
     }
 
-    public float trackedPitch() {
-        return host.trackedPitch();
+    float trackedYaw() {
+        return siege.getEntityData().get(AbstractSiegeEntity.TRACKED_YAW);
     }
 
-    public void setPassengerTargetYaw(float yaw) {
+    private float clampPitch(float pitch) {
+        return Mth.clamp(pitch, siege.getMinAimPitch(), siege.getMaxAimPitch());
+    }
+
+    void setTrackedPitch(float pitch) {
+        siege.getEntityData().set(AbstractSiegeEntity.TRACKED_PITCH, clampPitch(pitch));
+    }
+
+    float trackedPitch() {
+        return siege.getEntityData().get(AbstractSiegeEntity.TRACKED_PITCH);
+    }
+
+    void setPassengerTargetYaw(float yaw) {
         passengerYawTarget = Mth.wrapDegrees(yaw);
         hasPassengerYawTarget = true;
     }
 
-    public void setPassengerTargetPitch(float pitch) {
-        passengerPitchTarget = Mth.clamp(pitch, host.minimumPitch(), host.maximumPitch());
+    void setPassengerTargetPitch(float pitch) {
+        passengerPitchTarget = clampPitch(pitch);
         hasPassengerPitchTarget = true;
     }
 
-    public void turnTowardsYaw(float targetYaw) {
+    void turnTowardsYaw(float targetYaw) {
         float currentYaw = Mth.wrapDegrees(siege.getYRot());
         float delta = Mth.wrapDegrees(Mth.wrapDegrees(targetYaw) - currentYaw);
-        applyYaw(currentYaw + Mth.clamp(delta, -host.yawTurnSpeed(), host.yawTurnSpeed()));
+        applyYaw(currentYaw + Mth.clamp(delta, -siege.getYawTurnSpeedDegrees(), siege.getYawTurnSpeedDegrees()));
     }
 
-    public void applyYaw(float yaw) {
+    void applyYaw(float yaw) {
         float normalizedYaw = Mth.wrapDegrees(yaw);
         setTrackedYaw(normalizedYaw);
         siege.setYRot(normalizedYaw);
@@ -91,12 +128,12 @@ public final class SiegeAimingController {
         siege.lastRiderYaw = normalizedYaw;
     }
 
-    public void turnTowardsPitch(float targetPitch) {
-        boolean predicted = siege.level().isClientSide && host.independentPitch();
+    void turnTowardsPitch(float targetPitch) {
+        boolean predicted = siege.level().isClientSide && siege.usesIndependentAimPitch();
         float currentPitch = predicted ? clientPitch() : trackedPitch();
-        float delta = Mth.clamp(targetPitch, host.minimumPitch(), host.maximumPitch()) - currentPitch;
-        float next = host.resolvePitch(currentPitch,
-                currentPitch + Mth.clamp(delta, -host.pitchTurnSpeed(), host.pitchTurnSpeed()));
+        float delta = clampPitch(targetPitch) - currentPitch;
+        float next = siege.resolveAimPitch(currentPitch,
+                currentPitch + Mth.clamp(delta, -siege.getPitchTurnSpeedDegrees(), siege.getPitchTurnSpeedDegrees()));
         if (predicted) {
             clientPitch = next;
         } else {
@@ -106,21 +143,20 @@ public final class SiegeAimingController {
         siege.lastRiderPitch = next;
     }
 
-    /** The same bounded mouse target and per-tick prediction for every elevation mechanism. */
-    public void applyClientPitchInput(float delta) {
-        if (!siege.level().isClientSide || !host.independentPitch()) return;
+    void applyClientPitchInput(float delta) {
+        if (!siege.level().isClientSide || !siege.usesIndependentAimPitch()) return;
         float current = clientPitch();
         float pending = clientPitchTarget - current + delta;
-        clientPitchTarget = host.resolvePitch(current,
-                current + Mth.clamp(pending, -host.pitchTurnSpeed(), host.pitchTurnSpeed()));
+        clientPitchTarget = siege.resolveAimPitch(current,
+                current + Mth.clamp(pending, -siege.getPitchTurnSpeedDegrees(), siege.getPitchTurnSpeedDegrees()));
     }
 
-    public float clientPitchTarget() {
+    float clientPitchTarget() {
         initializeClientPitch();
         return clientPitchTarget;
     }
 
-    public float clientPitch() {
+    float clientPitch() {
         initializeClientPitch();
         return clientPitch;
     }
@@ -132,35 +168,31 @@ public final class SiegeAimingController {
         clientPitchInitialized = true;
     }
 
-    /** An unoccupied mechanism may animate toward rest; otherwise it follows the authoritative angle. */
-    public void syncClientPitch() {
-        if (!host.independentPitch()) return;
+    private void syncClientPitch() {
+        if (!siege.usesIndependentAimPitch()) return;
         initializeClientPitch();
-        if (!host.animatesUnoccupiedPitch()
-                && (host.towed() || controllingPlayer().filter(Player::isLocalPlayer).isEmpty())) {
+        if (!siege.animatesUnoccupiedPitchOnClient()
+                && (siege.isTowed() || controllingPlayer().filter(Player::isLocalPlayer).isEmpty())) {
             clientPitch = trackedPitch();
             clientPitchTarget = clientPitch;
         }
     }
 
-    public void setClientPitch(float pitch) {
+    void setClientPitch(float pitch) {
         initializeClientPitch();
         clientPitch = pitch;
         clientPitchTarget = pitch;
     }
 
-    public void passengerRemoved() {
+    void passengerRemoved() {
         hasPassengerPitchTarget = false;
         if (siege.level().isClientSide && clientPitchInitialized) clientPitchTarget = clientPitch;
     }
 
-    /**
-     * Interpolates from the aim rendered last, not the current one: server aim updates arrive before the tick starts,
-     * and starting from them would freeze the aim until the next update.
-     */
-    public void capturePreviousRenderState() {
-        float currentYaw = host.aimingRenderYaw();
-        float currentPitch = host.aimingRenderPitch();
+    // The server can update the target before this tick. Start from the last rendered angle.
+    void capturePreviousRenderState() {
+        float currentYaw = siege.getAimingRenderYaw();
+        float currentPitch = siege.getAimingRenderPitch();
         if (!renderedInitialized) {
             renderedYaw = currentYaw;
             renderedPitch = currentPitch;
@@ -172,9 +204,9 @@ public final class SiegeAimingController {
         previousRenderedPitch = lastRenderedTargetPitch;
     }
 
-    public void updateRendered(float partialTick) {
-        float targetYaw = host.aimingRenderYaw();
-        float targetPitch = host.aimingRenderPitch();
+    void updateRendered(float partialTick) {
+        float targetYaw = siege.getAimingRenderYaw();
+        float targetPitch = siege.getAimingRenderPitch();
         if (!renderedInitialized) {
             previousRenderedYaw = targetYaw;
             previousRenderedPitch = targetPitch;
@@ -194,22 +226,22 @@ public final class SiegeAimingController {
         renderedPitch = Mth.lerp(interpolation, previousRenderedPitch, targetPitch);
     }
 
-    public float renderedYaw() {
+    float renderedYaw() {
         if (!siege.isFullyBuilt()) {
-            return host.aimingRenderYaw();
+            return siege.getAimingRenderYaw();
         }
-        return renderedInitialized ? renderedYaw : host.aimingRenderYaw();
+        return renderedInitialized ? renderedYaw : siege.getAimingRenderYaw();
     }
 
-    public float renderedPitch() {
+    float renderedPitch() {
         if (!siege.isFullyBuilt()) {
-            return host.aimingRenderPitch();
+            return siege.getAimingRenderPitch();
         }
-        return renderedInitialized ? renderedPitch : host.aimingRenderPitch();
+        return renderedInitialized ? renderedPitch : siege.getAimingRenderPitch();
     }
 
-    public void updateFromController() {
-        if (host.towed()) {
+    void updateFromController() {
+        if (siege.isTowed()) {
             clearPassengerTargets();
             return;
         }
@@ -221,15 +253,15 @@ public final class SiegeAimingController {
         }
 
         Player player = controller.get();
-        if (host.independentYaw()) {
-            host.requestTurnTowardsYaw(hasPassengerYawTarget
+        if (siege.usesIndependentAimYaw()) {
+            siege.turnTowardsYaw(hasPassengerYawTarget
                     ? passengerYawTarget
-                    : host.passengerTargetYaw(player));
+                    : siege.getPassengerAimTargetYaw(player));
         }
-        if (host.independentPitch()) {
-            host.requestTurnTowardsPitch(hasPassengerPitchTarget
+        if (siege.usesIndependentAimPitch()) {
+            siege.turnTowardsPitch(hasPassengerPitchTarget
                     ? passengerPitchTarget
-                    : host.passengerTargetPitch(player));
+                    : siege.getPassengerAimTargetPitch(player));
         } else {
             setTrackedPitch(player.getXRot());
             siege.setXRot(trackedPitch());
@@ -237,11 +269,10 @@ public final class SiegeAimingController {
         }
     }
 
-    public void updateClientEntityRotation() {
+    private void updateClientEntityRotation() {
         float targetYaw = trackedYaw();
-        if (host.independentYaw()) {
-            // The turret may turn independently; the chassis must not follow
-            // LivingEntity's automatic head/body yaw adjustment.
+        if (siege.usesIndependentAimYaw()) {
+            // Undo LivingEntity's body turn or the chassis follows the turret.
             siege.setYBodyRot(siege.getYRot());
             siege.setYHeadRot(targetYaw);
             siege.lastRiderYaw = targetYaw;
@@ -258,7 +289,7 @@ public final class SiegeAimingController {
             yaw = targetYaw;
             siege.yRotO = yaw;
         } else {
-            float maxStep = Math.max(0.05F, host.yawTurnSpeed() * 1.35F);
+            float maxStep = Math.max(0.05F, siege.getYawTurnSpeedDegrees() * 1.35F);
             yaw = Mth.wrapDegrees(currentYaw + Mth.clamp(yawDelta, -maxStep, maxStep));
         }
 
@@ -271,8 +302,8 @@ public final class SiegeAimingController {
         siege.lastRiderPitch = pitch;
     }
 
-    public void updateServerEntityRotation() {
-        if (host.independentYaw()) {
+    void updateServerEntityRotation() {
+        if (siege.usesIndependentAimYaw()) {
             siege.setYHeadRot(trackedYaw());
             siege.setYBodyRot(siege.getYRot());
             siege.lastRiderYaw = trackedYaw();
@@ -290,13 +321,13 @@ public final class SiegeAimingController {
         siege.lastRiderPitch = siege.getXRot();
     }
 
-    public boolean hasLocalPlayerControl() {
+    boolean hasLocalPlayerControl() {
         if (!siege.level().isClientSide) {
             return false;
         }
         for (Entity passenger : siege.getPassengers()) {
-            boolean controls = host.passengerControlsRotation(passenger)
-                    || host.passengerControlsMovement(passenger);
+            boolean controls = siege.shouldPassengerControlRotation(passenger)
+                    || siege.shouldPassengerControlMovement(passenger);
             if (!controls) {
                 continue;
             }
@@ -310,13 +341,13 @@ public final class SiegeAimingController {
         return false;
     }
 
-    public boolean hasRemoteDirectOperator() {
+    boolean hasRemoteDirectOperator() {
         LivingEntity operator = siege.getControllingPassenger();
         return operator != null && !(operator instanceof Player)
-                && host.passengerControlsRotation(operator);
+                && siege.shouldPassengerControlRotation(operator);
     }
 
-    public void applyClientPredictedYaw(float yaw) {
+    void applyClientPredictedYaw(float yaw) {
         float normalizedYaw = Mth.wrapDegrees(yaw);
         siege.setYRot(normalizedYaw);
         siege.setYHeadRot(normalizedYaw);
@@ -326,11 +357,11 @@ public final class SiegeAimingController {
 
     private Optional<Player> controllingPlayer() {
         for (Entity passenger : siege.getPassengers()) {
-            if (passenger instanceof Player player && host.passengerControlsRotation(passenger)) {
+            if (passenger instanceof Player player && siege.shouldPassengerControlRotation(passenger)) {
                 return Optional.of(player);
             }
             if (passenger.getFirstPassenger() instanceof Player player
-                    && host.passengerControlsRotation(passenger)) {
+                    && siege.shouldPassengerControlRotation(passenger)) {
                 return Optional.of(player);
             }
         }
@@ -340,31 +371,5 @@ public final class SiegeAimingController {
     private void clearPassengerTargets() {
         hasPassengerYawTarget = false;
         hasPassengerPitchTarget = false;
-    }
-
-    // TODO: Consolidate entity access: direct siege calls and this broad Host expose overlapping dependencies.
-    // Keep synced aim storage separate from turn limits/behaviour; preserve subclass aim overrides.
-    public interface Host {
-        float trackedYaw();
-        void setTrackedYaw(float yaw);
-        float trackedPitch();
-        void setTrackedPitch(float pitch);
-        float minimumPitch();
-        float maximumPitch();
-        float yawTurnSpeed();
-        float pitchTurnSpeed();
-        boolean independentYaw();
-        boolean independentPitch();
-        float resolvePitch(float current, float requested);
-        boolean animatesUnoccupiedPitch();
-        boolean towed();
-        float aimingRenderYaw();
-        float aimingRenderPitch();
-        float passengerTargetYaw(Player player);
-        float passengerTargetPitch(Player player);
-        void requestTurnTowardsYaw(float yaw);
-        void requestTurnTowardsPitch(float pitch);
-        boolean passengerControlsRotation(Entity passenger);
-        boolean passengerControlsMovement(Entity passenger);
     }
 }

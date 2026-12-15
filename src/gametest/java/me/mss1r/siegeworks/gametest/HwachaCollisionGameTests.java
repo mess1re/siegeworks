@@ -33,7 +33,7 @@ public final class HwachaCollisionGameTests {
     }
 
     @GameTest(template = "empty")
-    public static void hwachaAimRotatesRackAroundAuthoredBasePivot(GameTestHelper helper) {
+    public static void rackPivot(GameTestHelper helper) {
         HwachaEntity hwacha = createHwacha(helper);
         hwacha.setTrackedPitch(0.0F);
         CollisionGroup level = hwacha.collisionGroups().get(0);

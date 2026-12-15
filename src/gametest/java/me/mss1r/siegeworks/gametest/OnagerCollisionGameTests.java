@@ -64,7 +64,7 @@ public final class OnagerCollisionGameTests {
     }
 
     @GameTest(template = "empty")
-    public static void onagerShotMovesCollisionAndReleasesAlongTheLaunchLine(GameTestHelper helper) {
+    public static void movingLaunchGeometry(GameTestHelper helper) {
         OnagerEntity onager = createOnager(helper);
         ServerLevel level = helper.getLevel();
         level.addFreshEntity(onager);

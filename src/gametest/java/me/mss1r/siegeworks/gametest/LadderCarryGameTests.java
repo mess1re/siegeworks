@@ -29,7 +29,7 @@ public final class LadderCarryGameTests {
     }
 
     @GameTest(template = "empty", timeoutTicks = 20, batch = BATCH)
-    public static void shortLadderIsTakenUpAtItsFootAndCarriedOverhead(GameTestHelper helper) {
+    public static void overheadCarry(GameTestHelper helper) {
         SiegeLadderEntity ladder = ladder(helper, 1);
         Player carrier = carrier(helper, ladder.position());
         double walking = carrier.getAttributeValue(Attributes.MOVEMENT_SPEED);
@@ -49,7 +49,7 @@ public final class LadderCarryGameTests {
     }
 
     @GameTest(template = "empty", timeoutTicks = 20, batch = BATCH)
-    public static void longLadderIsHeldTwoThirdsUpWithItsFootDragging(GameTestHelper helper) {
+    public static void longLadderCarry(GameTestHelper helper) {
         SiegeLadderEntity ladder = ladder(helper, 4);
         Player carrier = carrier(helper, ladder.position());
         helper.assertTrue(LadderCarry.tryPickUp(carrier, ladder), "A long ladder was not taken up");
@@ -124,7 +124,7 @@ public final class LadderCarryGameTests {
     }
 
     @GameTest(template = "empty", timeoutTicks = 20, batch = BATCH)
-    public static void carriedLadderIsKeptThroughHarmAndFallsWhenItsCarrierDies(GameTestHelper helper) {
+    public static void dropOnCarrierDeath(GameTestHelper helper) {
         SiegeLadderEntity ladder = ladder(helper, 1);
         Player carrier = carrier(helper, ladder.position());
         LadderCarry.tryPickUp(carrier, ladder);
@@ -143,7 +143,7 @@ public final class LadderCarryGameTests {
     }
 
     @GameTest(template = "empty", timeoutTicks = 20, batch = BATCH)
-    public static void carriedLadderLeavesAndComesBackWithItsCarrier(GameTestHelper helper) {
+    public static void carrierRoundTrip(GameTestHelper helper) {
         SiegeLadderEntity ladder = ladder(helper, 3);
         Player carrier = carrier(helper, ladder.position());
         LadderCarry.tryPickUp(carrier, ladder);

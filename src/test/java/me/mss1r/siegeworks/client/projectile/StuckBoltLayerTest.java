@@ -22,7 +22,7 @@ class StuckBoltLayerTest {
     }
 
     @Test
-    void keepsTheRootForOrdinaryHierarchicalModels() {
+    void defaultRoot() {
         var model = mock(HierarchicalModel.class);
         var root = new ModelPart(List.of(), Map.of());
         when(model.root()).thenReturn(root);
@@ -30,7 +30,7 @@ class StuckBoltLayerTest {
         assertEquals(List.of(root), StuckBoltLayer.findModelRoots(model));
     }
     @Test
-    void cachedPartPathMatchesVanillaTraversalWithAnimatedParents() {
+    void cachedPathFollowsAnimation() {
         var leaf = new ModelPart(List.of(mock(ModelPart.Cube.class)), Map.of());
         var branch = new ModelPart(List.of(), Map.of("hand", leaf));
         var root = new ModelPart(List.of(), Map.of("arm", branch));

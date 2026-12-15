@@ -53,7 +53,7 @@ public final class SiegeTerrainRuleGameTests {
     }
 
     @GameTest(template = "empty", timeoutTicks = 20)
-    public static void siegeWeaponsBreakBlocksOnlyWhereTheTerrainRuleAllows(GameTestHelper helper) {
+    public static void terrainPermission(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
         Player breaker = SiegeGameTestPlayers.create(level);
         SiegeBlockDamage before = SiegeworksServerConfig.getBlockDamage();

@@ -18,7 +18,7 @@ import net.minecraft.world.phys.Vec3;
 
 public final class ImpactImpulseGameTests {
     @GameTest(template = "empty")
-    public static void realCannonImpactPushesNearbyWithoutExplosiveDamage(GameTestHelper helper) {
+    public static void impactWithoutBlastDamage(GameTestHelper helper) {
         BlockPos block = helper.absolutePos(new BlockPos(5, 2, 5));
         helper.getLevel().setBlock(block, Blocks.STONE.defaultBlockState(), 3);
         Vec3 at = new Vec3(block.getX(), block.getY() + .5, block.getZ() + .5);

@@ -46,7 +46,7 @@ public final class ConstructionStateGameTests {
     }
 
     @GameTest(template = "empty", timeoutTicks = 60)
-    public static void anUnfinishedEngineStandsStillAndCarriesNoOne(GameTestHelper helper) {
+    public static void unfinishedEngineIsStationary(GameTestHelper helper) {
         AbstractSiegeEntity engine = deploy(helper);
         double raised = engine.getY() + 2.0D;
         engine.setPos(engine.getX(), raised, engine.getZ());

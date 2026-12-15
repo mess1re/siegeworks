@@ -1,23 +1,36 @@
 package me.mss1r.siegeworks.integration.recruits;
 
+import com.talhanation.recruits.entities.AbstractRecruitEntity;
 import com.talhanation.recruits.entities.SiegeEngineerEntity;
-import me.mss1r.axiomata.blueprint.api.BlueprintTags;
+import me.mss1r.axiomata.blueprint.api.BlueprintPermissions;
+import me.mss1r.axiomata.blueprint.api.BlueprintStacks;
+import me.mss1r.axiomata.blueprint.api.construction.ConstructionDeployer;
 import me.mss1r.axiomata.blueprint.api.construction.ConstructionWork;
 import me.mss1r.axiomata.blueprint.api.construction.UnderConstruction;
+import me.mss1r.axiomata.blueprint.api.definition.BlueprintDefinition;
+import me.mss1r.axiomata.blueprint.api.definition.BlueprintDefinitions;
+import me.mss1r.siegeworks.Siegeworks;
+import me.mss1r.siegeworks.entity.base.AbstractSiegeEntity;
 import me.mss1r.siegeworks.platform.MinecraftVersionCompat;
+import me.mss1r.siegeworks.platform.SiegePlatform;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.Container;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.Entity;
-import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.phys.Vec3;
+import org.jetbrains.annotations.Nullable;
 
-final class RecruitsConstructionController {
+import java.util.List;
+
+final class ConstructionTask {
     private static final String SITE_TAG = "SiegeworksConstructionSite";
     private static final String SITE_POS_TAG = "SiegeworksConstructionSitePos";
     private static final String BLOCK_REASON_TAG = "SiegeworksConstructionBlockReason";
@@ -25,39 +38,69 @@ final class RecruitsConstructionController {
     private static final double STAND_OFFSET = 1.75D;
     private static final double WORK_RANGE_SQR = 1.8D * 1.8D;
 
-    private RecruitsConstructionController() {
+    private ConstructionTask() {
     }
 
     static boolean hasTask(SiegeEngineerEntity engineer) {
-        return me.mss1r.siegeworks.platform.SiegePlatform.persistentData(engineer).hasUUID(SITE_TAG);
+        return SiegePlatform.persistentData(engineer).hasUUID(SITE_TAG);
     }
 
-    static boolean hasConstructionHammer(SiegeEngineerEntity engineer) {
-        Container inventory = engineer.getInventory();
-        for (int slot = 0; slot < inventory.getContainerSize(); slot++) {
-            if (inventory.getItem(slot).is(BlueprintTags.CONSTRUCTION_HAMMERS)) {
-                return true;
-            }
+    @Nullable
+    static Component build(ServerPlayer player, List<AbstractRecruitEntity> recruits, BlockPos targetPos,
+                           boolean dryRun) {
+        if (!RecruitsCompat.isValidCommandTarget(player, targetPos)) {
+            return Component.translatable("message.siegeworks.recruits.build_invalid_location");
         }
-        return false;
+
+        ItemStack blueprint = player.getOffhandItem();
+        String recipeId = BlueprintStacks.definitionId(blueprint);
+        BlueprintDefinition recipe = recipeId == null ? null : BlueprintDefinitions.get(recipeId);
+        if (recipe == null || !recipe.buildsInWorld()) {
+            return Component.translatable("message.siegeworks.recruits.build_requires_blueprint");
+        }
+        ItemStack result = BlueprintStacks.createResult(recipe);
+        if (result.isEmpty() || !Siegeworks.MOD_ID.equals(BuiltInRegistries.ITEM.getKey(result.getItem()).getNamespace())) {
+            return Component.translatable("message.siegeworks.recruits.build_requires_blueprint");
+        }
+        if (!BlueprintPermissions.canUse(player, recipe, recipeId)
+                || !player.serverLevel().mayInteract(player, targetPos)
+                || !player.mayUseItemAt(targetPos, Direction.UP, blueprint)) {
+            return Component.translatable("gui.axiomata.no_permission");
+        }
+
+        Vec3 center = Vec3.atCenterOf(targetPos);
+        SiegeEngineerEntity engineer = RecruitWork.findEngineer(recruits, recruit -> true, center, null);
+        if (engineer == null) {
+            return Component.translatable("message.siegeworks.recruits.build_requires_engineer");
+        }
+        if (RecruitWork.hammerSlot(engineer) < 0) {
+            return Component.translatable("message.siegeworks.recruits.build_requires_hammer");
+        }
+        if (dryRun) return null;
+
+        Entity site = ConstructionDeployer.deploy(player.serverLevel(), recipeId, blueprint, result,
+                targetPos, Direction.UP, center.add(0, 0.5D, 0), player.getYRot());
+        if (site == null) {
+            return Component.translatable("message.siegeworks.recruits.build_invalid_location");
+        }
+        if (!player.getAbilities().instabuild) blueprint.shrink(1);
+        if (site instanceof AbstractSiegeEntity siege) siege.claimOwnership(player.getUUID());
+        assign(engineer, site);
+        player.displayClientMessage(
+                Component.translatable("message.siegeworks.recruits.build_started", result.getHoverName()), false);
+        return null;
     }
 
-    static void assign(SiegeEngineerEntity engineer, Entity site) {
-        me.mss1r.siegeworks.platform.SiegePlatform.persistentData(engineer).putUUID(SITE_TAG, site.getUUID());
-        me.mss1r.siegeworks.platform.SiegePlatform.persistentData(engineer).putLong(SITE_POS_TAG, site.blockPosition().asLong());
-        me.mss1r.siegeworks.platform.SiegePlatform.persistentData(engineer).remove(BLOCK_REASON_TAG);
-        if (engineer.siegeController != null) {
-            engineer.siegeController.reset();
-            engineer.siegeController = null;
-        }
-        engineer.shouldMount(false, null);
-        RecruitsTaskOrders.beginTask(engineer);
-        engineer.setTarget(null);
-        RecruitsWalkOrders.stop(engineer);
+    private static void assign(SiegeEngineerEntity engineer, Entity site) {
+        CompoundTag data = SiegePlatform.persistentData(engineer);
+        data.putUUID(SITE_TAG, site.getUUID());
+        data.putLong(SITE_POS_TAG, site.blockPosition().asLong());
+        data.remove(BLOCK_REASON_TAG);
+        RecruitWork.beginTask(engineer);
     }
 
     static boolean tick(SiegeEngineerEntity engineer) {
-        CompoundTag data = me.mss1r.siegeworks.platform.SiegePlatform.persistentData(engineer);
+        CompoundTag data = SiegePlatform.persistentData(engineer);
         if (!data.hasUUID(SITE_TAG)) {
             return false;
         }
@@ -95,7 +138,7 @@ final class RecruitsConstructionController {
         }
 
         RecruitsWalkOrders.stop(engineer);
-        if (!equipConstructionHammer(engineer)) {
+        if (!RecruitWork.equipHammer(engineer)) {
             reportBlocked(engineer, "hammer", Component.translatable(
                     "message.siegeworks.recruits.build_missing_hammer", engineer.getDisplayName()));
             return true;
@@ -112,7 +155,7 @@ final class RecruitsConstructionController {
         if (!result.worked()) {
             return true;
         }
-        me.mss1r.siegeworks.platform.SiegePlatform.persistentData(engineer).remove(BLOCK_REASON_TAG);
+        data.remove(BLOCK_REASON_TAG);
 
         engineer.swing(InteractionHand.MAIN_HAND);
         ItemStack hammer = engineer.getMainHandItem();
@@ -129,31 +172,8 @@ final class RecruitsConstructionController {
         return machine.position().add(offsetX, 0.0D, offsetZ);
     }
 
-    static boolean equipConstructionHammer(SiegeEngineerEntity engineer) {
-        if (engineer.getMainHandItem().is(BlueprintTags.CONSTRUCTION_HAMMERS)) {
-            return true;
-        }
-
-        Container inventory = engineer.getInventory();
-        int mainHandSlot = engineer.getInventorySlotIndex(EquipmentSlot.MAINHAND);
-        for (int slot = 0; slot < inventory.getContainerSize(); slot++) {
-            ItemStack hammer = inventory.getItem(slot);
-            if (!hammer.is(BlueprintTags.CONSTRUCTION_HAMMERS)) {
-                continue;
-            }
-
-            ItemStack previousMainHand = inventory.getItem(mainHandSlot);
-            inventory.setItem(slot, previousMainHand);
-            inventory.setItem(mainHandSlot, hammer);
-            engineer.setItemInHand(InteractionHand.MAIN_HAND, hammer);
-            inventory.setChanged();
-            return true;
-        }
-        return false;
-    }
-
     private static void reportBlocked(SiegeEngineerEntity engineer, String reason, Component message) {
-        CompoundTag data = me.mss1r.siegeworks.platform.SiegePlatform.persistentData(engineer);
+        CompoundTag data = SiegePlatform.persistentData(engineer);
         if (reason.equals(data.getString(BLOCK_REASON_TAG))) {
             return;
         }
@@ -172,11 +192,11 @@ final class RecruitsConstructionController {
     }
 
     private static void clear(SiegeEngineerEntity engineer) {
-        me.mss1r.siegeworks.platform.SiegePlatform.persistentData(engineer).remove(SITE_TAG);
-        me.mss1r.siegeworks.platform.SiegePlatform.persistentData(engineer).remove(SITE_POS_TAG);
-        me.mss1r.siegeworks.platform.SiegePlatform.persistentData(engineer).remove(BLOCK_REASON_TAG);
-        RecruitsWalkOrders.stop(engineer);
-        RecruitsTaskOrders.endTask(engineer);
+        CompoundTag data = SiegePlatform.persistentData(engineer);
+        data.remove(SITE_TAG);
+        data.remove(SITE_POS_TAG);
+        data.remove(BLOCK_REASON_TAG);
+        RecruitWork.endTask(engineer);
     }
 
     static boolean cancelTask(SiegeEngineerEntity engineer) {

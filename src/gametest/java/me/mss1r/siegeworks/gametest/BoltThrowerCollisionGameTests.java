@@ -27,7 +27,7 @@ public final class BoltThrowerCollisionGameTests {
     }
 
     @GameTest(template = "empty")
-    public static void arcballistaParkingAndTowingRespectItsMechanicalPitchRange(GameTestHelper helper) {
+    public static void parkedAndTowedPitch(GameTestHelper helper) {
         ArcballistaEntity arcballista = createArcballista(helper);
         arcballista.setTrackedPitch(89);
         helper.assertTrue(Math.abs(arcballista.getTrackedPitch() - 25) < .001,
@@ -54,7 +54,7 @@ public final class BoltThrowerCollisionGameTests {
     }
 
     @GameTest(template = "empty")
-    public static void loadingAnArcballistaClampsOldVerticalParkingAngles(GameTestHelper helper) {
+    public static void legacyParkingPitch(GameTestHelper helper) {
         for (float oldPitch : new float[]{-89, 89}) {
             ArcballistaEntity original = createArcballista(helper);
             CompoundTag tag = new CompoundTag();
@@ -111,7 +111,7 @@ public final class BoltThrowerCollisionGameTests {
     }
 
     @GameTest(template = "empty")
-    public static void towerCrossbowAimComposesPitchAndTurretYaw(GameTestHelper helper) {
+    public static void combinedTurretRotation(GameTestHelper helper) {
         TowerCrossbowEntity towerCrossbow = createTowerCrossbow(helper);
         towerCrossbow.setYRot(0.0F);
         towerCrossbow.setYBodyRot(0.0F);
@@ -143,7 +143,7 @@ public final class BoltThrowerCollisionGameTests {
     }
 
     @GameTest(template = "empty")
-    public static void arcballistaBoundsIncludeBowOutsideTechnicalBox(GameTestHelper helper) {
+    public static void wideBowBounds(GameTestHelper helper) {
         ArcballistaEntity arcballista = createArcballista(helper);
         AABB modelBounds = StructureCollisionResolver.worldBounds(arcballista);
 
@@ -159,12 +159,12 @@ public final class BoltThrowerCollisionGameTests {
     }
 
     @GameTest(template = "empty")
-    public static void nearbySiegeTowerPreservesGroundLimitedAimWhenPlacedFirst(GameTestHelper helper) {
+    public static void aimWithTowerPlacedFirst(GameTestHelper helper) {
         assertNearbyTowerAim(helper, true);
     }
 
     @GameTest(template = "empty")
-    public static void nearbySiegeTowerPreservesGroundLimitedAimWhenPlacedLast(GameTestHelper helper) {
+    public static void aimWithTowerPlacedLast(GameTestHelper helper) {
         assertNearbyTowerAim(helper, false);
     }
 

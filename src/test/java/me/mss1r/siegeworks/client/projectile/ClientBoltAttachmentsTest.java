@@ -32,7 +32,7 @@ class ClientBoltAttachmentsTest {
         when(target.getId()).thenReturn(id);
         return target;
     }
-    @Test void followsAttachmentRetargetAndReleaseWithoutWorldSearches() {
+    @Test void retargetAndRelease() {
         var level = mock(Level.class);
         var bolt = bolt(level, 1, -1);
         var first = target(level, 10);

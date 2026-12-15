@@ -3,7 +3,6 @@ package me.mss1r.siegeworks.api;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.LivingEntity;
 
-import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -26,7 +25,7 @@ public final class SiegeOperatorRegistry {
         if (OPERATOR_TYPES.putIfAbsent(id, predicate) != null) {
             throw new IllegalArgumentException("A siege operator predicate is already registered for " + id);
         }
-        predicates = List.copyOf(new ArrayList<>(OPERATOR_TYPES.values()));
+        predicates = List.copyOf(OPERATOR_TYPES.values());
     }
 
     public static boolean isRegisteredOperator(LivingEntity entity) {

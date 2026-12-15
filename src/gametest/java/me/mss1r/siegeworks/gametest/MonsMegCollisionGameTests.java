@@ -22,7 +22,7 @@ public final class MonsMegCollisionGameTests {
     }
 
     @GameTest(template = "empty")
-    public static void monsMegUsesCarriageAndBarrelWithoutWheels(GameTestHelper helper) {
+    public static void collisionParts(GameTestHelper helper) {
         MonsMegEntity monsMeg = createMonsMeg(helper);
         List<String> groupNames = monsMeg.collisionGroups().stream().map(CollisionGroup::name).toList();
 
@@ -36,7 +36,7 @@ public final class MonsMegCollisionGameTests {
     }
 
     @GameTest(template = "empty")
-    public static void monsMegAimRotatesCollisionAroundAuthoredPivot(GameTestHelper helper) {
+    public static void pitchPivot(GameTestHelper helper) {
         MonsMegEntity monsMeg = createMonsMeg(helper);
         CollisionGroup level = monsMeg.collisionGroups().get(1);
         CollisionPart barrel = level.parts().get(level.parts().size() - 1);
@@ -60,7 +60,7 @@ public final class MonsMegCollisionGameTests {
     }
 
     @GameTest(template = "empty")
-    public static void scalarAnimationCurvePreservesAuthoredKeys(GameTestHelper helper) {
+    public static void animationKeyframes(GameTestHelper helper) {
         ScalarAnimationCurve curve = ScalarAnimationCurve.of(
                 ScalarAnimationCurve.key(0.0F, 0.0D, ScalarAnimationCurve.Interpolation.CATMULL_ROM),
                 ScalarAnimationCurve.key(7.5F, 25.0D, ScalarAnimationCurve.Interpolation.EASE_IN_ELASTIC),

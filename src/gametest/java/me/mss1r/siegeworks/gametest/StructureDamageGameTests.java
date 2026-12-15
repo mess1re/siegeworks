@@ -31,7 +31,7 @@ public final class StructureDamageGameTests {
     private StructureDamageGameTests() {}
 
     @GameTest(template = "empty")
-    public static void receivingMachineScalesRealCannonImpactOnce(GameTestHelper helper) {
+    public static void singleMachineDamageScale(GameTestHelper helper) {
         var target = machine(helper);
         var shot = new CannonProbe(helper.getLevel());
         try {
@@ -44,7 +44,7 @@ public final class StructureDamageGameTests {
     }
 
     @GameTest(template = "empty")
-    public static void independentProjectileHitsAreNotLostToVanillaCooldown(GameTestHelper helper) {
+    public static void independentHitCooldown(GameTestHelper helper) {
         var target = machine(helper);
         try {
             var source = source(helper, "bolt");
@@ -57,7 +57,7 @@ public final class StructureDamageGameTests {
     }
 
     @GameTest(template = "empty")
-    public static void anotherModCanSelectAProfileWithoutSiegeworksInheritance(GameTestHelper helper) {
+    public static void externalProfileSelection(GameTestHelper helper) {
         var target = new VariantTarget(helper.getLevel());
         target.getAttribute(Attributes.MAX_HEALTH).setBaseValue(1000); target.setHealth(1000);
         helper.getLevel().addFreshEntity(target);
@@ -70,7 +70,7 @@ public final class StructureDamageGameTests {
     }
 
     @GameTest(template = "empty")
-    public static void fragmentsKeepTheirCategoryAfterTheirProjectileIsRemoved(GameTestHelper helper) {
+    public static void fragmentTypeAfterRemoval(GameTestHelper helper) {
         var target = machine(helper);
         var projectile = new CannonProbe(helper.getLevel());
         var source = ProjectileCombat.source(helper.getLevel(), ProjectileCombat.PHYSICAL_PROJECTILE, projectile, null);
@@ -84,7 +84,7 @@ public final class StructureDamageGameTests {
     }
 
     @GameTest(template = "empty")
-    public static void grapeshotHitsUseTheLightProjectileResponseAndAllCount(GameTestHelper helper) {
+    public static void grapeshotHitAccounting(GameTestHelper helper) {
         var target = machine(helper);
         try {
             float before = target.getHealth();
@@ -96,7 +96,7 @@ public final class StructureDamageGameTests {
     }
 
     @GameTest(template = "empty")
-    public static void chemicalSplashIsIndependentOfTheNewDirectDamage(GameTestHelper helper) {
+    public static void independentSplashDamage(GameTestHelper helper) {
         var physics = SiegeProfileCatalogs.PROJECTILES.get(ResourceIds.id("siegeworks", "explosive_singijeon"));
         double previous = -1;
         for (double directDamage : new double[]{1, 10000}) {
@@ -118,7 +118,7 @@ public final class StructureDamageGameTests {
     }
 
     @GameTest(template = "empty", batch = "physical_fragment_contact")
-    public static void zeroFragmentHpResponseDoesNotDisablePhysicalMomentum(GameTestHelper helper) {
+    public static void fragmentMomentumWithoutDamage(GameTestHelper helper) {
         var level = helper.getLevel();
         var target = new VariantTarget(level, ResourceIds.id("siegeworks_physical_impacts", "immune_to_fragments"));
         helper.assertTrue(StructureDamage.PROFILES.contains(target.structureDamageProfileId()), "The shared test profile was not packaged");

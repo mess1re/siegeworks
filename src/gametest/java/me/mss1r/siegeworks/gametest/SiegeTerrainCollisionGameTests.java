@@ -24,7 +24,7 @@ public final class SiegeTerrainCollisionGameTests {
     }
 
     @GameTest(template = "empty")
-    public static void carriageRecoversShallowFloorOverlapAndFallsWhenSupportIsRemoved(GameTestHelper helper) {
+    public static void floorOverlapAndSupportLoss(GameTestHelper helper) {
         var level = helper.getLevel();
         BlockPos slab = helper.absolutePos(new BlockPos(6, 5, 6));
         var gun = SiegeworksEntities.NAVAL_CANNON_ENTITY.get().create(level);
@@ -50,7 +50,7 @@ public final class SiegeTerrainCollisionGameTests {
     }
 
     @GameTest(template = "empty")
-    public static void shallowOverlapCannotLiftCarriageThroughCeiling(GameTestHelper helper) {
+    public static void ceilingBlocksRecovery(GameTestHelper helper) {
         var level = helper.getLevel();
         BlockPos path = helper.absolutePos(new BlockPos(6, 5, 6));
         level.setBlockAndUpdate(path, Blocks.DIRT_PATH.defaultBlockState());
@@ -120,7 +120,7 @@ public final class SiegeTerrainCollisionGameTests {
     }
 
     @GameTest(template = "empty")
-    public static void anIntersectingPoseMustImproveBeforeItIsAccepted(GameTestHelper helper) {
+    public static void overlapRecovery(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
         AbstractSiegeEntity siege = SiegeworksEntities.ARCBALLISTA_ENTITY.get().create(level);
         helper.assertTrue(siege != null, "Failed to create terrain-collision test machine");

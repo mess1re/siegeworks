@@ -57,10 +57,10 @@ public class TrebuchetRenderer extends SiegeConstructionRenderer<TrebuchetEntity
                                       float partialTick, int packedLight, int packedOverlay) {
                 if (!"counterweight".equals(bone.getName()) || !trebuchet.isFullyBuilt()) return;
                 for (int slot = 0; slot < TrebuchetEntity.BANNER_SLOT_COUNT; slot++) {
-                    if (trebuchet.getCounterweightBanner(slot).isEmpty()) continue;
+                    var banner = trebuchet.getCounterweightBanner(slot);
+                    if (banner.isEmpty()) continue;
                     poseStack.pushPose();
-                    // The layer already carries the complete animated bone hierarchy.
-                    // Authored box bounds: x -12..12, y 70..100, z -46..-6 pixels.
+                    // Already in counterweight space. The two faces sit at z = -46 and -6.
                     float faceZ = slot == 0 ? -46.0F : -6.0F;
                     float outward = slot == 0 ? -1.0F : 1.0F;
                     // The vanilla bar spans z -1..1. Put its inner edge against the
@@ -70,7 +70,7 @@ public class TrebuchetRenderer extends SiegeConstructionRenderer<TrebuchetEntity
                     if (slot == 0) poseStack.mulPose(Axis.YP.rotationDegrees(180));
                     poseStack.scale(COUNTERWEIGHT_BANNER_SCALE, -COUNTERWEIGHT_BANNER_SCALE,
                             -COUNTERWEIGHT_BANNER_SCALE);
-                    SiegeBannerRenderer.renderWallBanner(trebuchet, trebuchet.getCounterweightBanner(slot), slot,
+                    SiegeBannerRenderer.renderWallBanner(trebuchet, banner, slot,
                             bannerFlag, bannerBar, poseStack, buffers, partialTick, packedLight, packedOverlay);
                     poseStack.popPose();
                 }

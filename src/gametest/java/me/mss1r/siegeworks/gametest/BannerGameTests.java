@@ -51,7 +51,7 @@ public final class BannerGameTests {
     }
 
     @GameTest(template = "empty")
-    public static void installsTwoWithoutConsumingAThirdOrFiring(GameTestHelper helper) {
+    public static void fullRackRejectsThirdBanner(GameTestHelper helper) {
         var siege = trebuchet(helper);
         var player = SiegeGameTestPlayers.createRideable(helper.getLevel());
         siege.setAmmoLoaded(SiegeAmmo.AMMO_STONE);
@@ -91,16 +91,23 @@ public final class BannerGameTests {
             if (value.value() instanceof CompoundTag tag && tag.contains("CounterweightBanners")) wire = tag;
         }
         helper.assertTrue(wire != null, "Banners were not synchronized");
-        final CompoundTag synchronizedTag = wire;
+        var sync = new java.util.concurrent.atomic.AtomicReference<>(wire);
         var clientRack = new SiegeBannerRack(new SiegeBannerRack.Host() {
             public boolean clientSide() { return true; }
             public RegistryAccess registryAccess() { return registries; }
-            public CompoundTag synchronizedData() { return synchronizedTag; }
+            public CompoundTag synchronizedData() { return sync.get(); }
             public void setSynchronizedData(CompoundTag tag) { throw new AssertionError("Client wrote entity data"); }
             public void drop(ItemStack stack) { throw new AssertionError("Client dropped an item"); }
         }, 2, "CounterweightBanners");
         helper.assertTrue(itemTag.equals(MinecraftVersionCompat.writeItem(clientRack.get(0), registries)),
                 "Client synchronization lost banner metadata");
+        var first = clientRack.get(0);
+        helper.assertTrue(clientRack.get(0) == first, "Client re-read an unchanged banner");
+        sync.set(new CompoundTag());
+        helper.assertTrue(clientRack.get(0).isEmpty(), "Client kept a removed banner");
+        sync.set(wire.copy());
+        helper.assertTrue(itemTag.equals(MinecraftVersionCompat.writeItem(clientRack.get(0), registries)),
+                "Reinstalling a banner lost its pattern");
         helper.succeed();
     }
 
@@ -154,7 +161,7 @@ public final class BannerGameTests {
     }
 
     @GameTest(template = "empty")
-    public static void unloadPreservesAndDestructionDropsExactlyOnce(GameTestHelper helper) {
+    public static void unloadVsDestruction(GameTestHelper helper) {
         var siege = trebuchet(helper);
         var player = SiegeGameTestPlayers.createRideable(helper.getLevel());
         player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.RED_BANNER));

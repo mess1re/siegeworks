@@ -1,6 +1,5 @@
-package me.mss1r.siegeworks.gameplay.movement.tower;
+package me.mss1r.siegeworks.entity.siege;
 
-import me.mss1r.axiomata.collision.CollidableStructure;
 import me.mss1r.axiomata.collision.StructureCollisionResolver;
 import me.mss1r.siegeworks.gameplay.collision.generated.GeneratedCollisionShapes;
 import net.minecraft.util.Mth;
@@ -14,10 +13,10 @@ final class TowerBridgeTraversal {
     private static final double CLEARANCE = 0.025D;
     private static final double ENTRY_REACH = 0.75D;
 
-    private final TowerBridgeController.Host host;
+    private final SiegeTowerEntity tower;
 
-    TowerBridgeTraversal(TowerBridgeController.Host host) {
-        this.host = host;
+    TowerBridgeTraversal(SiegeTowerEntity tower) {
+        this.tower = tower;
     }
 
     static double start() {
@@ -34,16 +33,12 @@ final class TowerBridgeTraversal {
                 - (DECK.minZ - PIVOT.z) / Math.sin(angle);
     }
 
-    private CollidableStructure structure() {
-        return (CollidableStructure) host.vehicle();
-    }
-
     Vec3 local(LivingEntity passenger) {
-        return structure().collisionTransform().toLocal(passenger.position());
+        return tower.collisionTransform().toLocal(passenger.position());
     }
 
     private double halfWidth(LivingEntity passenger) {
-        double yaw = Math.toRadians(host.visualYaw());
+        double yaw = Math.toRadians(tower.getVisualRotationYInDegrees());
         double width = passenger == null ? 0.6D : passenger.getBbWidth();
         return width * 0.5D * (Math.abs(Math.cos(yaw)) + Math.abs(Math.sin(yaw)));
     }
@@ -55,7 +50,7 @@ final class TowerBridgeTraversal {
         // Sample the footprint, not just its centre, when crossing a wall's lip.
         for (double x : new double[]{point.x - radius, point.x, point.x + radius}) {
             for (double z : new double[]{point.z - radius, point.z, point.z + radius}) {
-                Vec3 floor = host.findSafeAtHeight(x, point.y, z);
+                Vec3 floor = tower.findSafeAtHeight(x, point.y, z);
                 if (floor != null) {
                     floorY = Math.max(floorY, floor.y);
                 }
@@ -66,15 +61,15 @@ final class TowerBridgeTraversal {
 
     private Vec3 deckPoint(LivingEntity passenger, double angle, double side, double forward) {
         double y = surfaceY(angle, forward) + Math.abs(1.0D / Math.tan(angle)) * halfWidth(passenger) + CLEARANCE;
-        return structure().collisionTransform().toWorld(new Vec3(side, y, forward));
+        return tower.collisionTransform().toWorld(new Vec3(side, y, forward));
     }
 
     boolean clear(LivingEntity passenger, Vec3 point) {
         AABB box = passenger == null
                 ? new AABB(point.x - 0.3D, point.y, point.z - 0.3D, point.x + 0.3D, point.y + 1.95D, point.z + 0.3D)
                 : passenger.getBoundingBox().move(point.subtract(passenger.position()));
-        return host.level().noCollision(passenger, box)
-                && !StructureCollisionResolver.intersects(structure(), structure().solidCollisionGroups(), box, 0.0D);
+        return tower.level().noCollision(passenger, box)
+                && !StructureCollisionResolver.intersects(tower, tower.solidCollisionGroups(), box, 0.0D);
     }
 
     boolean onBridge(LivingEntity passenger, double angle) {
@@ -98,7 +93,7 @@ final class TowerBridgeTraversal {
                         deckPoint(null, angle, side, forward)));
             }
         }
-        return !host.level().getEntitiesOfClass(LivingEntity.class, bounds.inflate(0.5D, 2.0D, 0.5D),
+        return !tower.level().getEntitiesOfClass(LivingEntity.class, bounds.inflate(0.5D, 2.0D, 0.5D),
                 passenger -> passenger.isAlive() && !passenger.isPassenger() && onBridge(passenger, angle)).isEmpty();
     }
 
@@ -135,8 +130,8 @@ final class TowerBridgeTraversal {
     private Entry entryAt(LivingEntity passenger, double angle, double side, double forward,
                           double outsideSide, double outsideForward) {
         Vec3 entry = surfacePoint(passenger, angle, side, forward);
-        Vec3 sample = structure().collisionTransform().toWorld(new Vec3(outsideSide, entry.y - host.y(), outsideForward));
-        Vec3 landing = host.findSafeAtHeight(sample.x, sample.y, sample.z);
+        Vec3 sample = tower.collisionTransform().toWorld(new Vec3(outsideSide, entry.y - tower.getY(), outsideForward));
+        Vec3 landing = tower.findSafeAtHeight(sample.x, sample.y, sample.z);
         if (landing == null || Math.abs(landing.y - entry.y) > 1.5D
                 || !clear(passenger, landing) || !clear(passenger, entry)) {
             return null;

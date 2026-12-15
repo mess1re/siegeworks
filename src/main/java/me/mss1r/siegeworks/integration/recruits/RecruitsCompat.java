@@ -1,19 +1,11 @@
 package me.mss1r.siegeworks.integration.recruits;
 
 import com.talhanation.recruits.Main;
-import com.talhanation.recruits.CommandEvents;
 import com.talhanation.recruits.config.RecruitsServerConfig;
-import com.talhanation.recruits.ClaimEvents;
 import com.talhanation.recruits.FactionEvents;
 import com.talhanation.recruits.entities.AbstractRecruitEntity;
-import com.talhanation.recruits.world.RecruitsClaim;
 import com.talhanation.recruits.world.RecruitsDiplomacyManager;
 import com.talhanation.recruits.entities.SiegeEngineerEntity;
-import me.mss1r.axiomata.blueprint.api.BlueprintPermissions;
-import me.mss1r.axiomata.blueprint.api.BlueprintStacks;
-import me.mss1r.axiomata.blueprint.api.definition.BlueprintDefinition;
-import me.mss1r.axiomata.blueprint.api.definition.BlueprintDefinitions;
-import me.mss1r.axiomata.blueprint.api.construction.ConstructionDeployer;
 import me.mss1r.siegeworks.Siegeworks;
 import me.mss1r.siegeworks.api.SiegeAllianceRegistry;
 import me.mss1r.siegeworks.api.SiegeAmmunitionControl;
@@ -35,25 +27,15 @@ import me.mss1r.siegeworks.integration.recruits.network.RecruitsSiegeCommandC2SP
 import me.mss1r.siegeworks.integration.recruits.network.RecruitsNetworking;
 import me.mss1r.siegeworks.integration.recruits.network.RecruitsTowerCrewC2SPayload;
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.Direction;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.util.Mth;
-import net.minecraft.world.Container;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.animal.horse.AbstractHorse;
 import net.minecraft.world.entity.LivingEntity;
-import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.level.block.ChestBlock;
-import net.minecraft.world.level.block.entity.BlockEntity;
-import net.minecraft.world.level.ChunkPos;
-import net.minecraft.world.level.block.state.BlockState;
-import net.minecraft.world.level.levelgen.Heightmap;
-import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
-import net.minecraft.world.scores.Team;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
@@ -62,12 +44,10 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
+import java.util.function.Predicate;
 
 public final class RecruitsCompat {
-    /**
-     * Same range as Recruits' own commands, so siege orders from its screen reach as far. Map orders keep the RTS
-     * radius.
-     */
+    // Map orders use the RTS radius. This one matches the Recruits command screen.
     static final double COMMAND_RANGE = 200.0D;
     private static final double COMMAND_RANGE_SQR = COMMAND_RANGE * COMMAND_RANGE;
     private static final ResourceLocation OPERATOR_TYPE = MinecraftVersionCompat.id(Siegeworks.MOD_ID, "recruits");
@@ -91,135 +71,7 @@ public final class RecruitsCompat {
         if (groupIds.isEmpty()) {
             return;
         }
-
-        Set<UUID> selectedGroups = new HashSet<>(groupIds);
-        List<AbstractRecruitEntity> nearbyRecruits = player.serverLevel().getEntitiesOfClass(
-                AbstractRecruitEntity.class, player.getBoundingBox().inflate(COMMAND_RANGE));
-        if (action == RecruitsSiegeCommandC2SPayload.ACTION_RETURN_TOWER) {
-            sendCommandFeedback(player, handleTowerReturn(player, nearbyRecruits, selectedGroups));
-            return;
-        }
-        if (action == RecruitsSiegeCommandC2SPayload.ACTION_UNLOAD_TOWER) {
-            int applied = siegeTypeId == null
-                    || siegeTypeId.equals(BuiltInRegistries.ENTITY_TYPE.getKey(SiegeworksEntities.SIEGE_TOWER_ENTITY.get()))
-                    ? handleTowerUnload(player, nearbyRecruits, selectedGroups)
-                    : 0;
-            sendCommandFeedback(player, applied);
-            return;
-        }
-        if (action == RecruitsSiegeCommandC2SPayload.ACTION_BUILD) {
-            handleBuildCommand(player, nearbyRecruits, selectedGroups, targetPos);
-            return;
-        }
-        if (action == RecruitsSiegeCommandC2SPayload.ACTION_PICKUP_LADDER
-                || action == RecruitsSiegeCommandC2SPayload.ACTION_PLACE_LADDER) {
-            handleLadderRelocationCommand(player, nearbyRecruits, selectedGroups,
-                    action, targetPos, targetEntityId);
-            return;
-        }
-        if (action == RecruitsSiegeCommandC2SPayload.ACTION_CREW_MACHINE) {
-            Entity target = player.serverLevel().getEntity(targetEntityId);
-            int applied = target instanceof AbstractSiegeEntity siege
-                    && !siege.isRemoved() && withinCommandRange(player, siege)
-                    ? crewMachine(player, siege,
-                            recruit -> isSelectedAndCommandable(player, recruit, selectedGroups))
-                    : 0;
-            sendCommandFeedback(player, applied);
-            return;
-        }
-        if (action >= RecruitsSiegeCommandC2SPayload.ACTION_REPAIR
-                && action <= RecruitsSiegeCommandC2SPayload.ACTION_CANCEL_MAINTENANCE) {
-            handleMaintenanceCommand(player, nearbyRecruits, selectedGroups, action, targetEntityId);
-            return;
-        }
-
-        boolean validTarget = isValidCommandTarget(player, targetPos);
-        boolean validSupply = validTarget && player.serverLevel().mayInteract(player, targetPos)
-                && mayOpenInClaim(player, targetPos) && isContainer(player, targetPos);
-        int applied = 0;
-        for (AbstractRecruitEntity recruit : nearbyRecruits) {
-            if (!isSelectedAndCommandable(player, recruit, selectedGroups)) {
-                continue;
-            }
-
-            if (action == RecruitsSiegeCommandC2SPayload.ACTION_RETURN_TO_MOUNT) {
-                if (recruit.getMountUUID() != null) {
-                    CommandEvents.onMountButton(player.getUUID(), recruit, null, recruit.getGroup());
-                    applied++;
-                }
-                continue;
-            }
-
-            if (action == RecruitsSiegeCommandC2SPayload.ACTION_LEAVE_ENGINE) {
-                if (matchesSelectedMachine(recruit, siegeTypeId) && leaveEngine(player, recruit)) {
-                    applied++;
-                }
-                continue;
-            }
-
-            if (action == RecruitsSiegeCommandC2SPayload.ACTION_SET_SUPPLIES) {
-                if (validSupply && recruit instanceof SiegeEngineerEntity engineer) {
-                    engineer.setUpkeepPos(targetPos.immutable());
-                    engineer.clearUpkeepEntity();
-                    engineer.forcedUpkeep = false;
-                    applied++;
-                }
-                continue;
-            }
-
-            if (!(recruit instanceof SiegeEngineerEntity engineer)) {
-                continue;
-            }
-            AbstractSiegeEntity siege = workedMachine(engineer);
-            if (siege == null || !siege.isOperator(engineer) || !matchesSiegeType(siege, siegeTypeId)) {
-                continue;
-            }
-
-            if (action >= RecruitsSiegeCommandC2SPayload.ACTION_FIRE_POSITION
-                    && action <= RecruitsSiegeCommandC2SPayload.ACTION_FIRE_AT_WILL) {
-                if ((siege instanceof SiegeArtilleryControl || siege instanceof SiegeMeleeControl)
-                        && applyFireCommand(engineer, siege, action, validTarget ? targetPos : null)) {
-                    applied++;
-                }
-                continue;
-            }
-
-            if (action >= RecruitsSiegeCommandC2SPayload.ACTION_AMMO_AUTO
-                    && action <= RecruitsSiegeCommandC2SPayload.ACTION_AMMO_INCENDIARY) {
-                SiegeAmmunitionMode mode = ammunitionModeForAction(action);
-                if (mode != null && siege instanceof SiegeAmmunitionControl ammunition
-                        && ammunition.supportsAmmunitionMode(mode)) {
-                    ammunition.setAutomatedAmmunitionMode(mode);
-                    applied++;
-                }
-                continue;
-            }
-
-            if (action == RecruitsSiegeCommandC2SPayload.ACTION_FLAP_OPEN
-                    || action == RecruitsSiegeCommandC2SPayload.ACTION_FLAP_CLOSE) {
-                boolean open = action == RecruitsSiegeCommandC2SPayload.ACTION_FLAP_OPEN;
-                if (setMantletFlap(player, siege, open, false)) {
-                    applied++;
-                }
-                continue;
-            }
-
-            if (siege instanceof SiegeTowerEntity
-                    && engineer.siegeController instanceof SiegeworksRecruitController controller) {
-                if (action != RecruitsSiegeCommandC2SPayload.ACTION_BRIDGE_LOWER
-                        && action != RecruitsSiegeCommandC2SPayload.ACTION_BRIDGE_RAISE
-                        && action != RecruitsSiegeCommandC2SPayload.ACTION_BRIDGE_AUTO) {
-                    continue;
-                }
-                Boolean override = action == RecruitsSiegeCommandC2SPayload.ACTION_BRIDGE_LOWER
-                        ? true
-                        : action == RecruitsSiegeCommandC2SPayload.ACTION_BRIDGE_RAISE ? false : null;
-                controller.setDeploymentOverride(override);
-                applied++;
-            }
-        }
-
-        sendCommandFeedback(player, applied);
+        new RecruitGroupOrders(player, groupIds).execute(action, targetPos, targetEntityId, siegeTypeId);
     }
 
     /** Whether a recruit operates, rides, pushes or tows a machine of the selected type. */
@@ -234,7 +86,7 @@ public final class RecruitsCompat {
         return vehicle instanceof AbstractSiegeEntity siege && matchesSiegeType(siege, siegeTypeId);
     }
 
-    private static boolean matchesSiegeType(AbstractSiegeEntity siege, ResourceLocation siegeTypeId) {
+    static boolean matchesSiegeType(AbstractSiegeEntity siege, ResourceLocation siegeTypeId) {
         return siegeTypeId == null || siege != null
                 && siegeTypeId.equals(BuiltInRegistries.ENTITY_TYPE.getKey(siege.getType()));
     }
@@ -245,33 +97,17 @@ public final class RecruitsCompat {
         if (groupIds.isEmpty() || requestedCenter == null) {
             return;
         }
-
-        BlockPos sample = new BlockPos(requestedCenter.getX(), player.blockPosition().getY(), requestedCenter.getZ());
-        if (player.distanceToSqr(Vec3.atCenterOf(sample)) > COMMAND_RANGE_SQR
-                || !player.serverLevel().hasChunkAt(sample)) {
-            sendCommandFeedback(player, 0);
-            return;
-        }
-
-        int surfaceY = Math.max(player.serverLevel().getMinBuildHeight(),
-                player.serverLevel().getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES,
-                        requestedCenter.getX(), requestedCenter.getZ()) - 1);
-        BlockPos center = new BlockPos(requestedCenter.getX(), surfaceY, requestedCenter.getZ());
-
-        Set<UUID> selectedGroups = new HashSet<>(groupIds);
-        int applied = applyFireZone(player, center, requestedRadius,
-                recruit -> isSelectedAndCommandable(player, recruit, selectedGroups));
-        sendCommandFeedback(player, applied);
+        new RecruitGroupOrders(player, groupIds).fireZone(requestedCenter, requestedRadius);
     }
 
     public static int applyFireZone(ServerPlayer player, BlockPos center, int requestedRadius,
-                             java.util.function.Predicate<AbstractRecruitEntity> chosen) {
+                             Predicate<AbstractRecruitEntity> chosen) {
         return applyFireZone(player, center, requestedRadius, requestedRadius, false, chosen);
     }
 
     public static int applyFireZone(ServerPlayer player, BlockPos center, int requestedRadiusX,
                                     int requestedRadiusZ, boolean rectangular,
-                                    java.util.function.Predicate<AbstractRecruitEntity> chosen) {
+                                    Predicate<AbstractRecruitEntity> chosen) {
         return applyFireZone(center, requestedRadiusX, requestedRadiusZ, rectangular,
                 player.serverLevel().getEntitiesOfClass(AbstractRecruitEntity.class,
                         player.getBoundingBox().inflate(COMMAND_RANGE), chosen::test));
@@ -304,7 +140,7 @@ public final class RecruitsCompat {
     }
 
     public static int clearFireZone(ServerPlayer player,
-                                    java.util.function.Predicate<AbstractRecruitEntity> chosen) {
+                                    Predicate<AbstractRecruitEntity> chosen) {
         return clearFireZone(player.serverLevel().getEntitiesOfClass(AbstractRecruitEntity.class,
                 player.getBoundingBox().inflate(COMMAND_RANGE), chosen::test));
     }
@@ -321,53 +157,13 @@ public final class RecruitsCompat {
     }
 
     public static boolean commandable(ServerPlayer player, AbstractRecruitEntity recruit) {
-        return isCommandable(player, recruit);
+        return recruit.getGroup() != null
+                && recruit.isEffectedByCommand(player.getUUID(), recruit.getGroup());
     }
 
     public static List<AbstractRecruitEntity> commandRangeRecruits(ServerPlayer player) {
         return player.serverLevel().getEntitiesOfClass(
                 AbstractRecruitEntity.class, player.getBoundingBox().inflate(COMMAND_RANGE));
-    }
-
-    private static void handleMaintenanceCommand(ServerPlayer player,
-                                                 List<AbstractRecruitEntity> nearbyRecruits,
-                                                 Set<UUID> selectedGroups, int action, int targetEntityId) {
-        if (action == RecruitsSiegeCommandC2SPayload.ACTION_CANCEL_MAINTENANCE) {
-            int cancelled = 0;
-            for (AbstractRecruitEntity recruit : nearbyRecruits) {
-                if (!isSelectedAndCommandable(player, recruit, selectedGroups)) {
-                    continue;
-                }
-                boolean taskCancelled = RecruitsLadderRelocationController.cancelTask(recruit);
-                if (recruit instanceof SiegeEngineerEntity engineer) {
-                    taskCancelled |= RecruitsMaintenanceController.cancelTask(engineer);
-                    taskCancelled |= RecruitsConstructionController.cancelTask(engineer);
-                }
-                if (taskCancelled) {
-                    cancelled++;
-                }
-            }
-            sendCommandFeedback(player, cancelled);
-            return;
-        }
-
-        if (!(player.serverLevel().getEntity(targetEntityId) instanceof AbstractSiegeEntity siege)
-                || siege.isRemoved() || player.distanceToSqr(siege) > COMMAND_RANGE_SQR) {
-            sendCommandFeedback(player, 0);
-            return;
-        }
-
-        RecruitsMaintenanceController.Action maintenanceAction =
-                action == RecruitsSiegeCommandC2SPayload.ACTION_REPAIR
-                        ? RecruitsMaintenanceController.Action.REPAIR
-                        : RecruitsMaintenanceController.Action.DISMANTLE;
-        MaintenanceRefusal refusal = assignMaintenance(player, siege, maintenanceAction,
-                recruit -> isSelectedAndCommandable(player, recruit, selectedGroups));
-        switch (refusal) {
-            case NONE -> sendCommandFeedback(player, 1);
-            case NO_HAND, OCCUPIED, FOREIGN -> player.displayClientMessage(refusal.message(), true);
-            default -> sendCommandFeedback(player, 0);
-        }
     }
 
     public enum MaintenanceRefusal {
@@ -391,19 +187,19 @@ public final class RecruitsCompat {
 
     public static MaintenanceRefusal assignMaintenance(ServerPlayer player, AbstractSiegeEntity siege,
                                                        boolean dismantle,
-                                                       java.util.function.Predicate<AbstractRecruitEntity> chosen,
+                                                       Predicate<AbstractRecruitEntity> chosen,
                                                        boolean dryRun) {
         return assignMaintenance(player, siege, dismantle, chosen, dryRun, null);
     }
 
     public static MaintenanceRefusal assignMaintenance(ServerPlayer player, AbstractSiegeEntity siege,
                                                        boolean dismantle,
-                                                       java.util.function.Predicate<AbstractRecruitEntity> chosen,
+                                                       Predicate<AbstractRecruitEntity> chosen,
                                                        boolean dryRun,
                                                        List<AbstractRecruitEntity> nearbyRecruits) {
-        RecruitsMaintenanceController.Action action = dismantle
-                ? RecruitsMaintenanceController.Action.DISMANTLE
-                : RecruitsMaintenanceController.Action.REPAIR;
+        MaintenanceTask.Action action = dismantle
+                ? MaintenanceTask.Action.DISMANTLE
+                : MaintenanceTask.Action.REPAIR;
         if (!SiegeAccess.allows(player, siege, dismantle ? SiegeAccess.Action.DISMANTLE : SiegeAccess.Action.REPAIR)) {
             return MaintenanceRefusal.FOREIGN;
         }
@@ -411,160 +207,108 @@ public final class RecruitsCompat {
             nearbyRecruits = commandRangeRecruits(player);
         }
 
-        List<SiegeEngineerEntity> eligibleEngineers = nearbyRecruits.stream()
-                .filter(SiegeEngineerEntity.class::isInstance)
-                .map(SiegeEngineerEntity.class::cast)
-                .filter(chosen::test)
-                .filter(engineer -> !RecruitsConstructionController.hasTask(engineer)
-                        && !RecruitsMaintenanceController.hasTask(engineer))
-                .filter(engineer -> !engineer.isPassenger() || engineer.getVehicle() == siege)
-                .sorted(Comparator
-                        .comparingInt((SiegeEngineerEntity engineer) -> engineer.getVehicle() == siege ? 0 : 1)
-                        .thenComparingDouble(engineer -> engineer.distanceToSqr(siege)))
-                .toList();
-        if (eligibleEngineers.isEmpty()) return MaintenanceRefusal.NOBODY;
-
-        SiegeEngineerEntity engineer = eligibleEngineers.stream()
-                .filter(RecruitsConstructionController::hasConstructionHammer)
-                .findFirst()
-                .orElse(null);
-        if (engineer == null) return MaintenanceRefusal.NO_HAND;
-
-        if (action == RecruitsMaintenanceController.Action.DISMANTLE
-                && siege.getPassengers().stream().anyMatch(passenger -> passenger != engineer)) {
+        SiegeEngineerEntity engineer = RecruitWork.findEngineer(nearbyRecruits, chosen, siege.position(), siege);
+        if (engineer == null) return MaintenanceRefusal.NOBODY;
+        if (RecruitWork.hammerSlot(engineer) < 0) return MaintenanceRefusal.NO_HAND;
+        if (dismantle && siege.getPassengers().stream().anyMatch(passenger -> passenger != engineer)) {
             return MaintenanceRefusal.OCCUPIED;
         }
-
-        if (dryRun) return MaintenanceRefusal.NONE;
-        return RecruitsMaintenanceController.assign(engineer, siege, action)
-                ? MaintenanceRefusal.NONE
-                : MaintenanceRefusal.REFUSED;
-    }
-
-    private static MaintenanceRefusal assignMaintenance(ServerPlayer player, AbstractSiegeEntity siege,
-                                                        RecruitsMaintenanceController.Action action,
-                                                        java.util.function.Predicate<AbstractRecruitEntity> chosen) {
-        return assignMaintenance(player, siege,
-                action == RecruitsMaintenanceController.Action.DISMANTLE, chosen, false);
-    }
-
-    private static void handleLadderRelocationCommand(ServerPlayer player,
-                                                      List<AbstractRecruitEntity> nearbyRecruits,
-                                                      Set<UUID> selectedGroups, int action,
-                                                      BlockPos targetPos, int targetEntityId) {
-        if (action == RecruitsSiegeCommandC2SPayload.ACTION_PICKUP_LADDER) {
-            if (!(player.serverLevel().getEntity(targetEntityId) instanceof SiegeLadderEntity ladder)
-                    || player.distanceToSqr(ladder) > COMMAND_RANGE_SQR
-                    || !ladder.canBeRelocated()
-                    || !ladder.canBeRelocatedBy(player.getUUID())) {
-                sendCommandFeedback(player, 0);
-                return;
-            }
-
-            sendCommandFeedback(player, assignLadderPickup(player, ladder,
-                    recruit -> isSelectedAndCommandable(player, recruit, selectedGroups), false) ? 1 : 0);
-            return;
-        }
-
-        if (!isValidCommandTarget(player, targetPos)
-                || !player.serverLevel().mayInteract(player, targetPos)
-                || player.serverLevel().getBlockState(targetPos)
-                .getCollisionShape(player.serverLevel(), targetPos).isEmpty()
-                || !player.serverLevel().getBlockState(targetPos.above()).canBeReplaced()) {
-            player.displayClientMessage(
-                    Component.translatable("message.siegeworks.recruits.ladder_invalid_location"), true);
-            return;
-        }
-
-        sendCommandFeedback(player, assignLadderPlacement(player, targetPos, player.getYRot(),
-                recruit -> isSelectedAndCommandable(player, recruit, selectedGroups), false) ? 1 : 0);
+        return MaintenanceTask.assign(engineer, siege, action, dryRun)
+                ? MaintenanceRefusal.NONE : MaintenanceRefusal.REFUSED;
     }
 
     public static boolean assignLadderPlacement(ServerPlayer player, BlockPos targetPos, float yaw,
-                                                java.util.function.Predicate<AbstractRecruitEntity> chosen,
+                                                Predicate<AbstractRecruitEntity> chosen,
                                                 boolean dryRun) {
-        if (!isValidCommandTarget(player, targetPos)) {
-            return false;
-        }
-
-        AbstractRecruitEntity carrier = player.serverLevel().getEntitiesOfClass(
-                        AbstractRecruitEntity.class,
-                        new AABB(targetPos).inflate(COMMAND_RANGE),
-                        recruit -> chosen.test(recruit)
-                                && isAvailableForLadderRelocation(recruit)
-                                && RecruitsLadderRelocationController.hasLadderItem(recruit))
-                .stream()
-                .sorted(Comparator
-                        .comparingInt((AbstractRecruitEntity recruit) ->
-                                recruit instanceof SiegeEngineerEntity ? 1 : 0)
-                        .thenComparingDouble(recruit ->
-                                recruit.distanceToSqr(Vec3.atCenterOf(targetPos))))
-                .findFirst()
-                .orElse(null);
-        if (carrier == null) {
-            return false;
-        }
-        if (dryRun) {
-            return true;
-        }
-
-        ItemStack ladderStack = RecruitsLadderRelocationController.getLadderItem(carrier);
-        if (!player.serverLevel().mayInteract(player, targetPos)
-                || player.serverLevel().getBlockState(targetPos)
-                        .getCollisionShape(player.serverLevel(), targetPos).isEmpty()
-                || !player.serverLevel().getBlockState(targetPos.above()).canBeReplaced()
-                || !player.mayUseItemAt(targetPos, Direction.UP, ladderStack)) {
-            player.displayClientMessage(
-                    Component.translatable("message.siegeworks.recruits.ladder_invalid_location"), true);
-            return false;
-        }
-        return RecruitsLadderRelocationController.assignPlacement(carrier, targetPos.immutable(), yaw);
+        Component refusal = LadderTransportTask.place(player, targetPos, yaw, chosen, dryRun);
+        if (!dryRun && refusal != null) player.displayClientMessage(refusal, true);
+        return refusal == null;
     }
 
     public static List<AbstractRecruitEntity> ladderCarriers(ServerPlayer player, double radius) {
         return player.serverLevel().getEntitiesOfClass(AbstractRecruitEntity.class,
                 player.getBoundingBox().inflate(radius),
                 recruit -> commandable(player, recruit)
-                        && RecruitsLadderRelocationController.hasLadderItem(recruit));
+                        && LadderTransportTask.hasLadderItem(recruit));
     }
 
     public static boolean carriesLadder(AbstractRecruitEntity recruit) {
-        return RecruitsLadderRelocationController.hasLadderItem(recruit);
-    }
-
-    static boolean isAvailableForLadderRelocation(AbstractRecruitEntity recruit) {
-        if (recruit.isPassenger()
-                || RecruitsLadderRelocationController.hasTask(recruit)
-                || RecruitsSiegeTraversal.hasActiveLadderRoute(recruit)) {
-            return false;
-        }
-        return !(recruit instanceof SiegeEngineerEntity engineer)
-                || !RecruitsConstructionController.hasTask(engineer)
-                && !RecruitsMaintenanceController.hasTask(engineer);
+        return LadderTransportTask.hasLadderItem(recruit);
     }
 
     public static void handleTowerCrewCommand(ServerPlayer player, int action, int towerEntityId,
                                                List<UUID> groupIds) {
-        RecruitsDebug.commandReceived(player, "tower crew", action, 0, null, towerEntityId);
-        if (groupIds.isEmpty()
-                || !(player.serverLevel().getEntity(towerEntityId) instanceof SiegeTowerEntity tower)
-                || player.distanceToSqr(tower) > COMMAND_RANGE_SQR
-                || !SiegeAccess.allows(player, tower, SiegeAccess.Action.USE)) {
-            sendCommandFeedback(player, 0);
-            return;
-        }
+        RecruitsDebug.commandReceived(player, "tower crew", action, groupIds.size(), null, towerEntityId);
+        if (!groupIds.isEmpty()) new RecruitGroupOrders(player, groupIds).towerCrew(action, towerEntityId);
+    }
 
-        Set<UUID> selectedGroups = new HashSet<>(groupIds);
-        sendCommandFeedback(player, applyTowerCrew(player, tower, action,
-                recruit -> isSelectedAndCommandable(player, recruit, selectedGroups)));
+    public enum TowerOrder {
+        BOARD, UNLOAD, RETURN;
+
+        @Nullable
+        static TowerOrder fromAction(int action) {
+            return switch (action) {
+                case RecruitsTowerCrewC2SPayload.ACTION_BOARD -> BOARD;
+                case RecruitsTowerCrewC2SPayload.ACTION_UNLOAD -> UNLOAD;
+                case RecruitsTowerCrewC2SPayload.ACTION_RETURN -> RETURN;
+                default -> null;
+            };
+        }
+    }
+
+    public static int applyTowerCrew(ServerPlayer player, SiegeTowerEntity tower, int action,
+                                     Predicate<AbstractRecruitEntity> chosen) {
+        TowerOrder order = TowerOrder.fromAction(action);
+        return order == null ? 0 : applyTowerCrew(player, tower, order, chosen);
+    }
+
+    public static int applyTowerCrew(ServerPlayer player, SiegeTowerEntity tower, TowerOrder order,
+                                     Predicate<AbstractRecruitEntity> chosen) {
+        if (order != TowerOrder.BOARD && !lowerTowerBridge(player, tower)) return 0;
+        return switch (order) {
+            case BOARD -> boardTower(tower, nearTower(player, tower, chosen), false);
+            case UNLOAD -> unloadTowerPassengers(player, tower, chosen);
+            case RETURN -> returnTowerCrew(tower, nearTower(player, tower, chosen));
+        };
+    }
+
+    private static int returnTowerCrew(SiegeTowerEntity tower, List<AbstractRecruitEntity> recruits) {
+        int returned = 0;
+        boolean driverAssigned = tower.hasActiveDriver();
+        for (AbstractRecruitEntity recruit : recruits) {
+            if (!tower.getUUID().equals(recruit.getMountUUID())
+                    || recruit.isPassenger() && recruit.getVehicle() != tower) {
+                RecruitsDebug.tower(recruit, "skipped by the return command");
+                continue;
+            }
+            RecruitsDebug.tower(recruit, "accepted by the return command");
+            if (recruit.getVehicle() == tower) {
+                returned++;
+                continue;
+            }
+            if (recruit instanceof SiegeEngineerEntity && !driverAssigned && !tower.isTowed()
+                    && tower.reserveDriver(recruit)) {
+                RecruitsSiegeTraversal.requestBoarding(recruit, tower);
+                driverAssigned = true;
+                returned++;
+                continue;
+            }
+            if (RecruitsSiegeTraversal.requestTowerReturn(recruit, tower)) {
+                returned++;
+            }
+        }
+        return returned;
     }
 
     public static int crewTower(ServerPlayer player, SiegeTowerEntity tower,
-                                java.util.function.Predicate<AbstractRecruitEntity> chosen) {
-        List<AbstractRecruitEntity> recruits = nearTower(player, tower, chosen);
+                                Predicate<AbstractRecruitEntity> chosen) {
+        return boardTower(tower, nearTower(player, tower, chosen), true);
+    }
 
+    // "Crew machine" also fills the draft team. "Board" only assigns places on the tower.
+    private static int boardTower(SiegeTowerEntity tower, List<AbstractRecruitEntity> recruits, boolean includeMounts) {
         boolean driverAssigned = tower.hasActiveDriver();
-        Set<UUID> taken = new HashSet<>();
+        Set<UUID> taken = includeMounts ? new HashSet<>() : Set.of();
         int placed = 0;
         for (AbstractRecruitEntity recruit : recruits) {
             if (recruit.isPassenger() && recruit.getVehicle() != tower) {
@@ -576,8 +320,8 @@ public final class RecruitsCompat {
                 continue;
             }
 
-            if (recruit instanceof SiegeEngineerEntity && !driverAssigned) {
-                AbstractHorse lead = freeLeadMount(tower, taken);
+            if (recruit instanceof SiegeEngineerEntity && !driverAssigned && (includeMounts || !tower.isTowed())) {
+                AbstractHorse lead = includeMounts ? freeLeadMount(tower, taken) : null;
                 if (lead != null) {
                     taken.add(lead.getUUID());
                     sendToMount(recruit, lead);
@@ -592,7 +336,7 @@ public final class RecruitsCompat {
                 continue;
             }
 
-            AbstractHorse mount = freeDraftMount(tower, taken);
+            AbstractHorse mount = includeMounts ? freeDraftMount(tower, taken) : null;
             if (mount != null) {
                 taken.add(mount.getUUID());
                 sendToMount(recruit, mount);
@@ -604,7 +348,7 @@ public final class RecruitsCompat {
                     ? tower.reserveInteriorSeat(recruit)
                     : tower.reservePusher(recruit) || tower.reserveInteriorSeat(recruit);
             if (!placedHere) {
-                if (tower.isTowed() && recruit.getVehicle() == tower && tower.isPusher(recruit)) {
+                if (includeMounts && tower.isTowed() && recruit.getVehicle() == tower && tower.isPusher(recruit)) {
                     recruit.stopRiding();
                     recruit.dismount = 180;
                 }
@@ -618,98 +362,10 @@ public final class RecruitsCompat {
         return placed;
     }
 
-    public static int applyTowerCrew(ServerPlayer player, SiegeTowerEntity tower, int action,
-                                     java.util.function.Predicate<AbstractRecruitEntity> chosen) {
-        if (action != RecruitsTowerCrewC2SPayload.ACTION_BOARD
-                && action != RecruitsTowerCrewC2SPayload.ACTION_UNLOAD
-                && action != RecruitsTowerCrewC2SPayload.ACTION_RETURN) {
-            return 0;
-        }
-
-        if (action == RecruitsTowerCrewC2SPayload.ACTION_UNLOAD) {
-            if (!lowerTowerBridge(player, tower)) {
-                return 0;
-            }
-            return unloadTowerPassengers(player, tower, chosen);
-        }
-
-        List<AbstractRecruitEntity> recruits = nearTower(player, tower, chosen);
-
-        if (action == RecruitsTowerCrewC2SPayload.ACTION_RETURN) {
-            if (!lowerTowerBridge(player, tower)) {
-                return 0;
-            }
-
-            int returned = 0;
-            boolean driverAssigned = tower.hasActiveDriver();
-            for (AbstractRecruitEntity recruit : recruits) {
-                if (!tower.getUUID().equals(recruit.getMountUUID())
-                        || recruit.isPassenger() && recruit.getVehicle() != tower) {
-                    RecruitsDebug.tower(recruit, "skipped by the return command");
-                    continue;
-                }
-                RecruitsDebug.tower(recruit, "accepted by the return command");
-                if (recruit.getVehicle() == tower) {
-                    returned++;
-                    continue;
-                }
-                if (recruit instanceof SiegeEngineerEntity && !driverAssigned && !tower.isTowed()
-                        && tower.reserveDriver(recruit)) {
-                    RecruitsSiegeTraversal.requestBoarding(recruit, tower);
-                    driverAssigned = true;
-                    returned++;
-                    continue;
-                }
-                if (RecruitsSiegeTraversal.requestTowerReturn(recruit, tower)) {
-                    returned++;
-                }
-            }
-            return returned;
-        }
-
-        boolean driverAssigned = tower.hasActiveDriver();
-        int applied = 0;
-        for (AbstractRecruitEntity recruit : recruits) {
-            if (recruit.isPassenger() && recruit.getVehicle() != tower) {
-                continue;
-            }
-
-            if (recruit instanceof SiegeEngineerEntity engineer && tower.isOperator(engineer)) {
-                driverAssigned = true;
-                applied++;
-                continue;
-            }
-
-            if (recruit instanceof SiegeEngineerEntity && !driverAssigned && !tower.isTowed()) {
-                if (!tower.reserveDriver(recruit)) continue;
-                if (recruit.getVehicle() != tower) {
-                    RecruitsSiegeTraversal.requestBoarding(recruit, tower);
-                }
-                driverAssigned = true;
-                applied++;
-                continue;
-            }
-
-            if ((!tower.isTowed() && tower.reservePusher(recruit)) || tower.reserveInteriorSeat(recruit)) {
-                if (recruit.getVehicle() != tower) {
-                    RecruitsSiegeTraversal.requestBoarding(recruit, tower);
-                }
-                applied++;
-            }
-        }
-
-        return applied;
-    }
-
     public static boolean leaveEngine(ServerPlayer player, AbstractRecruitEntity recruit) {
         if (RecruitsSiegeTraversal.cancelBoarding(recruit)
                 || RecruitsSiegeTraversal.cancelTowerReturn(recruit)
-                || RecruitsLadderRelocationController.cancelTask(recruit)) {
-            return true;
-        }
-        if (recruit instanceof SiegeEngineerEntity engineer
-                && (RecruitsMaintenanceController.cancelTask(engineer)
-                        || RecruitsConstructionController.cancelTask(engineer))) {
+                || RecruitWork.cancel(recruit)) {
             return true;
         }
         if (recruit.getVehicle() instanceof BatteringRamEntity
@@ -821,7 +477,7 @@ public final class RecruitsCompat {
     }
 
     private static List<AbstractRecruitEntity> nearTower(ServerPlayer player, SiegeTowerEntity tower,
-                                                        java.util.function.Predicate<AbstractRecruitEntity> chosen) {
+                                                        Predicate<AbstractRecruitEntity> chosen) {
         List<AbstractRecruitEntity> recruits = player.serverLevel().getEntitiesOfClass(
                 AbstractRecruitEntity.class, tower.getBoundingBox().inflate(COMMAND_RANGE),
                 chosen::test);
@@ -836,7 +492,7 @@ public final class RecruitsCompat {
     }
 
     static int aboard(ServerPlayer player, SiegeTowerEntity tower, boolean interiorOnly,
-                      java.util.function.Predicate<AbstractRecruitEntity> chosen) {
+                      Predicate<AbstractRecruitEntity> chosen) {
         int count = 0;
         for (Entity passenger : tower.getPassengers()) {
             if (passenger instanceof AbstractRecruitEntity recruit && chosen.test(recruit)
@@ -877,7 +533,7 @@ public final class RecruitsCompat {
     }
 
     static int awayFromTower(ServerPlayer player, SiegeTowerEntity tower,
-                             java.util.function.Predicate<AbstractRecruitEntity> chosen) {
+                             Predicate<AbstractRecruitEntity> chosen) {
         int count = 0;
         for (AbstractRecruitEntity recruit : nearTower(player, tower, chosen)) {
             if (recruit.getVehicle() != tower && tower.getUUID().equals(recruit.getMountUUID())) {
@@ -960,8 +616,7 @@ public final class RecruitsCompat {
                         siege.getBoundingBox().inflate(COMMAND_RANGE),
                         engineer -> !engineer.isPassenger()
                                 && commandable(player, engineer)
-                                && !RecruitsMaintenanceController.hasTask(engineer)
-                                && !RecruitsConstructionController.hasTask(engineer))
+                                && !RecruitWork.busy(engineer))
                 .stream()
                 .min(Comparator.comparingDouble(engineer -> engineer.distanceToSqr(siege)))
                 .orElse(null);
@@ -981,28 +636,9 @@ public final class RecruitsCompat {
     }
 
     public static boolean assignLadderPickup(ServerPlayer player, SiegeLadderEntity ladder,
-                                             java.util.function.Predicate<AbstractRecruitEntity> chosen,
+                                             Predicate<AbstractRecruitEntity> chosen,
                                              boolean dryRun) {
-        if (!ladder.canBeRelocated() || !ladder.canBeRelocatedBy(player.getUUID())) {
-            return false;
-        }
-
-        AbstractRecruitEntity carrier = player.serverLevel().getEntitiesOfClass(
-                        AbstractRecruitEntity.class, ladder.getBoundingBox().inflate(COMMAND_RANGE),
-                        recruit -> chosen.test(recruit)
-                                && isAvailableForLadderRelocation(recruit)
-                                && RecruitsLadderRelocationController.canCarry(recruit, ladder))
-                .stream()
-                .sorted(Comparator
-                        .comparingInt((AbstractRecruitEntity recruit) ->
-                                recruit instanceof SiegeEngineerEntity ? 1 : 0)
-                        .thenComparingDouble(recruit -> recruit.distanceToSqr(ladder)))
-                .findFirst()
-                .orElse(null);
-        if (carrier == null) {
-            return false;
-        }
-        return dryRun || RecruitsLadderRelocationController.assignPickup(carrier, ladder);
+        return LadderTransportTask.pickup(player, ladder, chosen, dryRun);
     }
 
     public static boolean drivable(AbstractSiegeEntity siege) {
@@ -1011,7 +647,7 @@ public final class RecruitsCompat {
     }
 
     public static int crewMachine(ServerPlayer player, AbstractSiegeEntity siege,
-                                  java.util.function.Predicate<AbstractRecruitEntity> chosen) {
+                                  Predicate<AbstractRecruitEntity> chosen) {
         if (!SiegeAccess.allows(player, siege, SiegeAccess.Action.USE) && siege.captureRefusal(player) != null) {
             return 0;
         }
@@ -1140,7 +776,7 @@ public final class RecruitsCompat {
             if (!dryRun) {
                 driver.setShouldMovePos(false);
                 driver.clearMovePos();
-                applyFireCommand(driver, siege, RecruitsSiegeCommandC2SPayload.ACTION_HOLD_FIRE, null);
+                holdFire(driver, siege);
             }
         }
         if (!dryRun && ownMarch) {
@@ -1162,13 +798,34 @@ public final class RecruitsCompat {
                 && ammunition.supportsAmmunitionMode(mode);
     }
 
-    public static boolean applyFireOrder(ServerPlayer player, AbstractSiegeEntity siege, int action,
-                                         BlockPos target, boolean dryRun) {
-        SiegeEngineerEntity engineer = commandedOperator(player, siege);
-        if (engineer == null) {
-            return false;
+    public enum FireOrder {
+        POSITION, HOLD, AT_WILL;
+
+        @Nullable
+        static FireOrder fromAction(int action) {
+            return switch (action) {
+                case RecruitsSiegeCommandC2SPayload.ACTION_FIRE_POSITION -> POSITION;
+                case RecruitsSiegeCommandC2SPayload.ACTION_HOLD_FIRE -> HOLD;
+                case RecruitsSiegeCommandC2SPayload.ACTION_FIRE_AT_WILL -> AT_WILL;
+                default -> null;
+            };
         }
-        return dryRun || applyFireCommand(engineer, siege, action, target);
+
+        boolean accepts(@Nullable BlockPos target) {
+            return this != POSITION || target != null;
+        }
+    }
+
+    public static boolean applyFireOrder(ServerPlayer player, AbstractSiegeEntity siege, int action,
+                                         @Nullable BlockPos target, boolean dryRun) {
+        FireOrder order = FireOrder.fromAction(action);
+        return order != null && applyFireOrder(player, siege, order, target, dryRun);
+    }
+
+    public static boolean applyFireOrder(ServerPlayer player, AbstractSiegeEntity siege, FireOrder order,
+                                         @Nullable BlockPos target, boolean dryRun) {
+        SiegeEngineerEntity engineer = commandedOperator(player, siege);
+        return engineer != null && applyFireOrder(engineer, siege, order, target, dryRun);
     }
 
     public static boolean applyAmmunition(ServerPlayer player, AbstractSiegeEntity siege,
@@ -1191,8 +848,8 @@ public final class RecruitsCompat {
         for (SiegeEngineerEntity engineer : player.serverLevel().getEntitiesOfClass(
                 SiegeEngineerEntity.class, siege.getBoundingBox().inflate(COMMAND_RANGE),
                 candidate -> commandable(player, candidate)
-                        && RecruitsMaintenanceController.worksOn(candidate, siege))) {
-            if (dryRun || RecruitsMaintenanceController.cancelTask(engineer)) {
+                        && MaintenanceTask.worksOn(candidate, siege))) {
+            if (dryRun || MaintenanceTask.cancelTask(engineer)) {
                 cancelled++;
             }
         }
@@ -1204,117 +861,8 @@ public final class RecruitsCompat {
                 && RecruitsSiegeTraversal.requestTransportExit(recruit);
     }
 
-    private static void handleBuildCommand(ServerPlayer player, List<AbstractRecruitEntity> nearbyRecruits,
-                                           Set<UUID> selectedGroups, BlockPos targetPos) {
-        if (!isValidCommandTarget(player, targetPos)) {
-            player.displayClientMessage(Component.translatable("message.siegeworks.recruits.build_invalid_location"), true);
-            return;
-        }
-
-        ItemStack blueprint = player.getOffhandItem();
-        String recipeId = BlueprintStacks.definitionId(blueprint);
-        BlueprintDefinition recipe = recipeId == null ? null : BlueprintDefinitions.get(recipeId);
-        ItemStack result = BlueprintStacks.createResult(recipe);
-        ResourceLocation resultId = result.isEmpty() ? null : BuiltInRegistries.ITEM.getKey(result.getItem());
-        if (recipe == null || !recipe.buildsInWorld() || resultId == null
-                || !Siegeworks.MOD_ID.equals(resultId.getNamespace())) {
-            player.displayClientMessage(Component.translatable("message.siegeworks.recruits.build_requires_blueprint"), true);
-            return;
-        }
-        if (!BlueprintPermissions.canUse(player, recipe, recipeId)
-                || !player.serverLevel().mayInteract(player, targetPos)
-                || !player.mayUseItemAt(targetPos, Direction.UP, blueprint)) {
-            player.displayClientMessage(Component.translatable("gui.axiomata.no_permission"), true);
-            return;
-        }
-
-        List<SiegeEngineerEntity> engineers = nearbyRecruits.stream()
-                .filter(SiegeEngineerEntity.class::isInstance)
-                .map(SiegeEngineerEntity.class::cast)
-                .filter(engineer -> isSelectedAndCommandable(player, engineer, selectedGroups))
-                .filter(engineer -> !engineer.isPassenger() && !RecruitsConstructionController.hasTask(engineer))
-                .sorted(Comparator.comparingDouble(engineer -> engineer.distanceToSqr(Vec3.atCenterOf(targetPos))))
-                .toList();
-        if (engineers.isEmpty()) {
-            player.displayClientMessage(
-                    Component.translatable("message.siegeworks.recruits.build_requires_engineer"), true);
-            return;
-        }
-
-        SiegeEngineerEntity engineer = engineers.stream()
-                .filter(RecruitsConstructionController::hasConstructionHammer)
-                .findFirst()
-                .orElse(null);
-        if (engineer == null) {
-            player.displayClientMessage(Component.translatable("message.siegeworks.recruits.build_requires_hammer"), true);
-            return;
-        }
-
-        Vec3 hitLocation = Vec3.atCenterOf(targetPos).add(0.0D, 0.5D, 0.0D);
-        net.minecraft.world.entity.Entity site = ConstructionDeployer.deploy(
-                player.serverLevel(), recipeId, blueprint, result,
-                targetPos, Direction.UP, hitLocation, player.getYRot());
-        if (site == null) {
-            player.displayClientMessage(Component.translatable("message.siegeworks.recruits.build_invalid_location"), true);
-            return;
-        }
-
-        if (!player.getAbilities().instabuild) {
-            blueprint.shrink(1);
-        }
-        if (site instanceof AbstractSiegeEntity siege) {
-            siege.claimOwnership(player.getUUID());
-        }
-        RecruitsConstructionController.assign(engineer, site);
-        player.displayClientMessage(
-                Component.translatable("message.siegeworks.recruits.build_started", result.getHoverName()),
-                false
-        );
-    }
-
-    /** Sends the selected groups' recruits back into their towers. */
-    private static int handleTowerReturn(ServerPlayer player, List<AbstractRecruitEntity> nearbyRecruits,
-                                         Set<UUID> selectedGroups) {
-        Set<SiegeTowerEntity> towers = new HashSet<>();
-        for (AbstractRecruitEntity recruit : nearbyRecruits) {
-            if (isSelectedAndCommandable(player, recruit, selectedGroups) && recruit.getVehicle() == null
-                    && recruit.getMountUUID() != null
-                    && player.serverLevel().getEntity(recruit.getMountUUID()) instanceof SiegeTowerEntity tower) {
-                towers.add(tower);
-            }
-        }
-
-        int applied = 0;
-        for (SiegeTowerEntity tower : towers) {
-            applied += applyTowerCrew(player, tower, RecruitsTowerCrewC2SPayload.ACTION_RETURN,
-                    recruit -> isSelectedAndCommandable(player, recruit, selectedGroups));
-        }
-        return applied;
-    }
-
-    private static int handleTowerUnload(ServerPlayer player, List<AbstractRecruitEntity> nearbyRecruits,
-                                         Set<UUID> selectedGroups) {
-        Set<SiegeTowerEntity> selectedTowers = new HashSet<>();
-        for (AbstractRecruitEntity recruit : nearbyRecruits) {
-            if (isSelectedAndCommandable(player, recruit, selectedGroups)
-                    && recruit.getVehicle() instanceof SiegeTowerEntity tower
-                    && (tower.isInteriorPassenger(recruit)
-                            || recruit instanceof SiegeEngineerEntity && tower.isOperator(recruit))) {
-                selectedTowers.add(tower);
-            }
-        }
-
-        int applied = 0;
-        for (SiegeTowerEntity tower : selectedTowers) {
-            applied += applyTowerCrew(player, tower,
-                    RecruitsTowerCrewC2SPayload.ACTION_UNLOAD,
-                    recruit -> isCommandable(player, recruit));
-        }
-        return applied;
-    }
-
     private static int unloadTowerPassengers(ServerPlayer player, SiegeTowerEntity tower,
-                                             java.util.function.Predicate<AbstractRecruitEntity> chosen) {
+                                             Predicate<AbstractRecruitEntity> chosen) {
         List<AbstractRecruitEntity> passengers = tower.getPassengers().stream()
                 .filter(AbstractRecruitEntity.class::isInstance)
                 .map(AbstractRecruitEntity.class::cast)
@@ -1368,94 +916,42 @@ public final class RecruitsCompat {
         return tower.isDeployed();
     }
 
-    private static boolean applyFireCommand(SiegeEngineerEntity engineer, AbstractSiegeEntity siege,
-                                            int action, BlockPos targetPos) {
-        switch (action) {
-            case RecruitsSiegeCommandC2SPayload.ACTION_FIRE_POSITION -> {
-                if (targetPos == null) {
-                    return false;
-                }
+    static boolean applyFireOrder(SiegeEngineerEntity engineer, AbstractSiegeEntity siege,
+                                          FireOrder order, @Nullable BlockPos target, boolean dryRun) {
+        if (!(siege instanceof SiegeArtilleryControl || siege instanceof SiegeMeleeControl)
+                || !order.accepts(target)) return false;
+        if (dryRun) return true;
+
+        switch (order) {
+            case POSITION -> {
                 RecruitsFireZone.clear(engineer);
-                engineer.setStrategicFirePos(targetPos.immutable());
+                engineer.setStrategicFirePos(target.immutable());
                 engineer.setShouldStrategicFire(true);
                 engineer.setShouldRanged(true);
             }
-            case RecruitsSiegeCommandC2SPayload.ACTION_HOLD_FIRE -> {
-                engineer.setShouldStrategicFire(false);
-                engineer.setShouldRanged(false);
-                engineer.setTarget(null);
-                engineer.setFollowState(2);
-                siege.cancelPrimaryAction(engineer);
-                siege.clearOperatorInput(engineer);
-            }
-            case RecruitsSiegeCommandC2SPayload.ACTION_FIRE_AT_WILL -> {
+            case HOLD -> holdFire(engineer, siege);
+            case AT_WILL -> {
                 RecruitsFireZone.clear(engineer);
                 engineer.setShouldStrategicFire(false);
                 engineer.setShouldRanged(true);
-            }
-            default -> {
-                return false;
             }
         }
         return true;
     }
 
-    static boolean isSelectedAndCommandable(ServerPlayer player, AbstractRecruitEntity recruit,
-                                                     Set<UUID> selectedGroups) {
-        return recruit.getGroup() != null
-                && selectedGroups.contains(recruit.getGroup())
-                && isCommandable(player, recruit);
-    }
-
-    static boolean isCommandable(ServerPlayer player, AbstractRecruitEntity recruit) {
-        return recruit.getGroup() != null
-                && recruit.isEffectedByCommand(player.getUUID(), recruit.getGroup());
+    private static void holdFire(SiegeEngineerEntity engineer, AbstractSiegeEntity siege) {
+        engineer.setShouldStrategicFire(false);
+        engineer.setShouldRanged(false);
+        engineer.setTarget(null);
+        engineer.setFollowState(2);
+        siege.cancelPrimaryAction(engineer);
+        siege.clearOperatorInput(engineer);
     }
 
     static boolean isValidCommandTarget(ServerPlayer player, BlockPos targetPos) {
         return targetPos != null
                 && player.distanceToSqr(Vec3.atCenterOf(targetPos)) <= COMMAND_RANGE_SQR
                 && player.serverLevel().hasChunkAt(targetPos);
-    }
-
-    static boolean mayOpenInClaim(ServerPlayer player, BlockPos pos) {
-        return player.isCreative() && player.hasPermissions(2) || claimOpensContainerTo(pos, player.getTeam());
-    }
-
-    /** Mirrors Recruits' own container rule for claimed chunks. */
-    static boolean claimOpensContainerTo(BlockPos pos, @Nullable Team team) {
-        if (ClaimEvents.recruitsClaimManager == null) {
-            return true;
-        }
-        RecruitsClaim claim = ClaimEvents.recruitsClaimManager.getClaim(new ChunkPos(pos));
-        return claim == null || claim.isBlockInteractionAllowed()
-                || team != null && team.getName().equals(claim.getOwnerFactionStringID());
-    }
-
-    static boolean isContainer(ServerPlayer player, BlockPos targetPos) {
-        BlockState state = player.serverLevel().getBlockState(targetPos);
-        if (state.getBlock() instanceof ChestBlock chest) {
-            return ChestBlock.getContainer(chest, state, player.serverLevel(), targetPos, false) != null;
-        }
-        BlockEntity blockEntity = player.serverLevel().getBlockEntity(targetPos);
-        return blockEntity instanceof Container;
-    }
-
-    private static void sendCommandFeedback(ServerPlayer player, int applied) {
-        Component feedback = applied > 0
-                ? Component.translatable("message.siegeworks.recruits.command_applied", applied)
-                : Component.translatable("message.siegeworks.recruits.no_siege_engines");
-        player.displayClientMessage(feedback, true);
-    }
-
-    private static SiegeAmmunitionMode ammunitionModeForAction(int action) {
-        return switch (action) {
-            case RecruitsSiegeCommandC2SPayload.ACTION_AMMO_AUTO -> SiegeAmmunitionMode.AUTO;
-            case RecruitsSiegeCommandC2SPayload.ACTION_AMMO_STANDARD -> SiegeAmmunitionMode.STANDARD;
-            case RecruitsSiegeCommandC2SPayload.ACTION_AMMO_EXPLOSIVE -> SiegeAmmunitionMode.EXPLOSIVE;
-            case RecruitsSiegeCommandC2SPayload.ACTION_AMMO_INCENDIARY -> SiegeAmmunitionMode.INCENDIARY;
-            default -> null;
-        };
     }
 
     public static void loadComplete() {
@@ -1495,7 +991,7 @@ public final class RecruitsCompat {
             return;
         }
 
-        if (RecruitsLadderRelocationController.tick(recruit)) {
+        if (LadderTransportTask.tick(recruit)) {
             RecruitsDebug.claimed(recruit, "ladder relocation");
             return;
         }
@@ -1511,11 +1007,11 @@ public final class RecruitsCompat {
             RecruitsDebug.claimed(engineer, "driving a machine along its march");
         }
 
-        if (RecruitsConstructionController.tick(engineer)) {
+        if (ConstructionTask.tick(engineer)) {
             RecruitsDebug.claimed(recruit, "construction");
             return;
         }
-        if (RecruitsMaintenanceController.tick(engineer)) {
+        if (MaintenanceTask.tick(engineer)) {
             RecruitsDebug.claimed(recruit, "maintenance");
             return;
         }

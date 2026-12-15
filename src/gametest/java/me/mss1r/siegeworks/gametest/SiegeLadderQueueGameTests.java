@@ -20,7 +20,7 @@ public final class SiegeLadderQueueGameTests {
     }
 
     @GameTest(template = "empty")
-    public static void arrivedClimberIsNotHeldUpByOneStillWalking(GameTestHelper helper) {
+    public static void readyClimberPriority(GameTestHelper helper) {
         SiegeLadderEntity ladder = deployedLadder(helper);
 
         LivingEntity walking = spawnClimber(helper, ladder.position().add(24.0D, 0.0D, 24.0D));
@@ -77,7 +77,7 @@ public final class SiegeLadderQueueGameTests {
     }
 
     @GameTest(template = "empty")
-    public static void closingQueueDoesNotCarryReadinessFromTheOldSlot(GameTestHelper helper) {
+    public static void queueSlotReuse(GameTestHelper helper) {
         SiegeLadderEntity ladder = deployedLadder(helper);
 
         LivingEntity active = spawnClimber(helper, ladder.position());

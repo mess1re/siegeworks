@@ -22,7 +22,7 @@ public final class SiegeStackReloadGameTests {
     }
 
     @GameTest(template = "empty", timeoutTicks = 210, batch = "stack_reload_guns")
-    public static void oneGunOnAnotherDoesNotPushItsBaseIntoTheGround(GameTestHelper helper) {
+    public static void stackedGunsKeepFooting(GameTestHelper helper) {
         checkStack(helper, SiegeworksEntities.CULVERIN_ENTITY.get(),
                 SiegeworksEntities.CULVERIN_ENTITY.get(), 37);
     }

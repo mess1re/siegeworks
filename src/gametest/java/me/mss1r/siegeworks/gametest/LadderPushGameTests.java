@@ -63,7 +63,7 @@ public final class LadderPushGameTests {
     }
 
     @GameTest(template = "empty", timeoutTicks = SETTLE_TICKS + HOLD_TICKS * 2 + 120, batch = BATCH + "low_wall")
-    public static void aLongLadderCanBePushedFromALowWallWithoutReachingItsTip(GameTestHelper helper) {
+    public static void pushBelowLadderTip(GameTestHelper helper) {
         SiegeLadderEntity ladder = ladderAgainstAWall(helper, 4, 7, 5);
         Player[] defender = new Player[1];
         float[] leaning = {0};

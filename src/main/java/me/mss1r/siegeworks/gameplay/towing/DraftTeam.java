@@ -28,14 +28,14 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 
-public final class SiegeTowingController {
+public final class DraftTeam {
     private static final Set<String> WARNED_ABOUT_SETTINGS = ConcurrentHashMap.newKeySet();
     /** Max distance from the lead animal to take the reins. */
     private static final double REINS_REACH = 2.0D;
 
     private final AbstractSiegeEntity siege;
 
-    public SiegeTowingController(AbstractSiegeEntity siege) {
+    public DraftTeam(AbstractSiegeEntity siege) {
         this.siege = siege;
     }
 
@@ -61,7 +61,13 @@ public final class SiegeTowingController {
     }
 
     public int mountSlot(Entity entity) {
-        return isDraftMount(entity) ? mounts().indexOf(entity) : -1;
+        if (!isDraftMount(entity)) return -1;
+        int slot = 0;
+        for (Entity passenger : siege.getPassengers()) {
+            if (passenger == entity) return slot;
+            if (isDraftMount(passenger)) slot++;
+        }
+        return -1;
     }
 
     public boolean towed() {
@@ -111,24 +117,24 @@ public final class SiegeTowingController {
             return false;
         }
         TowingProfile profile = siege.towingProfile();
-        return profile != null
-                && siege.getPassengers().stream().allMatch(passenger ->
-                        isDraftMount(passenger) || siege.allowsDraftMountAlongside(passenger))
-                && mounts().size() < profile.mountSlots().size();
+        if (profile == null) return false;
+        int mounts = 0;
+        for (Entity passenger : siege.getPassengers()) {
+            if (isDraftMount(passenger)) {
+                mounts++;
+            } else if (!siege.allowsDraftMountAlongside(passenger)) {
+                return false;
+            }
+        }
+        return mounts < profile.mountSlots().size();
     }
 
-    public boolean operatorSlotAvailable() {
-        return primaryMount() == null;
-    }
-
-    /**
-     * Mount whose rider holds the reins: the first one ridden by a player, else the first ridden at all. Other riders
-     * just pull along, so it doesn't matter which mount a player sits on.
-     */
+    // A player takes the reins even if a recruit got on the first horse.
     @Nullable
-    public AbstractHorse drivingMount() {
+    private AbstractHorse drivingMount() {
         AbstractHorse ridden = null;
-        for (AbstractHorse mount : mounts()) {
+        for (Entity passenger : siege.getPassengers()) {
+            if (!(passenger instanceof AbstractHorse mount)) continue;
             Entity rider = mount.getFirstPassenger();
             if (rider instanceof Player) {
                 return mount;
@@ -141,7 +147,7 @@ public final class SiegeTowingController {
     }
 
     public boolean isDrivenDraftMount(Entity passenger) {
-        return passenger != null && passenger == drivingMount();
+        return isDraftMount(passenger) && passenger == drivingMount();
     }
 
     public boolean isPlayerControlledDraftMount(Entity passenger) {

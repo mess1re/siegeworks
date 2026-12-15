@@ -3,9 +3,6 @@ package me.mss1r.siegeworks.entity.siege;
 import me.mss1r.siegeworks.data.profile.ProjectileVariants;
 import me.mss1r.siegeworks.gameplay.towing.TowingProfile;
 import me.mss1r.siegeworks.Siegeworks;
-import me.mss1r.siegeworks.api.SiegeActionResult;
-import me.mss1r.siegeworks.api.SiegeAmmunitionControl;
-import me.mss1r.siegeworks.api.SiegeAmmunitionMode;
 import me.mss1r.siegeworks.api.SiegeBallistics;
 import me.mss1r.siegeworks.api.MountedSiegeItemControl;
 import me.mss1r.siegeworks.api.SiegeOperationState;
@@ -13,9 +10,7 @@ import me.mss1r.siegeworks.platform.MinecraftVersionCompat;
 import me.mss1r.siegeworks.registry.SiegeworksEntities;
 import me.mss1r.siegeworks.entity.projectile.OnagerPassengerProjectile;
 import me.mss1r.siegeworks.entity.projectile.TrebuchetProjectile;
-import me.mss1r.siegeworks.gameplay.ballistics.EnginePot;
 import me.mss1r.siegeworks.gameplay.ballistics.IncendiaryFuse;
-import me.mss1r.siegeworks.item.PotFilling;
 import me.mss1r.siegeworks.gameplay.ballistics.ScattershotVolley;
 import me.mss1r.axiomata.collision.CollisionGroup;
 import me.mss1r.axiomata.collision.CollisionPose;
@@ -23,12 +18,9 @@ import me.mss1r.axiomata.collision.ScalarAnimationCurve;
 import me.mss1r.axiomata.collision.system.StructureMotionSystem;
 import me.mss1r.siegeworks.gameplay.collision.generated.GeneratedCollisionShapes;
 import me.mss1r.siegeworks.registry.SiegeworksSounds;
-import me.mss1r.siegeworks.entity.base.AbstractSiegeEntity;
 import me.mss1r.siegeworks.item.SiegeAmmo;
-import me.mss1r.axiomata.loading.AutomatedLoadingSession;
 import me.mss1r.axiomata.loading.LoadingRequirement;
 import me.mss1r.siegeworks.gameplay.audio.SiegeSoundProfile;
-import me.mss1r.siegeworks.registry.SiegeworksItems;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.network.chat.Component;
@@ -40,7 +32,6 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.util.Mth;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
-import net.minecraft.world.Container;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
@@ -49,7 +40,6 @@ import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Item;
-import net.minecraft.world.item.Items;
 import net.minecraft.world.level.Level;
 import net.minecraft.tags.TagKey;
 import net.minecraft.world.phys.Vec3;
@@ -88,10 +78,9 @@ import software.bernie.geckolib.util.GeckoLibUtil;
 
 import java.util.List;
 import java.util.Optional;
-import java.util.Set;
 import java.util.UUID;
 
-public class OnagerEntity extends AbstractSiegeEntity implements GeoEntity, SiegeAmmunitionControl,
+public class OnagerEntity extends AbstractCatapultEntity implements GeoEntity,
         MountedSiegeItemControl {
     private static final String TAG_LAUNCH_PAYLOAD = "LaunchPayload";
     private static final String TAG_SHOOT_ANIMATION_TICK = "ShootAnimationTick";
@@ -114,8 +103,6 @@ public class OnagerEntity extends AbstractSiegeEntity implements GeoEntity, Sieg
      */
     public static final float POT_IN_CUP_SCALE = 8.0F / 9.6F;
     private static final double LAUNCH_SLOPE = 0.60D;
-    private static final Set<SiegeAmmunitionMode> AUTOMATED_AMMUNITION_MODES = Set.of(
-            SiegeAmmunitionMode.AUTO, SiegeAmmunitionMode.STANDARD, SiegeAmmunitionMode.INCENDIARY);
     private static final SiegeSoundProfile SOUND_PROFILE = SiegeSoundProfile.defaults()
             .withMovementSound(SiegeworksSounds.SIEGE_ENGINE_MOVE.get())
             .withReloadSound(SiegeworksSounds.ONAGER_RELOAD.get())
@@ -127,11 +114,6 @@ public class OnagerEntity extends AbstractSiegeEntity implements GeoEntity, Sieg
             .withFiringRange(180.0D)
             .withFiringVolume(0.9F);
 
-    private static final LoadingRequirement[] AMMO_LOADS = {
-            LoadingRequirement.consume(Items.STONE).timedBy("stone"),
-            LoadingRequirement.consume(SiegeworksItems.FIRE_PROJECTILE.get()).timedBy("fireProjectile"),
-            LoadingRequirement.consume(SiegeworksItems.GRAPESHOT.get()).timedBy("stone")
-    };
     private static final EntityDataAccessor<Optional<UUID>> LAUNCH_PAYLOAD =
             SynchedEntityData.defineId(OnagerEntity.class, EntityDataSerializers.OPTIONAL_UUID);
     private static final EntityDataAccessor<Integer> SHOOT_ANIMATION_TICK =
@@ -159,8 +141,6 @@ public class OnagerEntity extends AbstractSiegeEntity implements GeoEntity, Sieg
     private static final int PROJECTILE_RELEASE_TICK = Mth.ceil(RELEASE_SHOOT_TICK);
 
     private final AnimatableInstanceCache animatableInstanceCache = GeckoLibUtil.createInstanceCache(this);
-    private final AutomatedLoadingSession automatedLoading = new AutomatedLoadingSession();
-    private final EnginePot pot = new EnginePot(this, POT_FUSE);
     private boolean transferringLaunchPayload;
     private final RawAnimation shootAnim = RawAnimation.begin().then("shoot", Animation.LoopType.PLAY_ONCE);
     private final RawAnimation reloadingAnim = RawAnimation.begin().thenPlayAndHold("reloading");
@@ -170,7 +150,7 @@ public class OnagerEntity extends AbstractSiegeEntity implements GeoEntity, Sieg
     private double previousCollisionArmAngle = UNLOADED_ARM_ANGLE;
 
     public OnagerEntity(EntityType<? extends LivingEntity> type, Level level) {
-        super(type, level);
+        super(type, level, POT_FUSE);
     }
 
     public static AttributeSupplier.Builder createAttributes() {
@@ -223,15 +203,10 @@ public class OnagerEntity extends AbstractSiegeEntity implements GeoEntity, Sieg
     }
 
     @Override
-    public Set<SiegeAmmunitionMode> getSupportedAmmunitionModes() {
-        return AUTOMATED_AMMUNITION_MODES;
-    }
-
-    @Override
     public InteractionResult handleSiegeInteraction(Player player, InteractionHand hand, ServerLevel serverLevel) {
         if (isLaunchPayload(player)) return InteractionResult.FAIL;
-        if (continueLoadingAction(player)) return showLoadingProgress(player);
-        if (getCooldown() > 0) return showCooldownProgress(player);
+        if (loading.continueIfHeldItemMatches(player)) return loading.showProgress(player);
+        if (getCooldown() > 0) return loading.showCooldown(player);
 
         ItemStack itemStack = player.getItemInHand(hand);
         boolean hasLaunchLoad = hasLaunchLoad();
@@ -260,22 +235,14 @@ public class OnagerEntity extends AbstractSiegeEntity implements GeoEntity, Sieg
         if (!hasLaunchLoad) {
             if (itemStack.is(PASSENGER_LOADING_ITEMS)) {
                 LoadingRequirement passengerStage = LoadingRequirement.consume(itemStack.getItem()).timedBy("stone");
-                return beginLoadingAction(player, hand, serverLevel, 0, passengerStage);
+                return loading.begin(player, hand, serverLevel, 0, passengerStage);
             }
 
-            LoadingRequirement match = findMatchingAmmo(itemStack);
-
-            if (match == null) {
-                showAmmoListMessage(player);
-                return InteractionResult.FAIL;
-            }
-
-            if (!canBeginLoadingRequirement(player, hand, match)) return InteractionResult.FAIL;
-            return beginLoadingAction(player, hand, serverLevel, 0, match);
+            return beginAmmoLoading(player, hand, serverLevel);
         }
 
         if (!isWindingComplete()) {
-            return showWindingProgress(player);
+            return loading.showWinding(player);
         }
 
         return beginShot(serverLevel, player) ? InteractionResult.SUCCESS : InteractionResult.FAIL;
@@ -295,22 +262,14 @@ public class OnagerEntity extends AbstractSiegeEntity implements GeoEntity, Sieg
         return true;
     }
 
-    private void startShot(ServerLevel serverLevel, LivingEntity operator) {
-        triggerAnimation("shoot");
-        setShootAnimationTick(0);
-        startRecovery();
-        playShootSound(serverLevel);
-        setOperator(operator);
-    }
-
     @Override
     public boolean acceptsMountedItem(Player player, InteractionHand hand) {
         if (!isOperator(player)) {
             return false;
         }
         ItemStack stack = player.getItemInHand(hand);
-        if (hasLoadingAction()) {
-            return stack.is(getActiveLoadingItem());
+        if (loading.active()) {
+            return stack.is(loading.activeItem());
         }
         if (IncendiaryFuse.canStrike(stack) && pot.awaitsFlame()) {
             return true;
@@ -324,108 +283,10 @@ public class OnagerEntity extends AbstractSiegeEntity implements GeoEntity, Sieg
     }
 
     @Override
-    public SiegeActionResult advancePrimaryAction(LivingEntity operator, Container inventory) {
-        if (!(level() instanceof ServerLevel serverLevel) || !isOperator(operator)) {
-            automatedLoading.reset();
-            return SiegeActionResult.DENIED;
-        }
-        if (hasLoadingAction() || getCooldown() > 0 || !isWindingComplete()) {
-            return SiegeActionResult.IN_PROGRESS;
-        }
-        if (hasLaunchLoad()) {
-            if (!allowFire(operator)) return SiegeActionResult.DENIED;
-            pot.lightByCrew();
-            startShot(serverLevel, operator);
-            notifyFired(operator);
-            return SiegeActionResult.FIRED;
-        }
-
-        AutomatedAmmo ammo = findAutomatedAmmo(inventory);
-        if (ammo == null || !AutomatedLoadingSession.hasRequiredItem(inventory, ammo.stage(), ammo.item())) {
-            automatedLoading.reset();
-            return SiegeActionResult.MISSING_AMMUNITION;
-        }
-        if (automatedLoading.needsStart(operator, 0)) {
-            automatedLoading.start(operator, 0, getLoadingRequirementTicks(ammo.stage().timingKey()));
-            onLoadingStart(serverLevel);
-        }
-        if (!automatedLoading.tickComplete()) {
-            return SiegeActionResult.IN_PROGRESS;
-        }
-        String loaded = ammo.ammoKey();
-        if (SiegeAmmo.isFireAmmoKey(loaded)) {
-            PotFilling sealed = EnginePot.takeSealed(inventory);
-            if (sealed == null) {
-                automatedLoading.reset();
-                return SiegeActionResult.MISSING_AMMUNITION;
-            }
-            loaded = pot.load(sealed);
-        } else if (!AutomatedLoadingSession.finishStage(inventory, ammo.stage(), ammo.item(), operator)) {
-            automatedLoading.reset();
-            return SiegeActionResult.MISSING_AMMUNITION;
-        }
-
-        setAmmoLoaded(loaded);
-        setWindingTime(getLoadingRequirementTicks("winding"));
-        setOperator(operator);
-        automatedLoading.reset();
-        return SiegeActionResult.LOADED;
-    }
-
-    @Override
-    public void cancelPrimaryAction(LivingEntity operator) {
-        automatedLoading.cancel(operator);
-    }
-
-    @Override
     public SiegeOperationState getOperationState() {
-        if (automatedLoading.isActive()) return SiegeOperationState.LOADING;
-        if (!hasLaunchPayload()) return super.getOperationState();
-        if (getCooldown() > 0) return SiegeOperationState.COOLDOWN;
+        SiegeOperationState state = super.getOperationState();
+        if (state != SiegeOperationState.IDLE || !hasLaunchPayload()) return state;
         return isWindingComplete() ? SiegeOperationState.READY : SiegeOperationState.WINDING;
-    }
-
-    private AutomatedAmmo findAutomatedAmmo(Container inventory) {
-        if (getAutomatedAmmunitionMode() == SiegeAmmunitionMode.INCENDIARY) {
-            return findAutomatedFireAmmo(inventory);
-        }
-        AutomatedAmmo stoneAmmo = findAutomatedStoneAmmo(inventory);
-        if (stoneAmmo != null || getAutomatedAmmunitionMode() == SiegeAmmunitionMode.STANDARD) {
-            return stoneAmmo;
-        }
-        return findAutomatedFireAmmo(inventory);
-    }
-
-    private AutomatedAmmo findAutomatedStoneAmmo(Container inventory) {
-        for (int slot = 0; slot < inventory.getContainerSize(); slot++) {
-            ItemStack stack = inventory.getItem(slot);
-            if (SiegeAmmo.isStoneProjectile(stack)) {
-                LoadingRequirement stage = LoadingRequirement.consume(stack.getItem()).timedBy("stone");
-                return new AutomatedAmmo(stage, stack.getItem(), SiegeAmmo.stoneAmmoKey(stack.getItem()));
-            }
-            if (SiegeAmmo.isGrapeshot(stack)) {
-                return new AutomatedAmmo(AMMO_LOADS[2], stack.getItem(), SiegeAmmo.AMMO_GRAPESHOT);
-            }
-        }
-        return null;
-    }
-
-    private AutomatedAmmo findAutomatedFireAmmo(Container inventory) {
-        Item fireProjectile = SiegeworksItems.FIRE_PROJECTILE.get();
-        if (EnginePot.hasSealed(inventory)) {
-            return new AutomatedAmmo(AMMO_LOADS[1], fireProjectile, SiegeAmmo.AMMO_FIRE);
-        }
-        return null;
-    }
-
-    @Override
-    protected boolean shouldPlayLoadingSoundOnStart() {
-        return false;
-    }
-
-    @Override
-    protected boolean shouldLoopReloadSoundDuringVisualReload() {
-        return true;
     }
 
     @Override
@@ -435,63 +296,20 @@ public class OnagerEntity extends AbstractSiegeEntity implements GeoEntity, Sieg
 
     @Override
     protected void playReloadSound(ServerLevel serverLevel) {
-        playSoundToNearbyPlayers(serverLevel, getReloadSound(), getSoundProfile().reload().range(),
+        audio.playNearby(serverLevel, getReloadSound(), getSoundProfile().reload().range(),
                 getSoundProfile().reload().volume(), 1.0F, 0.0F);
     }
 
     @Override
-    protected void completeLoadingAction(ServerLevel serverLevel, Player player, InteractionHand hand, int stageIndex) {
-        ItemStack itemStack = player.getItemInHand(hand);
-        PotFilling held = PotFilling.of(itemStack);
-
-        if (itemStack.is(PASSENGER_LOADING_ITEMS) && itemStack.is(getActiveLoadingItem())) {
+    protected void completeLoadingAction(ServerLevel level, Player player, InteractionHand hand, int stageIndex) {
+        ItemStack stack = player.getItemInHand(hand);
+        if (stack.is(PASSENGER_LOADING_ITEMS) && stack.is(loading.activeItem())) {
             if (!boardLaunchPayload(player)) {
                 player.displayClientMessage(Component.translatable("siege.loading.cancelled"), true);
             }
             return;
         }
-
-        LoadingRequirement match = findMatchingAmmo(itemStack);
-
-        if (match == null || !itemStack.is(getActiveLoadingItem())) {
-            player.displayClientMessage(Component.translatable("siege.loading.cancelled"), true);
-            return;
-        }
-
-        if (!consumeLoadingRequirement(player, hand, match)) return;
-
-        if (SiegeAmmo.isStoneProjectile(match.item())) {
-            setAmmoLoaded(SiegeAmmo.stoneAmmoKey(match.item()));
-        } else if (match.item() == SiegeworksItems.GRAPESHOT.get()) {
-            setAmmoLoaded(SiegeAmmo.AMMO_GRAPESHOT);
-        } else {
-            setAmmoLoaded(pot.load(held));
-            if (!held.canLight()) {
-                player.displayClientMessage(Component.translatable("siege.pot.loaded_unsealed"), true);
-            }
-        }
-        setWindingTime(getLoadingRequirementTicks("winding"));
-        setOperator(player);
-    }
-
-    private LoadingRequirement findMatchingAmmo(ItemStack stack) {
-        if (SiegeAmmo.isStoneProjectile(stack)) {
-            return LoadingRequirement.consume(stack.getItem()).timedBy("stone");
-        }
-        if (PotFilling.isPot(stack)) {
-            return LoadingRequirement.consume(stack.getItem()).timedBy("fireProjectile");
-        }
-        for (LoadingRequirement stage : AMMO_LOADS) {
-            if (stack.is(stage.item())) return stage;
-        }
-        return null;
-    }
-
-    private void showAmmoListMessage(Player player) {
-        Component ammoList = SiegeAmmo.stoneAmmoDescription()
-                .copy().append(", ").append(AMMO_LOADS[2].item().getDefaultInstance().getHoverName())
-                .append(", ").append(AMMO_LOADS[1].item().getDefaultInstance().getHoverName());
-        player.displayClientMessage(Component.translatable("siege.loading.need_one_of", ammoList), true);
+        super.completeLoadingAction(level, player, hand, stageIndex);
     }
 
     @Override
@@ -693,7 +511,8 @@ public class OnagerEntity extends AbstractSiegeEntity implements GeoEntity, Sieg
         return entityData.get(SHOOT_ANIMATION_TICK);
     }
 
-    private void setShootAnimationTick(int tick) {
+    @Override
+    protected void setShootAnimationTick(int tick) {
         entityData.set(SHOOT_ANIMATION_TICK, tick);
     }
 
@@ -812,7 +631,8 @@ public class OnagerEntity extends AbstractSiegeEntity implements GeoEntity, Sieg
         return getLaunchPayload() != null;
     }
 
-    private boolean hasLaunchLoad() {
+    @Override
+    protected boolean hasLaunchLoad() {
         return hasAmmoLoaded() || hasLaunchPayload();
     }
 
@@ -920,8 +740,5 @@ public class OnagerEntity extends AbstractSiegeEntity implements GeoEntity, Sieg
     @Override
     public Vec3 getPlayerPOV() {
         return new Vec3(0.0, -0.7f, 0.0);
-    }
-
-    private record AutomatedAmmo(LoadingRequirement stage, Item item, String ammoKey) {
     }
 }

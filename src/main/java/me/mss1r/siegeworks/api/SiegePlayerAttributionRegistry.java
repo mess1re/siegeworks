@@ -4,7 +4,6 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.Entity;
 import org.jetbrains.annotations.Nullable;
 
-import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -28,7 +27,7 @@ public final class SiegePlayerAttributionRegistry {
         if (RESOLVER_TYPES.putIfAbsent(id, resolver) != null) {
             throw new IllegalArgumentException("A siege player attribution resolver is already registered for " + id);
         }
-        resolvers = List.copyOf(new ArrayList<>(RESOLVER_TYPES.values()));
+        resolvers = List.copyOf(RESOLVER_TYPES.values());
     }
 
     /** Resolvers run in registration order; the first non-null player id wins. */

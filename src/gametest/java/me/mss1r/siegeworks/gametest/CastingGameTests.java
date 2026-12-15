@@ -19,7 +19,6 @@ import net.minecraft.world.inventory.ChestMenu;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.context.BlockPlaceContext;
-import net.minecraft.world.item.crafting.Ingredient;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.BlockHitResult;
@@ -143,7 +142,7 @@ public final class CastingGameTests {
     }
 
     @GameTest(template="empty")
-    public static void castingCommitsWholeBatchAndRejectsMissingMaterials(GameTestHelper h) {
+    public static void atomicBatch(GameTestHelper h) {
         var p=SiegeGameTestPlayers.createRideable(h.getLevel());var pos=h.absolutePos(new BlockPos(2,2,2));
         h.getLevel().setBlock(pos,SiegeworksBlocks.CASTING_TABLE.get().defaultBlockState(),Block.UPDATE_ALL);
         p.setPos(Vec3.atCenterOf(pos));var menu=new CastingMenu(1,p.getInventory(),pos);
@@ -163,7 +162,7 @@ public final class CastingGameTests {
     }
 
     @GameTest(template = "empty")
-    public static void roundShotLimitsSurviveSaveAndContainerTransfer(GameTestHelper helper) {
+    public static void shotLimitsAfterTransfer(GameTestHelper helper) {
         int[] calibers = {5, 20, 100, 105, 120, 160, 165, 300, 305, 490};
         int[] limits = {16, 16, 16, 8, 8, 8, 4, 4, 2, 2};
         for (int i = 0; i < calibers.length; i++) {
@@ -196,7 +195,7 @@ public final class CastingGameTests {
     }
 
     @GameTest(template="empty")
-    public static void fullInventoryAndRemovedTableCannotConsumeIron(GameTestHelper h) {
+    public static void castingRollback(GameTestHelper h) {
         var p=SiegeGameTestPlayers.createRideable(h.getLevel());var pos=h.absolutePos(new BlockPos(2,2,2));
         h.getLevel().setBlock(pos,SiegeworksBlocks.CASTING_TABLE.get().defaultBlockState(),Block.UPDATE_ALL);p.setPos(Vec3.atCenterOf(pos));
         var menu=new CastingMenu(1,p.getInventory(),pos);
@@ -208,7 +207,7 @@ public final class CastingGameTests {
     }
 
     @GameTest(template="empty")
-    public static void loadingRejectsWrongCaliberIncludingMidActionSwap(GameTestHelper h) {
+    public static void caliberSwap(GameTestHelper h) {
         var gun=SiegeworksEntities.CULVERIN_ENTITY.get().create(h.getLevel());gun.setNoGravity(true);
         gun.setPos(Vec3.atCenterOf(h.absolutePos(new BlockPos(4,4,4))));h.getLevel().addFreshEntity(gun);
         var p=SiegeGameTestPlayers.createRideable(h.getLevel());p.setPos(gun.position());p.startRiding(gun);gun.setOperator(p);gun.setLoadStage(2);
@@ -222,7 +221,7 @@ public final class CastingGameTests {
     }
 
     @GameTest(template = "empty")
-    public static void navalCannonLoadsAndFiresOnly150MillimeterIronShot(GameTestHelper helper) {
+    public static void navalShotCompatibility(GameTestHelper helper) {
         var level = helper.getLevel();
         var gun = SiegeworksEntities.NAVAL_CANNON_ENTITY.get().create(level);
         gun.setNoGravity(true);

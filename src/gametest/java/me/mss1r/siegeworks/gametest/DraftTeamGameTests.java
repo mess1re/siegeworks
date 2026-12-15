@@ -11,7 +11,7 @@ import net.minecraft.world.phys.Vec3;
 
 public final class DraftTeamGameTests {
     @GameTest(template = "empty")
-    public static void hitchedMountsDoNotRunASecondMovementSolver(GameTestHelper helper) {
+    public static void noDoubleMountMovement(GameTestHelper helper) {
         for (var type : java.util.List.of(EntityType.HORSE, EntityType.DONKEY, EntityType.MULE, EntityType.CAMEL)) {
             var horse = type.create(helper.getLevel());
             var siege = SiegeworksEntities.CULVERIN_ENTITY.get().create(helper.getLevel());
@@ -36,7 +36,7 @@ public final class DraftTeamGameTests {
     }
 
     @GameTest(template = "empty")
-    public static void hitchingUsesTheAuthoredTransportOrientationForEveryEngine(GameTestHelper helper) {
+    public static void hitchOrientation(GameTestHelper helper) {
         for (var type : types()) for (float yaw : new float[]{0, 90, 179, -179}) {
             AbstractSiegeEntity siege = type.create(helper.getLevel());
             siege.setPos(helper.absoluteVec(new Vec3(20, 2, 20)));
@@ -67,7 +67,7 @@ public final class DraftTeamGameTests {
     }
 
     @GameTest(template = "empty")
-    public static void loadingAHarnessedEngineDoesNotApplyItsTowingTurnTwice(GameTestHelper helper) {
+    public static void towingYawAfterReload(GameTestHelper helper) {
         for (var type : types()) {
             AbstractSiegeEntity siege = type.create(helper.getLevel());
             siege.setPos(helper.absoluteVec(new Vec3(20, 2, 20)));

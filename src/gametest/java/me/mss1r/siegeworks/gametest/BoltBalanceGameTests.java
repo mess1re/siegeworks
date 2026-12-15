@@ -25,7 +25,7 @@ public final class BoltBalanceGameTests {
     }
 
     @GameTest(template = "empty")
-    public static void aTowerBoltCracksFreshSandstoneWithoutRemovingIt(GameTestHelper helper) {
+    public static void sandstoneCrack(GameTestHelper helper) {
         var level = helper.getLevel();
         BlockPos pos = helper.absolutePos(new BlockPos(2, 2, 2));
         for (BlockPos clear : BlockPos.betweenClosed(pos.offset(-2, -2, -2), pos.offset(2, 2, 4))) {
@@ -54,12 +54,7 @@ public final class BoltBalanceGameTests {
     }
 
     @GameTest(template = "empty")
-    public static void boltsKeepAShallowArcAtAHundredBlocks(GameTestHelper helper) {
-        ShotFlightGameTests.boltsKeepAShallowArcAtAHundredBlocks(helper);
-    }
-
-    @GameTest(template = "empty")
-    public static void projectileMassChangesResistanceWorkAndRetainedSpeed(GameTestHelper helper) {
+    public static void massAndExitSpeed(GameTestHelper helper) {
         ProjectilePhysicsProfile bolt = bolt();
         var target = EntityType.SHEEP.create(helper.getLevel());
         helper.assertTrue(target != null, "Failed to create a damage-test target");

@@ -10,7 +10,7 @@ import net.minecraft.world.phys.Vec3;
 
 public final class SiegeGravityGameTests {
     @GameTest(template = "empty")
-    public static void fullMachineTicksAccumulateGravityWithAndWithoutAPlayer(GameTestHelper helper) {
+    public static void gravityWithAndWithoutRider(GameTestHelper helper) {
         for (var type : java.util.List.of(SiegeworksEntities.ARCBALLISTA_ENTITY.get(),
                 SiegeworksEntities.CULVERIN_ENTITY.get(), SiegeworksEntities.HWACHA_ENTITY.get())) {
             for (boolean occupied : new boolean[]{false, true}) {
@@ -35,7 +35,7 @@ public final class SiegeGravityGameTests {
     }
 
     @GameTest(template = "empty")
-    public static void boardingAndLeavingAMachinePreserveItsFallVelocity(GameTestHelper helper) {
+    public static void fallSpeedOnDismount(GameTestHelper helper) {
         var siege = create(helper, SiegeworksEntities.ARCBALLISTA_ENTITY.get());
         Player player = SiegeGameTestPlayers.createRideable(helper.getLevel());
         double startY = siege.getY();
@@ -52,7 +52,7 @@ public final class SiegeGravityGameTests {
     }
 
     @GameTest(template = "empty")
-    public static void aDraftTeamWithAPlayerAlsoRetainsItsFallAcceleration(GameTestHelper helper) {
+    public static void riddenTeamGravity(GameTestHelper helper) {
         var siege = create(helper, SiegeworksEntities.CULVERIN_ENTITY.get());
         var horse = EntityType.HORSE.create(helper.getLevel());
         horse.setTamed(true);

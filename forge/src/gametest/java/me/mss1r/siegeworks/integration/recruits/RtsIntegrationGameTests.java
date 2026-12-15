@@ -18,7 +18,7 @@ import java.util.Optional;
 /** Exercises the registered RTS API listeners and providers, not their private implementations. */
 public final class RtsIntegrationGameTests {
     @GameTest(template = "empty")
-    public static void mapFireOrdersReachOnlySelectedOwnedEngineers(GameTestHelper helper) {
+    public static void selectedMapEngineers(GameTestHelper helper) {
         var commander = commander(helper);
         var owned = engineer(helper, commander, 2);
         var unselected = engineer(helper, commander, 3);
@@ -42,7 +42,7 @@ public final class RtsIntegrationGameTests {
     }
 
     @GameTest(template = "empty")
-    public static void mapClearOrderPreservesOtherEngineersZones(GameTestHelper helper) {
+    public static void clearSelectedZone(GameTestHelper helper) {
         var commander = commander(helper);
         var selected = engineer(helper, commander, 2);
         var retained = engineer(helper, commander, 3);
@@ -59,7 +59,7 @@ public final class RtsIntegrationGameTests {
     }
 
     @GameTest(template = "empty")
-    public static void mapObjectsExposeActionsAndRejectForeignCommands(GameTestHelper helper) {
+    public static void mapCommandOwnership(GameTestHelper helper) {
         var commander = commander(helper);
         var mantlet = SiegeworksEntities.MANTLET_ENTITY.get().create(helper.getLevel());
         mantlet.setPos(commander.position());

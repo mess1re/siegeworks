@@ -212,13 +212,13 @@ public abstract class AbstractFieldGunEntity extends AbstractSiegeEntity
     @Override
     public InteractionResult handleSiegeInteraction(Player player, InteractionHand hand, ServerLevel serverLevel) {
         if (getFirstPassenger() != null && getFirstPassenger() != player) return InteractionResult.FAIL;
-        if (continueLoadingAction(player)) return showLoadingProgress(player);
+        if (loading.continueIfHeldItemMatches(player)) return loading.showProgress(player);
 
         ItemStack stack = player.getItemInHand(hand);
         LoadingRequirement[] stages = getLoadStages();
         int stageIndex = getLoadStage();
         if (stageIndex >= stages.length) return InteractionResult.SUCCESS;
-        if (getCooldown() > 0) return showCooldownProgress(player);
+        if (getCooldown() > 0) return loading.showCooldown(player);
 
         if (stack.isEmpty() && canAddPassenger(player) && !player.isShiftKeyDown()) {
             player.startRiding(this);
@@ -228,10 +228,10 @@ public abstract class AbstractFieldGunEntity extends AbstractSiegeEntity
 
         if (stageIndex == 2 && getScattershotCount() > 0 && stack.is(SiegeworksItems.RAMROD.get())) {
             LoadingRequirement rammingStage = stages[3];
-            if (!canBeginLoadingRequirement(player, hand, rammingStage)) return InteractionResult.SUCCESS;
+            if (!loading.canBegin(player, hand, rammingStage)) return InteractionResult.SUCCESS;
             setAmmoLoaded(SiegeAmmo.AMMO_IRON_SCATTERSHOT);
             setLoadStage(3);
-            return beginLoadingAction(player, hand, serverLevel, 3, rammingStage);
+            return loading.begin(player, hand, serverLevel, 3, rammingStage);
         }
         if (stageIndex == 2 && supportsScattershot() && stack.is(Items.IRON_NUGGET)) {
             int freeSlots = getScattershotCapacity() - getScattershotCount();
@@ -245,8 +245,8 @@ public abstract class AbstractFieldGunEntity extends AbstractSiegeEntity
 
             pendingManualScattershotCount = amount;
             LoadingRequirement scattershotStage = createIronScattershotStage(amount);
-            if (!canBeginLoadingRequirement(player, hand, scattershotStage)) return InteractionResult.SUCCESS;
-            return beginLoadingAction(player, hand, serverLevel, stageIndex, scattershotStage,
+            if (!loading.canBegin(player, hand, scattershotStage)) return InteractionResult.SUCCESS;
+            return loading.begin(player, hand, serverLevel, stageIndex, scattershotStage,
                     getScattershotBatchLoadingTicks(amount));
         }
         if (stageIndex == 2 && getScattershotCount() > 0 && !stack.is(Items.IRON_NUGGET)) {
@@ -261,15 +261,15 @@ public abstract class AbstractFieldGunEntity extends AbstractSiegeEntity
             player.displayClientMessage(Component.translatable("siege.loading.caliber_required", getRoundShotCaliber()), true);
             return InteractionResult.SUCCESS;
         }
-        if (!canBeginLoadingRequirement(player, hand, stage)) return InteractionResult.SUCCESS;
-        return beginLoadingAction(player, hand, serverLevel, stageIndex, stage);
+        if (!loading.canBegin(player, hand, stage)) return InteractionResult.SUCCESS;
+        return loading.begin(player, hand, serverLevel, stageIndex, stage);
     }
 
     @Override
     public boolean acceptsMountedItem(Player player, InteractionHand hand) {
         if (getFirstPassenger() != player) return false;
         ItemStack stack = player.getItemInHand(hand);
-        if (hasLoadingAction()) return stack.is(getActiveLoadingItem());
+        if (loading.active()) return stack.is(loading.activeItem());
         int stageIndex = getLoadStage();
         LoadingRequirement[] stages = getLoadStages();
         if (stageIndex < 0 || stageIndex >= stages.length) return false;
@@ -294,7 +294,7 @@ public abstract class AbstractFieldGunEntity extends AbstractSiegeEntity
             automatedLoading.reset();
             return SiegeActionResult.DENIED;
         }
-        if (hasLoadingAction() || getCooldown() > 0) return SiegeActionResult.IN_PROGRESS;
+        if (loading.active() || getCooldown() > 0) return SiegeActionResult.IN_PROGRESS;
 
         LoadingRequirement[] stages = getLoadStages();
         int stageIndex = getLoadStage();
@@ -320,7 +320,7 @@ public abstract class AbstractFieldGunEntity extends AbstractSiegeEntity
                 if (!automatedLoading.isActive()) {
                     int freeSlots = getScattershotCapacity() - getScattershotCount();
                     pendingAutomatedScattershotCount = Math.min(freeSlots,
-                            countContainerItem(inventory, Items.IRON_NUGGET));
+                            inventory.countItem(Items.IRON_NUGGET));
                 }
                 if (pendingAutomatedScattershotCount <= 0) {
                     automatedLoading.reset();
@@ -397,7 +397,7 @@ public abstract class AbstractFieldGunEntity extends AbstractSiegeEntity
 
     @Override
     public SiegeOperationState getOperationState() {
-        if (hasLoadingAction() || automatedLoading.isActive() || getLoadStage() > 0) {
+        if (loading.active() || automatedLoading.isActive() || getLoadStage() > 0) {
             return SiegeOperationState.LOADING;
         }
         return super.getOperationState();
@@ -410,16 +410,16 @@ public abstract class AbstractFieldGunEntity extends AbstractSiegeEntity
 
     @Override
     protected void completeLoadingAction(ServerLevel serverLevel, Player player, InteractionHand hand, int stageIndex) {
-        if (stageIndex == 2 && isSolidShot(getActiveLoadingItem())
+        if (stageIndex == 2 && isSolidShot(loading.activeItem())
                 && RoundShotItem.caliber(player.getItemInHand(hand)) != getRoundShotCaliber()) return;
         LoadingRequirement[] stages = getLoadStages();
         if (stageIndex < 0 || stageIndex >= stages.length) return;
 
         LoadingRequirement stage = stages[stageIndex];
-        if (stageIndex == 2 && isSolidShot(getActiveLoadingItem())) {
-            stage = LoadingRequirement.consume(getActiveLoadingItem());
+        if (stageIndex == 2 && isSolidShot(loading.activeItem())) {
+            stage = LoadingRequirement.consume(loading.activeItem());
         }
-        if (stageIndex == 2 && getActiveLoadingItem() == Items.IRON_NUGGET) {
+        if (stageIndex == 2 && loading.activeItem() == Items.IRON_NUGGET) {
             int amount = Math.min(pendingManualScattershotCount,
                     getScattershotCapacity() - getScattershotCount());
             pendingManualScattershotCount = 0;
@@ -430,7 +430,7 @@ public abstract class AbstractFieldGunEntity extends AbstractSiegeEntity
             stage = createIronScattershotStage(amount);
         }
         if (stageIndex == 2) {
-            if (!consumeLoadingRequirement(player, hand, stage)) return;
+            if (!loading.consume(player, hand, stage)) return;
             if (stage.item() == Items.IRON_NUGGET) {
                 setAmmoLoaded(SiegeAmmo.AMMO_IRON_SCATTERSHOT);
                 setScattershotCount(Math.min(getScattershotCapacity(),
@@ -449,7 +449,7 @@ public abstract class AbstractFieldGunEntity extends AbstractSiegeEntity
         }
 
         if (stage.item() == Items.FLINT_AND_STEEL && !allowFire(player)) return;
-        if (!consumeLoadingRequirement(player, hand, stage)) return;
+        if (!loading.consume(player, hand, stage)) return;
         if (stage.item() == Items.FLINT_AND_STEEL) {
             setOperator(player);
             fire(serverLevel);
@@ -528,17 +528,6 @@ public abstract class AbstractFieldGunEntity extends AbstractSiegeEntity
         return Math.max(4, Math.round(getLoadingRequirementTicks("ammunition") * amount / (float) capacity));
     }
 
-    private static int countContainerItem(Container inventory, Item item) {
-        int count = 0;
-        for (int slot = 0; slot < inventory.getContainerSize(); slot++) {
-            ItemStack stack = inventory.getItem(slot);
-            if (stack.is(item)) {
-                count += stack.getCount();
-            }
-        }
-        return count;
-    }
-
     private Vec3 muzzlePosition() {
         return muzzlePosition(getTrackedPitch());
     }
@@ -595,9 +584,9 @@ public abstract class AbstractFieldGunEntity extends AbstractSiegeEntity
         serverLevel.playSound(null, position.x, position.y, position.z,
                 me.mss1r.siegeworks.platform.MinecraftVersionCompat.genericExplodeSound(),
                 SoundSource.PLAYERS, reportLowLayerVolume(), pitch * 0.55F);
-        playSoundToPlayersInRange(serverLevel, getShootSound(), 0.0D, 45.0D, 15.0F, 0.8F, pitch, 0.0F);
-        playSoundToPlayersInRange(serverLevel, getShootSound(), 45.0D, 170.0D, 6.4F, 0.25F, pitch, 0.0F);
-        playSoundToPlayersInRange(serverLevel, SiegeworksSounds.CANNON_DISTANT.get(), 45.0D, 380.0D, 4.2F, 0.25F);
+        audio.playInRange(serverLevel, getShootSound(), 0.0D, 45.0D, 15.0F, 0.8F, pitch, 0.0F);
+        audio.playInRange(serverLevel, getShootSound(), 45.0D, 170.0D, 6.4F, 0.25F, pitch, 0.0F);
+        audio.playInRange(serverLevel, SiegeworksSounds.CANNON_DISTANT.get(), 45.0D, 380.0D, 4.2F, 0.25F);
     }
 
     private void spawnMuzzleEffects(ServerLevel serverLevel, Vec3 muzzle, Vec3 direction) {

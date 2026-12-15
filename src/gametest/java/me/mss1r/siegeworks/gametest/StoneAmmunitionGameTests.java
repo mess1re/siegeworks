@@ -11,7 +11,6 @@ import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.SimpleContainer;
-import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Block;
@@ -53,7 +52,7 @@ public final class StoneAmmunitionGameTests {
     }
 
     @GameTest(template = "empty")
-    public static void automatedStoneLoadingPersistsAndFiresStone(GameTestHelper h) {
+    public static void automatedStoneLoad(GameTestHelper h) {
         for (var type : java.util.List.of(SiegeworksEntities.CULVERIN_ENTITY.get(), SiegeworksEntities.SERPENTINE_ENTITY.get())) {
             AbstractFieldGunEntity gun = (AbstractFieldGunEntity) type.create(h.getLevel());
             gun.setPos(Vec3.atCenterOf(h.absolutePos(new BlockPos(4, 4, 4))));
@@ -88,7 +87,7 @@ public final class StoneAmmunitionGameTests {
     }
 
     @GameTest(template = "empty")
-    public static void manualLoadingConsumesStoneAndCancelsOnItemChange(GameTestHelper h) {
+    public static void stoneLoadingItemSwap(GameTestHelper h) {
         var gun = SiegeworksEntities.CULVERIN_ENTITY.get().create(h.getLevel());
         gun.setPos(Vec3.atCenterOf(h.absolutePos(new BlockPos(4, 4, 4))));
         gun.setNoGravity(true);

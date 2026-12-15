@@ -14,7 +14,7 @@ import static me.mss1r.siegeworks.gameplay.firearm.FirearmLoad.Charge.*;
 
 public final class FirearmGameTests {
     @GameTest(template = "empty", timeoutTicks = 225)
-    public static void ramrodWearsOnCommitAndRestoresOffhandWhenBroken(GameTestHelper helper) {
+    public static void brokenRamrodRestoresOffhand(GameTestHelper helper) {
         var player = SiegeGameTestPlayers.create(helper.getLevel());
         player.getAbilities().instabuild = false;
         var weapon = new ItemStack(SiegeworksItems.ARQUEBUS.get());
@@ -128,7 +128,7 @@ public final class FirearmGameTests {
     }
 
     @GameTest(template="empty",timeoutTicks=110)
-    public static void repeatedFirePacketsCannotCreateExtraShots(GameTestHelper h) {
+    public static void duplicateFirePackets(GameTestHelper h) {
         var p=SiegeGameTestPlayers.create(h.getLevel());p.getAbilities().instabuild=false;
         var stack=new ItemStack(SiegeworksItems.ARQUEBUS.get());var gun=(FirearmItem)stack.getItem();
         p.setItemInHand(InteractionHand.MAIN_HAND,stack);
@@ -156,7 +156,7 @@ public final class FirearmGameTests {
     }
 
     @GameTest(template="empty",timeoutTicks=100)
-    public static void handCannonRequiresIgniterAndPersistsCharge(GameTestHelper h) {
+    public static void savedChargeNeedsIgniter(GameTestHelper h) {
         var p=SiegeGameTestPlayers.create(h.getLevel());p.getAbilities().instabuild=false;
         var stack=new ItemStack(SiegeworksItems.HAND_CANNON.get());var gun=(FirearmItem)stack.getItem();
         FirearmStack.save(stack,new FirearmLoad(READY,0,false));
@@ -184,7 +184,7 @@ public final class FirearmGameTests {
     }
 
     @GameTest(template="empty", timeoutTicks=70)
-    public static void breakingHandCannonRestoresBorrowedIgniter(GameTestHelper helper) {
+    public static void brokenWeaponReturnsIgniter(GameTestHelper helper) {
         var player = SiegeGameTestPlayers.create(helper.getLevel());
         player.getAbilities().instabuild = false;
         var stack = new ItemStack(SiegeworksItems.HAND_CANNON.get());

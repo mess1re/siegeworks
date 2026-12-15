@@ -88,7 +88,7 @@ public final class ConfigMigrationGameTests {
     }
 
     @GameTest(template = "empty")
-    public static void partialLegacyMovementUsesItsOriginalDefaults(GameTestHelper helper) {
+    public static void legacyMovementDefaults(GameTestHelper helper) {
         CommentedConfig converted = CommentedConfig.inMemory();
         EngineConfigMigration.merge(parse("[engines.culverin.movement]\nplayerSpeed = 0.1\nhorseAcceleration = 0.01\n"), converted);
         double playerSeconds = ((Number) converted.getRaw("culverin.movement.playerAccelerationSeconds")).doubleValue();
@@ -152,7 +152,7 @@ public final class ConfigMigrationGameTests {
     }
 
     @GameTest(template = "empty")
-    public static void invalidDestinationDoesNotDiscardLegacySettings(GameTestHelper helper) throws IOException {
+    public static void invalidDestinationKeepsSource(GameTestHelper helper) throws IOException {
         Path directory = Files.createTempDirectory("siegeworks-config-test-");
         Path source = directory.resolve("siegeworks-server.toml");
         String text = "[engines.culverin.movement]\nplayerSpeed = 0.08\n";
@@ -177,7 +177,7 @@ public final class ConfigMigrationGameTests {
 
     /** Run with scripts/config-migration-tests.init.gradle to test the real loader before world startup. */
     @GameTest(template = "siegeworks_config_upgrade:empty")
-    public static void loaderMigratesBeforeCorrectionAndLoadsBothFiles(GameTestHelper helper) throws IOException {
+    public static void migrationBeforeConfigCorrection(GameTestHelper helper) throws IOException {
         var gun = SiegeworksEntities.CULVERIN_ENTITY.get();
         helper.assertTrue(Math.abs(SiegeworksServerConfig.getMovementSpeed(gun, false) - 0.08) < 1.0E-12, "Legacy direct speed lost");
         helper.assertTrue(Math.abs(SiegeworksServerConfig.getMovementAcceleration(gun, true) - 0.006) < 1.0E-12, "Legacy towing acceleration lost");

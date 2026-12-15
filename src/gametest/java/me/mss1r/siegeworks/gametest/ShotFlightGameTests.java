@@ -10,7 +10,6 @@ import me.mss1r.axiomata.collision.CollisionGroup;
 import me.mss1r.axiomata.collision.CollisionPart;
 import me.mss1r.axiomata.collision.CollisionShape;
 import me.mss1r.axiomata.collision.StructureTransform;
-import me.mss1r.siegeworks.Siegeworks;
 import me.mss1r.siegeworks.api.SiegeBallistics;
 import me.mss1r.siegeworks.api.SiegeEvents;
 import me.mss1r.siegeworks.config.SiegeBlockDamage;
@@ -315,7 +314,7 @@ public final class ShotFlightGameTests {
 
     /** The trebuchet throws a 100 kg stone 200 m, matching the reconstruction at Castelnaud. */
     @GameTest(template = "empty")
-    public static void trebuchetThrowsAsFarAsCastelnaudsReconstruction(GameTestHelper helper) {
+    public static void trebuchetReferenceRange(GameTestHelper helper) {
         // Release point: 25.65 blocks up, at 45 degrees.
         double trebuchet = SiegeBallistics.range(launchSpeed(SiegeworksEntities.TREBUCHET_ENTITY.get()), 45.0D,
                 25.65D, air(SiegeworksEntities.TREBUCHET_PROJECTILE.get()));
@@ -328,7 +327,7 @@ public final class ShotFlightGameTests {
      * At 100 blocks the faster arcballista bolt takes about 1.5 degrees of elevation; the tower bolt about 2.
      */
     @GameTest(template = "empty")
-    public static void boltsKeepAShallowArcAtAHundredBlocks(GameTestHelper helper) {
+    public static void boltArcAt100Blocks(GameTestHelper helper) {
         for (EntityType<?>[] thrower : java.util.List.<EntityType<?>[]>of(
                 new EntityType<?>[]{SiegeworksEntities.ARCBALLISTA_ENTITY.get(),
                         SiegeworksEntities.ARCBALLISTA_BOLT_PROJECTILE.get()},

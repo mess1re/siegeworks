@@ -1,4 +1,4 @@
-package me.mss1r.siegeworks.gameplay.movement.tower;
+package me.mss1r.siegeworks.entity.siege;
 
 import me.mss1r.siegeworks.api.SiegeTransportControl.ExitResult;
 import me.mss1r.siegeworks.gameplay.movement.SyncedFloatInterpolator;
@@ -19,9 +19,9 @@ import java.util.Map;
 import java.util.UUID;
 import java.util.WeakHashMap;
 
-public final class TowerBridgeController {
-    public static final int DEFAULT_PRESET = 2;
-    public static final double AUTOMATED_DEPLOYMENT_DISTANCE = 8.0D;
+final class TowerBridge {
+    static final int DEFAULT_PRESET = 2;
+    static final double AUTOMATED_DEPLOYMENT_DISTANCE = 8.0D;
 
     private static final String TAG_OPEN = "BridgeOpen";
     private static final String TAG_PRESET = "BridgePreset";
@@ -51,7 +51,7 @@ public final class TowerBridgeController {
             "siege.tower.bridge.angle.low_drop"
     };
 
-    private final Host host;
+    private final SiegeTowerEntity tower;
     private final TowerBridgeTraversal traversal;
     private final SyncedFloatInterpolator clientProgress = new SyncedFloatInterpolator();
     private final Map<UUID, AutomatedExit> automatedExits = new HashMap<>();
@@ -65,12 +65,12 @@ public final class TowerBridgeController {
     private int nextSurfaceProbeTick;
     private int lastExitTick = Integer.MIN_VALUE / 2;
 
-    public TowerBridgeController(Host host) {
-        this.host = host;
-        this.traversal = new TowerBridgeTraversal(host);
+    TowerBridge(SiegeTowerEntity tower) {
+        this.tower = tower;
+        this.traversal = new TowerBridgeTraversal(tower);
     }
 
-    public void load(CompoundTag tag) {
+    void load(CompoundTag tag) {
         automatedReturns.clear();
         automatedExits.clear();
         setOpen(tag.getBoolean(TAG_OPEN));
@@ -79,15 +79,15 @@ public final class TowerBridgeController {
         updateTargetProgress();
     }
 
-    public void save(CompoundTag tag) {
+    void save(CompoundTag tag) {
         tag.putBoolean(TAG_OPEN, open());
         tag.putInt(TAG_PRESET, preset());
         tag.putFloat(TAG_PROGRESS, progress());
     }
 
-    public void tick() {
+    void tick() {
         previousAngleRadians = angleRadians();
-        if (host.clientSide()) {
+        if (tower.level().isClientSide) {
             tickClientPrediction();
             clientProgress.tick(progress());
         } else {
@@ -96,40 +96,41 @@ public final class TowerBridgeController {
         }
     }
 
-    public boolean open() {
-        return host.open();
+    boolean open() {
+        return tower.getEntityData().get(SiegeTowerEntity.BRIDGE_OPEN);
     }
 
-    public void setOpen(boolean open) {
-        if (host.open() != open) {
+    void setOpen(boolean open) {
+        if (open() != open) {
             resetSurfaceRest();
         }
-        host.setOpen(open);
+        tower.getEntityData().set(SiegeTowerEntity.BRIDGE_OPEN, open);
     }
 
-    public int preset() {
-        return Mth.clamp(host.preset(), 0, PRESET_PROGRESS.length - 1);
+    int preset() {
+        return Mth.clamp(tower.getEntityData().get(SiegeTowerEntity.BRIDGE_PRESET), 0, PRESET_PROGRESS.length - 1);
     }
 
-    public void setPreset(int preset) {
+    void setPreset(int preset) {
         int clamped = Mth.clamp(preset, 0, PRESET_PROGRESS.length - 1);
-        if (host.preset() != clamped) {
+        if (tower.getEntityData().get(SiegeTowerEntity.BRIDGE_PRESET) != clamped) {
             resetSurfaceRest();
         }
-        host.setPreset(clamped);
+        tower.getEntityData().set(SiegeTowerEntity.BRIDGE_PRESET, clamped);
     }
 
-    public String cyclePreset() {
+    String cyclePreset() {
         setPreset((preset() + 1) % PRESET_PROGRESS.length);
         return PRESET_KEYS[preset()];
     }
 
-    public float progress() {
-        return Mth.clamp(predicting ? predictedProgress : host.progress(), 0.0F, 1.0F);
+    float progress() {
+        float progress = predicting ? predictedProgress : tower.getEntityData().get(SiegeTowerEntity.BRIDGE_PROGRESS);
+        return Mth.clamp(progress, 0.0F, 1.0F);
     }
 
     private void tickClientPrediction() {
-        float synced = Mth.clamp(host.progress(), 0.0F, 1.0F);
+        float synced = Mth.clamp(tower.getEntityData().get(SiegeTowerEntity.BRIDGE_PROGRESS), 0.0F, 1.0F);
         if (!predicting || Math.abs(synced - lastSyncedProgress) > SYNC_EPSILON) {
             lastSyncedProgress = synced;
             predictedProgress = synced;
@@ -138,6 +139,7 @@ public final class TowerBridgeController {
             return;
         }
 
+        // The bridge may have landed on a wall before reaching the preset angle.
         if (++syncedStillTicks > SYNC_SILENCE_TICKS) {
             predictedProgress = synced;
             return;
@@ -145,33 +147,33 @@ public final class TowerBridgeController {
         predictedProgress = Mth.approach(predictedProgress, targetProgress(), PROGRESS_STEP);
     }
 
-    public float targetProgress() {
-        return Mth.clamp(host.targetProgress(), 0.0F, 1.0F);
+    float targetProgress() {
+        return Mth.clamp(tower.getEntityData().get(SiegeTowerEntity.BRIDGE_TARGET_PROGRESS), 0.0F, 1.0F);
     }
 
-    public float renderedProgress(float partialTick) {
-        return !host.clientSide() || !clientProgress.isInitialized()
+    float renderedProgress(float partialTick) {
+        return !tower.level().isClientSide || !clientProgress.isInitialized()
                 ? progress()
                 : clientProgress.sample(partialTick);
     }
 
-    public float angleRadians() {
+    float angleRadians() {
         return (float) angleRadians(progress());
     }
 
-    public float previousAngleRadians() {
+    float previousAngleRadians() {
         return previousAngleRadians;
     }
 
-    public float renderedAngleRadians(float partialTick) {
+    float renderedAngleRadians(float partialTick) {
         return (float) angleRadians(renderedProgress(partialTick));
     }
 
-    public double platformAngleRadians() {
+    double platformAngleRadians() {
         return platformAngleRadians(progress());
     }
 
-    public boolean facesSomethingToLandOn() {
+    boolean facesSomethingToLandOn() {
         float target = PRESET_PROGRESS[preset()];
         double end = platformEnd(target);
         double halfWidth = PLATFORM_WIDTH * 0.5D;
@@ -180,8 +182,8 @@ public final class TowerBridgeController {
         for (double forward = PLATFORM_START + 1.0D; forward <= end; forward += SAMPLE_STEP) {
             for (double side : sides) {
                 Vec3 point = worldPoint(side, forward, platformYAt(target, forward));
-                Vec3 floor = host.findSafeAtHeight(point.x, point.y, point.z);
-                if (floor != null && floor.y - host.y() >= WALL_HEIGHT_ABOVE_BASE
+                Vec3 floor = tower.findSafeAtHeight(point.x, point.y, point.z);
+                if (floor != null && floor.y - tower.getY() >= WALL_HEIGHT_ABOVE_BASE
                         && Math.abs(floor.y - point.y) <= STEP_HEIGHT) {
                     return true;
                 }
@@ -190,26 +192,26 @@ public final class TowerBridgeController {
         return false;
     }
 
-    public boolean hasBridgePassengers() {
+    boolean hasBridgePassengers() {
         return open() && traversal.hasPassengers(platformAngleRadians());
     }
 
-    public boolean leadsSomewhere() {
+    boolean leadsSomewhere() {
         return open() && settled() && findExit(new Seat(TowerPassengerLayout.FLOOR_TWO, 0)) != null;
     }
 
-    public boolean moving() {
+    boolean moving() {
         return open() && !settled();
     }
 
-    public boolean canPassengerExit(LivingEntity passenger, Seat seat) {
-        return passenger.getVehicle() == host.vehicle()
+    boolean canPassengerExit(LivingEntity passenger, Seat seat) {
+        return passenger.getVehicle() == tower
                 && seat != null && seat.floor() == 2 && open()
-                && host.tickCount() - lastExitTick >= EXIT_INTERVAL_TICKS
+                && tower.tickCount - lastExitTick >= EXIT_INTERVAL_TICKS
                 && settled() && findExit(seat, passenger) != null;
     }
 
-    public boolean disembarkPassenger(LivingEntity passenger, Seat seat) {
+    boolean disembarkPassenger(LivingEntity passenger, Seat seat) {
         if (!canPassengerExit(passenger, seat)) {
             return false;
         }
@@ -224,13 +226,13 @@ public final class TowerBridgeController {
         automatedExits.put(passenger.getUUID(), new AutomatedExit(
                 plan.side(), start, plan.bridgeEnd(), plan.landing()));
         placePassenger(passenger, bridgeStart);
-        lastExitTick = host.tickCount();
+        lastExitTick = tower.tickCount;
         return true;
     }
 
-    public ExitResult advanceAutomatedExit(LivingEntity passenger) {
+    ExitResult advanceAutomatedExit(LivingEntity passenger) {
         AutomatedExit exit = automatedExits.get(passenger.getUUID());
-        if (exit == null || !passenger.isAlive() || passenger.level() != host.level() || !open()) {
+        if (exit == null || !passenger.isAlive() || passenger.level() != tower.level() || !open()) {
             automatedExits.remove(passenger.getUUID());
             return ExitResult.FAILED;
         }
@@ -251,8 +253,8 @@ public final class TowerBridgeController {
         return ExitResult.COMPLETE;
     }
 
-    public Vec3 automatedReturnApproach(LivingEntity passenger, Seat seat) {
-        if (seat == null || passenger.getVehicle() == host.vehicle() || !returnReady()) {
+    Vec3 automatedReturnApproach(LivingEntity passenger, Seat seat) {
+        if (seat == null || passenger.getVehicle() == tower || !returnReady()) {
             return null;
         }
         if (traversal.onBridge(passenger, platformAngleRadians())) {
@@ -262,7 +264,7 @@ public final class TowerBridgeController {
         return entry == null ? null : entry.landing();
     }
 
-    public boolean beginAutomatedReturn(LivingEntity passenger, Seat seat) {
+    boolean beginAutomatedReturn(LivingEntity passenger, Seat seat) {
         if (seat == null || passenger.isPassenger() || !returnReady()) {
             return false;
         }
@@ -277,17 +279,17 @@ public final class TowerBridgeController {
         automatedReturns.put(passenger, new AutomatedReturn(
                 entry == null ? traversal.clampedSide(passenger) : entry.side(),
                 entry == null ? traversal.local(passenger).z : entry.forward(), entry, angle,
-                host.vehicle().position(), host.visualYaw()));
+                tower.position(), tower.getVisualRotationYInDegrees()));
         return true;
     }
 
-    public ExitResult advanceAutomatedReturn(LivingEntity passenger) {
+    ExitResult advanceAutomatedReturn(LivingEntity passenger) {
         AutomatedReturn route = automatedReturns.get(passenger);
         if (route == null || !passenger.isAlive() || passenger.isPassenger()
-                || passenger.level() != host.level() || !returnReady()
+                || passenger.level() != tower.level() || !returnReady()
                 || Math.abs(platformAngleRadians() - route.angle) > 0.01D
-                || host.vehicle().position().distanceToSqr(route.origin) > 0.05D * 0.05D
-                || Math.abs(Mth.wrapDegrees(host.visualYaw() - route.yaw)) > 0.5F) {
+                || tower.position().distanceToSqr(route.origin) > 0.05D * 0.05D
+                || Math.abs(Mth.wrapDegrees(tower.getVisualRotationYInDegrees() - route.yaw)) > 0.5F) {
             automatedReturns.remove(passenger);
             return ExitResult.FAILED;
         }
@@ -337,7 +339,7 @@ public final class TowerBridgeController {
         return ExitResult.COMPLETE;
     }
 
-    public void cancelAutomatedReturn(LivingEntity passenger) {
+    void cancelAutomatedReturn(LivingEntity passenger) {
         automatedReturns.remove(passenger);
     }
 
@@ -345,7 +347,7 @@ public final class TowerBridgeController {
         return open() && Math.abs(progress() - targetProgress()) < 0.0005F;
     }
 
-    public void cancelAutomatedExit(LivingEntity passenger) {
+    void cancelAutomatedExit(LivingEntity passenger) {
         automatedExits.remove(passenger.getUUID());
     }
 
@@ -366,14 +368,14 @@ public final class TowerBridgeController {
         if (next > current && wouldRestOnSurface(next)) {
             setTargetProgress(current);
             restingOnSurface = true;
-            nextSurfaceProbeTick = host.tickCount() + REST_PROBE_INTERVAL_TICKS;
+            nextSurfaceProbeTick = tower.tickCount + REST_PROBE_INTERVAL_TICKS;
             return;
         }
         setProgress(next);
     }
 
     private void updateTargetProgress() {
-        if (host.clientSide()) {
+        if (tower.level().isClientSide) {
             return;
         }
         if (!open()) {
@@ -389,11 +391,11 @@ public final class TowerBridgeController {
             setTargetProgress(desired);
             return;
         }
-        if (desired <= current || host.tickCount() < nextSurfaceProbeTick) {
+        if (desired <= current || tower.tickCount < nextSurfaceProbeTick) {
             return;
         }
         float probe = Math.min(desired, current + REST_PROBE);
-        nextSurfaceProbeTick = host.tickCount() + REST_PROBE_INTERVAL_TICKS;
+        nextSurfaceProbeTick = tower.tickCount + REST_PROBE_INTERVAL_TICKS;
         if (!wouldRestOnSurface(probe)) {
             restingOnSurface = false;
             setTargetProgress(desired);
@@ -426,7 +428,7 @@ public final class TowerBridgeController {
 
     private boolean surfaceContact(double x, double platformY, double z) {
         BlockPos base = BlockPos.containing(x, platformY, z);
-        Level level = host.level();
+        Level level = tower.level();
         for (int dy = -2; dy <= 1; dy++) {
             BlockPos pos = base.offset(0, dy, 0);
             BlockState state = level.getBlockState(pos);
@@ -456,7 +458,7 @@ public final class TowerBridgeController {
             double y = platformYAt(bridgeDistance);
             for (double side : sides) {
                 Vec3 candidate = worldPoint(side, distance, y);
-                Vec3 safe = host.findSafeAtHeight(candidate.x, candidate.y, candidate.z);
+                Vec3 safe = tower.findSafeAtHeight(candidate.x, candidate.y, candidate.z);
                 if (safe != null && Math.abs(safe.y - y) <= STEP_HEIGHT) {
                     Vec3 landing = findLanding(passenger, side, distance, safe);
                     if (landing == null) {
@@ -477,7 +479,7 @@ public final class TowerBridgeController {
              distance <= Math.min(contactDistance + 2.0D, platformEnd(progress()) - 0.5D);
              distance += SAMPLE_STEP) {
             Vec3 sample = worldPoint(side, distance, contact.y);
-            Vec3 safe = host.findSafeAtHeight(sample.x, contact.y, sample.z);
+            Vec3 safe = tower.findSafeAtHeight(sample.x, contact.y, sample.z);
             if (safe == null || Math.abs(safe.y - contact.y) > STEP_HEIGHT) {
                 if (++misses >= 2) {
                     break;
@@ -501,7 +503,7 @@ public final class TowerBridgeController {
     private double platformYAt(float progress, double forward) {
         double sample = Mth.clamp(forward, PLATFORM_START, Math.max(PLATFORM_START, platformEnd(progress)));
         double angle = platformAngleRadians(progress);
-        return host.y() + TowerBridgeTraversal.surfaceY(angle, sample);
+        return tower.getY() + TowerBridgeTraversal.surfaceY(angle, sample);
     }
 
     private double platformEnd(float progress) {
@@ -517,21 +519,21 @@ public final class TowerBridgeController {
     }
 
     private Vec3 worldPoint(double side, double forward, double y) {
-        float yaw = (float) Math.toRadians(host.visualYaw());
+        float yaw = (float) Math.toRadians(tower.getVisualRotationYInDegrees());
         double forwardX = -Math.sin(yaw);
         double forwardZ = Math.cos(yaw);
         double rightX = Math.cos(yaw);
         double rightZ = Math.sin(yaw);
-        return new Vec3(host.x() + rightX * side + forwardX * forward, y,
-                host.z() + rightZ * side + forwardZ * forward);
+        return new Vec3(tower.getX() + rightX * side + forwardX * forward, y,
+                tower.getZ() + rightZ * side + forwardZ * forward);
     }
 
     private void setProgress(float progress) {
-        host.setProgress(Mth.clamp(progress, 0.0F, 1.0F));
+        tower.getEntityData().set(SiegeTowerEntity.BRIDGE_PROGRESS, Mth.clamp(progress, 0.0F, 1.0F));
     }
 
     private void setTargetProgress(float progress) {
-        host.setTargetProgress(Mth.clamp(progress, 0.0F, 1.0F));
+        tower.getEntityData().set(SiegeTowerEntity.BRIDGE_TARGET_PROGRESS, Mth.clamp(progress, 0.0F, 1.0F));
     }
 
     private void resetSurfaceRest() {
@@ -547,25 +549,6 @@ public final class TowerBridgeController {
         passenger.hurtMarked = true;
     }
 
-    public interface Host {
-        LivingEntity vehicle();
-        Level level();
-        boolean clientSide();
-        int tickCount();
-        double x();
-        double y();
-        double z();
-        float visualYaw();
-        boolean open();
-        void setOpen(boolean open);
-        int preset();
-        void setPreset(int preset);
-        float progress();
-        void setProgress(float progress);
-        float targetProgress();
-        void setTargetProgress(float progress);
-        Vec3 findSafeAtHeight(double x, double y, double z);
-    }
 
     private record AutomatedExitPlan(double side, double bridgeEnd, Vec3 landing) {
     }

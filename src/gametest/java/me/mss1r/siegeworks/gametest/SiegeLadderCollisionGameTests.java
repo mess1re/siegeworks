@@ -22,7 +22,7 @@ public final class SiegeLadderCollisionGameTests {
     }
 
     @GameTest(template = "empty")
-    public static void ladderCollisionContainsOnlyVisibleSections(GameTestHelper helper) {
+    public static void visibleSections(GameTestHelper helper) {
         SiegeLadderEntity ladder = createLadder(helper);
         ladder.setSections(1);
 
@@ -43,7 +43,7 @@ public final class SiegeLadderCollisionGameTests {
     }
 
     @GameTest(template = "empty")
-    public static void ladderCanFallTowardEitherSideAroundOneRoot(GameTestHelper helper) {
+    public static void fallPivot(GameTestHelper helper) {
         SiegeLadderEntity ladder = createLadder(helper);
         ladder.setSections(4);
         setLeanDegrees(ladder, 0.0F);
@@ -71,7 +71,7 @@ public final class SiegeLadderCollisionGameTests {
     }
 
     @GameTest(template = "empty")
-    public static void ladderUsesModelBoundsInsteadOfStretchedEntityBox(GameTestHelper helper) {
+    public static void ladderModelBounds(GameTestHelper helper) {
         SiegeLadderEntity ladder = createLadder(helper);
         ladder.setSections(4);
         setLeanDegrees(ladder, 66.75F);
@@ -87,7 +87,7 @@ public final class SiegeLadderCollisionGameTests {
     }
 
     @GameTest(template = "empty", timeoutTicks = 300)
-    public static void ladderCanRestOnAnotherStructuresModelGeometry(GameTestHelper helper) {
+    public static void structureSupport(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
         BlockPos origin = helper.absolutePos(BlockPos.ZERO);
         SiegeTowerEntity tower = SiegeworksEntities.SIEGE_TOWER_ENTITY.get().create(level);

@@ -207,13 +207,13 @@ public class MonsMegEntity extends AbstractSiegeEntity implements GeoEntity, Sie
     @Override
     public InteractionResult handleSiegeInteraction(Player player, InteractionHand hand, ServerLevel serverLevel) {
         if (getFirstPassenger() != null && getFirstPassenger() != player) return InteractionResult.FAIL;
-        if (continueLoadingAction(player)) return showLoadingProgress(player);
+        if (loading.continueIfHeldItemMatches(player)) return loading.showProgress(player);
 
         ItemStack stack = player.getItemInHand(hand);
         int stage = getLoadStage();
 
         if (stage >= LOAD_STAGES.length) return InteractionResult.SUCCESS;
-        if (getCooldown() > 0) return showCooldownProgress(player);
+        if (getCooldown() > 0) return loading.showCooldown(player);
 
         if (stack.isEmpty() && canAddPassenger(player) && !player.isShiftKeyDown()) {
             player.startRiding(this);
@@ -223,10 +223,10 @@ public class MonsMegEntity extends AbstractSiegeEntity implements GeoEntity, Sie
 
         if (stage == 2 && getScattershotCount() > 0 && stack.is(SiegeworksItems.RAMROD.get())) {
             LoadingRequirement rammingStage = LOAD_STAGES[3];
-            if (!canBeginLoadingRequirement(player, hand, rammingStage)) return InteractionResult.SUCCESS;
+            if (!loading.canBegin(player, hand, rammingStage)) return InteractionResult.SUCCESS;
             setAmmoLoaded(SiegeAmmo.AMMO_IRON_SCATTERSHOT);
             setLoadStage(3);
-            return beginLoadingAction(player, hand, serverLevel, 3, rammingStage);
+            return loading.begin(player, hand, serverLevel, 3, rammingStage);
         }
         if (stage == 2 && stack.is(Items.IRON_NUGGET)) {
             int freeSlots = getScattershotProfile().capacity() - getScattershotCount();
@@ -240,8 +240,8 @@ public class MonsMegEntity extends AbstractSiegeEntity implements GeoEntity, Sie
 
             pendingManualScattershotCount = amount;
             LoadingRequirement scattershotStage = createIronScattershotStage(amount);
-            if (!canBeginLoadingRequirement(player, hand, scattershotStage)) return InteractionResult.SUCCESS;
-            return beginLoadingAction(player, hand, serverLevel, stage, scattershotStage,
+            if (!loading.canBegin(player, hand, scattershotStage)) return InteractionResult.SUCCESS;
+            return loading.begin(player, hand, serverLevel, stage, scattershotStage,
                     getScattershotBatchLoadingTicks(amount));
         }
         if (stage == 2 && getScattershotCount() > 0) {
@@ -249,15 +249,15 @@ public class MonsMegEntity extends AbstractSiegeEntity implements GeoEntity, Sie
         }
 
         LoadingRequirement required = LOAD_STAGES[stage];
-        if (!canBeginLoadingRequirement(player, hand, required)) return InteractionResult.SUCCESS;
-        return beginLoadingAction(player, hand, serverLevel, stage, required);
+        if (!loading.canBegin(player, hand, required)) return InteractionResult.SUCCESS;
+        return loading.begin(player, hand, serverLevel, stage, required);
     }
 
     @Override
     public boolean acceptsMountedItem(Player player, InteractionHand hand) {
         if (getFirstPassenger() != player) return false;
         ItemStack stack = player.getItemInHand(hand);
-        if (hasLoadingAction()) return stack.is(getActiveLoadingItem());
+        if (loading.active()) return stack.is(loading.activeItem());
         int stage = getLoadStage();
         if (stage < 0 || stage >= LOAD_STAGES.length) return false;
         if (stage == 2) {
@@ -280,7 +280,7 @@ public class MonsMegEntity extends AbstractSiegeEntity implements GeoEntity, Sie
             automatedLoading.reset();
             return SiegeActionResult.DENIED;
         }
-        if (hasLoadingAction() || getCooldown() > 0) {
+        if (loading.active() || getCooldown() > 0) {
             return SiegeActionResult.IN_PROGRESS;
         }
 
@@ -304,7 +304,7 @@ public class MonsMegEntity extends AbstractSiegeEntity implements GeoEntity, Sie
                 if (!automatedLoading.isActive()) {
                     int freeSlots = getScattershotProfile().capacity() - getScattershotCount();
                     pendingAutomatedScattershotCount = Math.min(freeSlots,
-                            countContainerItem(inventory, Items.IRON_NUGGET));
+                            inventory.countItem(Items.IRON_NUGGET));
                 }
                 if (pendingAutomatedScattershotCount <= 0) {
                     automatedLoading.reset();
@@ -384,7 +384,7 @@ public class MonsMegEntity extends AbstractSiegeEntity implements GeoEntity, Sie
 
     @Override
     public SiegeOperationState getOperationState() {
-        if (hasLoadingAction() || automatedLoading.isActive() || getLoadStage() > 0) {
+        if (loading.active() || automatedLoading.isActive() || getLoadStage() > 0) {
             return SiegeOperationState.LOADING;
         }
         return super.getOperationState();
@@ -400,7 +400,7 @@ public class MonsMegEntity extends AbstractSiegeEntity implements GeoEntity, Sie
         if (stage < 0 || stage >= LOAD_STAGES.length) return;
 
         LoadingRequirement required = LOAD_STAGES[stage];
-        if (stage == 2 && getActiveLoadingItem() == Items.IRON_NUGGET) {
+        if (stage == 2 && loading.activeItem() == Items.IRON_NUGGET) {
             int amount = Math.min(pendingManualScattershotCount,
                     getScattershotProfile().capacity() - getScattershotCount());
             pendingManualScattershotCount = 0;
@@ -412,7 +412,7 @@ public class MonsMegEntity extends AbstractSiegeEntity implements GeoEntity, Sie
         }
 
         if (stage == 2) {
-            if (!consumeLoadingRequirement(player, hand, required)) return;
+            if (!loading.consume(player, hand, required)) return;
             if (required.item() == Items.IRON_NUGGET) {
                 setAmmoLoaded(SiegeAmmo.AMMO_IRON_SCATTERSHOT);
                 setScattershotCount(Math.min(getScattershotProfile().capacity(),
@@ -432,7 +432,7 @@ public class MonsMegEntity extends AbstractSiegeEntity implements GeoEntity, Sie
         }
 
         if (required.item() == Items.FLINT_AND_STEEL && !allowFire(player)) return;
-        if (!consumeLoadingRequirement(player, hand, required)) return;
+        if (!loading.consume(player, hand, required)) return;
 
         if (required.item() == Items.FLINT_AND_STEEL) {
             setOperator(player);
@@ -588,17 +588,6 @@ public class MonsMegEntity extends AbstractSiegeEntity implements GeoEntity, Sie
         return Math.max(4, Math.round(getLoadingRequirementTicks("ammunition") * amount / (float) capacity));
     }
 
-    private static int countContainerItem(Container inventory, Item item) {
-        int count = 0;
-        for (int slot = 0; slot < inventory.getContainerSize(); slot++) {
-            ItemStack stack = inventory.getItem(slot);
-            if (stack.is(item)) {
-                count += stack.getCount();
-            }
-        }
-        return count;
-    }
-
     private Vec3 getMouthOffset(float pitch) {
         double yawRad = Math.toRadians(getVisualRotationYInDegrees());
         double pitchRad = Math.toRadians(pitch);
@@ -627,13 +616,13 @@ public class MonsMegEntity extends AbstractSiegeEntity implements GeoEntity, Sie
         serverLevel.playSound(null, soundPos.x, soundPos.y, soundPos.z,
                 me.mss1r.siegeworks.platform.MinecraftVersionCompat.genericExplodeSound(),
                 SoundSource.BLOCKS, 11.0f, 0.18f);
-        playSoundToPlayersInRange(serverLevel, SiegeworksSounds.CANNON_FIRE.get(),
+        audio.playInRange(serverLevel, SiegeworksSounds.CANNON_FIRE.get(),
                 0.0D, 70.0D, 16.0F, 1.0F, 0.1F, 0.0F);
         serverLevel.playSound(null, soundPos.x, soundPos.y, soundPos.z,
                 SoundEvents.TOTEM_USE, SoundSource.BLOCKS, 5.0f, 0.65f);
         serverLevel.playSound(null, soundPos.x, soundPos.y, soundPos.z,
                 SiegeworksSounds.RAIL_SKID.get(), SoundSource.BLOCKS, 3.5f, 0.65f);
-        playSoundToPlayersInRange(serverLevel, SiegeworksSounds.CANNON_FIRE.get(), 70.0, 520.0, 7.5f, 0.05f);
+        audio.playInRange(serverLevel, SiegeworksSounds.CANNON_FIRE.get(), 70.0, 520.0, 7.5f, 0.05f);
     }
 
     @Override

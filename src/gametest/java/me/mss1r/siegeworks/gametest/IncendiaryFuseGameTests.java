@@ -84,7 +84,7 @@ public final class IncendiaryFuseGameTests {
     }
 
     @GameTest(template = "empty", timeoutTicks = 20)
-    public static void potIsFilledBaseFirstThenSixAdditivesThenSealedWithAWick(GameTestHelper helper) {
+    public static void potAssemblyOrder(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
         BlockPos pos = placePot(helper, PotFilling.EMPTY);
         Player filler = SiegeGameTestPlayers.create(level);
@@ -314,7 +314,7 @@ public final class IncendiaryFuseGameTests {
     }
 
     @GameTest(template = "empty", timeoutTicks = 20)
-    public static void trebuchetHoldsItsLoadedPotInTheSlingNearTheGround(GameTestHelper helper) {
+    public static void loadedSlingHeight(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
         TrebuchetEntity trebuchet = SiegeworksEntities.TREBUCHET_ENTITY.get().create(level);
         helper.assertTrue(trebuchet != null, "Failed to create the trebuchet");
@@ -336,7 +336,7 @@ public final class IncendiaryFuseGameTests {
     }
 
     @GameTest(template = "empty", timeoutTicks = 20)
-    public static void siegeEnginesNeitherFreezeNorDrownNorTakePotions(GameTestHelper helper) {
+    public static void environmentImmunities(GameTestHelper helper) {
         OnagerEntity onager = SiegeworksEntities.ONAGER_ENTITY.get().create(helper.getLevel());
         helper.assertTrue(onager != null, "Failed to create the onager");
         helper.assertTrue(!onager.canFreeze(), "A siege engine freezes in powder snow");
@@ -357,7 +357,7 @@ public final class IncendiaryFuseGameTests {
     }
 
     @GameTest(template = "empty", timeoutTicks = 20)
-    public static void datapackPotFillingDecidesIngredientsLimitsAndWick(GameTestHelper helper) {
+    public static void customPotRecipe(GameTestHelper helper) {
         PotFilling saved = fill(Items.GUNPOWDER, Items.BLAZE_POWDER);
         Map<ResourceLocation, PotFillingProfile> before = SiegeProfileCatalogs.POT_FILLINGS.snapshot();
         SiegeProfileCatalogs.POT_FILLINGS.acceptFromServer(Map.of(PotFillingProfile.ID, new PotFillingProfile(

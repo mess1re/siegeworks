@@ -101,7 +101,7 @@ public final class CrewAndMaterialsGameTests {
     }
 
     @GameTest(template = "empty")
-    public static void emptyHandRetrievesOneProjectileAndPreservesWater(GameTestHelper helper) {
+    public static void retrieveFromWater(GameTestHelper helper) {
         var level = helper.getLevel();
         Player player = SiegeGameTestPlayers.create(level);
         BlockPos pos = helper.absolutePos(new BlockPos(2, 2, 2));
@@ -151,7 +151,7 @@ public final class CrewAndMaterialsGameTests {
     }
 
     @GameTest(template = "empty")
-    public static void ramImpactProfileIsIndependentOfEntityDamage(GameTestHelper helper) {
+    public static void ramDamageProfiles(GameTestHelper helper) {
         var json = JsonParser.parseString(
                 "{\"ramImpact\":{\"mass\":1000,\"width\":5,\"height\":5,\"spread\":1}}");
         helper.assertTrue(ProfileFormat.engine(json).isEmpty(), "Format check rejected ramImpact");
@@ -165,7 +165,7 @@ public final class CrewAndMaterialsGameTests {
     }
 
     @GameTest(template = "empty")
-    public static void ramCracksStoneAndNeighboursWithoutBreakingThroughTheWall(GameTestHelper helper) {
+    public static void localRamDamage(GameTestHelper helper) {
         var level = helper.getLevel();
         Vec3 origin = Vec3.atCenterOf(helper.absolutePos(new BlockPos(8, 8, 8)));
         BatteringRamEntity ram = SiegeworksEntities.BATTERING_RAM_ENTITY.get().create(level);
@@ -175,7 +175,7 @@ public final class CrewAndMaterialsGameTests {
         Player operator = SiegeGameTestPlayers.createRideable(level);
         helper.assertTrue(operator.startRiding(ram, true), "Ram operator could not board");
         ram.setOperator(operator);
-        BlockPos target = BlockPos.containing(origin.add(0, 36.0D / 16, 75.0D / 16));
+        BlockPos target = ram.blockPosition().offset(0, 2, 4);
         BlockPos beside = target.offset(1, 0, 0);
         BlockPos behind = target.offset(0, 0, 1);
         level.setBlock(target, Blocks.STONE.defaultBlockState(), 3);
@@ -206,7 +206,7 @@ public final class CrewAndMaterialsGameTests {
     }
 
     @GameTest(template = "empty")
-    public static void materialTagLabelUsesTranslationKeyAndIdFallback(GameTestHelper helper) {
+    public static void materialLabelFallback(GameTestHelper helper) {
         var material = BlueprintDefinition.Material.ofTag(MinecraftVersionCompat.id("example", "parts/frame"), 1);
         TranslatableContents wrapper = (TranslatableContents) material.displayName().getContents();
         TranslatableContents name = (TranslatableContents) ((Component) wrapper.getArgs()[0]).getContents();

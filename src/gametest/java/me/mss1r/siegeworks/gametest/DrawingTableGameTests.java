@@ -26,7 +26,7 @@ import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 @PrefixGameTestTemplate(false)
 public final class DrawingTableGameTests {
     @GameTest(template = "empty")
-    public static void closingTableKeepsMaterialsBeforeAndAfterDrawing(GameTestHelper helper) {
+    public static void closeKeepsMaterials(GameTestHelper helper) {
         var table = createTable(helper);
         var player = SiegeGameTestPlayers.createRideable(helper.getLevel());
         var menu = new DrawingTableMenu(1, player.getInventory(), table, table.getData());
@@ -83,7 +83,7 @@ public final class DrawingTableGameTests {
     }
 
     @GameTest(template = "empty")
-    public static void breakingTableReturnsMaterialsButNotTheResultPreview(GameTestHelper helper) {
+    public static void breakDropsOnlyInputs(GameTestHelper helper) {
         var table = createTable(helper);
         table.getContainer().setItem(DrawingTableBlockEntity.SLOT_RESULT, new ItemStack(BlueprintItems.BLUEPRINT.get()));
         var pos = table.getBlockPos();
@@ -108,7 +108,7 @@ public final class DrawingTableGameTests {
     }
 
     @GameTest(template = "empty")
-    public static void takingTheBlueprintClearsTheSheetAndConsumesMaterials(GameTestHelper helper) {
+    public static void blueprintPickupCost(GameTestHelper helper) {
         var table = createTable(helper);
         var mask = table.outline().mask();
         int scale = TracingRules.CANVAS_PIXELS / mask.resolution();

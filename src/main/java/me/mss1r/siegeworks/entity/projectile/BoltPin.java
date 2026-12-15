@@ -1,4 +1,4 @@
-package me.mss1r.siegeworks.gameplay.ballistics;
+package me.mss1r.siegeworks.entity.projectile;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
@@ -10,10 +10,11 @@ import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
+import org.jetbrains.annotations.Nullable;
 
 import java.util.UUID;
 
-public final class BoltPinningController {
+final class BoltPin {
     private static final String TAG_TARGET = "PinnedTarget";
     private static final String TAG_ANCHOR_X = "PinnedAnchorX";
     private static final String TAG_ANCHOR_Y = "PinnedAnchorY";
@@ -21,16 +22,16 @@ public final class BoltPinningController {
     private static final String TAG_TICKS = "PinTicks";
     private static final double DRIFT_TELEPORT_EPSILON_SQR = 1.0E-4D;
 
-    private final Host host;
+    private final AbstractBoltProjectile bolt;
     private UUID targetUuid;
     private Vec3 targetAnchor = Vec3.ZERO;
     private int ticksRemaining;
 
-    public BoltPinningController(Host host) {
-        this.host = host;
+    BoltPin(AbstractBoltProjectile bolt) {
+        this.bolt = bolt;
     }
 
-    public void save(CompoundTag tag) {
+    void save(CompoundTag tag) {
         if (targetUuid == null || ticksRemaining <= 0) {
             return;
         }
@@ -41,7 +42,7 @@ public final class BoltPinningController {
         tag.putInt(TAG_TICKS, ticksRemaining);
     }
 
-    public void load(CompoundTag tag) {
+    void load(CompoundTag tag) {
         clear();
         if (!tag.hasUUID(TAG_TARGET) || !tag.contains(TAG_TICKS)) {
             return;
@@ -54,21 +55,21 @@ public final class BoltPinningController {
         ticksRemaining = Math.max(0, tag.getInt(TAG_TICKS));
     }
 
-    public boolean tryPin(ServerLevel level, LivingEntity target, Vec3 impact, Vec3 direction) {
+    @Nullable
+    Vec3 tryPin(ServerLevel level, LivingEntity target, Vec3 impact, Vec3 direction) {
         PinData pin = findPinData(level, target, impact, direction);
         if (pin == null) {
-            return false;
+            return null;
         }
 
         targetUuid = target.getUUID();
         targetAnchor = pin.targetAnchor();
-        ticksRemaining = host.pinDurationTicks();
+        ticksRemaining = bolt.getPinDurationTicks();
         lock(target);
-        host.attach(target, pin.boltImpact(), direction);
-        return true;
+        return pin.boltImpact();
     }
 
-    public void tick(ServerLevel level) {
+    void tick(ServerLevel level) {
         if (targetUuid == null || ticksRemaining <= 0) {
             return;
         }
@@ -85,7 +86,7 @@ public final class BoltPinningController {
         }
     }
 
-    public void clear() {
+    void clear() {
         targetUuid = null;
         targetAnchor = Vec3.ZERO;
         ticksRemaining = 0;
@@ -128,9 +129,9 @@ public final class BoltPinningController {
         };
 
         for (Vec3 start : starts) {
-            Vec3 end = start.add(direction.scale(host.pinSearchDistance()));
+            Vec3 end = start.add(direction.scale(bolt.getPinSearchDistance()));
             BlockHitResult hit = level.clip(new ClipContext(start, end,
-                    ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, host.projectile()));
+                    ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, bolt));
             if (hit.getType() == HitResult.Type.BLOCK) {
                 return hit;
             }
@@ -167,16 +168,6 @@ public final class BoltPinningController {
         target.fallDistance = 0.0F;
         target.hasImpulse = true;
         target.hurtMarked = true;
-    }
-
-    public interface Host {
-        Entity projectile();
-
-        double pinSearchDistance();
-
-        int pinDurationTicks();
-
-        void attach(LivingEntity target, Vec3 impact, Vec3 direction);
     }
 
     private record PinData(Vec3 targetAnchor, Vec3 boltImpact) {

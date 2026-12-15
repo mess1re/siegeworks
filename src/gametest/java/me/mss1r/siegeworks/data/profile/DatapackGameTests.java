@@ -50,7 +50,7 @@ public final class DatapackGameTests {
     }
 
     @GameTest(template = "empty")
-    public static void fieldGunProfilesUseUpdatedMuzzleVelocities(GameTestHelper helper) {
+    public static void fieldGunVelocities(GameTestHelper helper) {
         var culverin = SiegeProfileCatalogs.ENGINES.forEntity(SiegeworksEntities.CULVERIN_ENTITY.get());
         var serpentine = SiegeProfileCatalogs.ENGINES.forEntity(SiegeworksEntities.SERPENTINE_ENTITY.get());
         helper.assertTrue(culverin.muzzleVelocity() == 300.0D, "Culverin profile did not load 300 m/s");
@@ -105,7 +105,7 @@ public final class DatapackGameTests {
     }
 
     @GameTest(template = "empty")
-    public static void startupCannotUseGenericDefaultsForAnInvalidCustomProfile(GameTestHelper helper) {
+    public static void invalidProfileFailsStartup(GameTestHelper helper) {
         var catalog = new ProfileCatalog<>(ProjectilePhysicsProfile.DEFAULT);
         var listener = loader(catalog);
         var resources = resources(resource("invalid-custom", OLD));
@@ -120,7 +120,7 @@ public final class DatapackGameTests {
     }
 
     @GameTest(template = "empty")
-    public static void highestValidPackWinsAndResetForgetsThePreviousWorld(GameTestHelper helper) {
+    public static void packPriorityAndWorldReset(GameTestHelper helper) {
         var catalog = new ProfileCatalog<>(ProjectilePhysicsProfile.DEFAULT);
         var listener = loader(catalog);
         var resources = resources(resource("broken-lower", OLD), resource("valid-upper", NEW));
@@ -133,7 +133,7 @@ public final class DatapackGameTests {
     }
 
     @GameTest(template = "empty")
-    public static void serverProjectileProfilesSurviveTheirNetworkCodec(GameTestHelper helper) {
+    public static void projectileProfileSync(GameTestHelper helper) {
         var profile = SiegeProfileCatalogs.PROJECTILES.forEntity(SiegeworksEntities.TOWER_CROSSBOW_BOLT_PROJECTILE.get());
         var encoded = ProjectilePhysicsProfile.CODEC.encodeStart(JsonOps.INSTANCE, profile).result().orElseThrow();
         var decoded = ProjectilePhysicsProfile.CODEC.parse(JsonOps.INSTANCE, encoded).result().orElseThrow();
@@ -152,7 +152,7 @@ public final class DatapackGameTests {
     }
 
     @GameTest(template = "empty")
-    public static void stoneFractureConfigUsesJoulesWithoutRescaling(GameTestHelper helper) {
+    public static void fractureEnergyUnits(GameTestHelper helper) {
         double before = SiegeworksServerConfig.getStoneFractureEnergy();
         var materials = BlockMaterialProfiles.CATALOG.snapshot();
         var pos = helper.absolutePos(new BlockPos(2, 2, 2));
@@ -185,7 +185,7 @@ public final class DatapackGameTests {
     }
 
     @GameTest(template = "empty")
-    public static void secondaryMaterialDoesNotRetuneExistingBlockResistance(GameTestHelper helper) {
+    public static void secondaryMaterialKeepsResistance(GameTestHelper helper) {
         var before = BlockMaterialProfiles.CATALOG.snapshot();
         try {
             var pos = helper.absolutePos(new BlockPos(2, 2, 2));
@@ -205,7 +205,7 @@ public final class DatapackGameTests {
     }
 
     @GameTest(template = "empty")
-    public static void explicitFractureOverridesIgnoreTheStoneConfig(GameTestHelper helper) {
+    public static void fractureOverridePriority(GameTestHelper helper) {
         double before = SiegeworksServerConfig.getStoneFractureEnergy();
         var materials = BlockMaterialProfiles.CATALOG.snapshot();
         var pos = helper.absolutePos(new BlockPos(2, 2, 2));
@@ -227,7 +227,7 @@ public final class DatapackGameTests {
     }
 
     @GameTest(template = "empty")
-    public static void blockOverridesKeepShapeAndLeaveOtherBlocksAlone(GameTestHelper helper) {
+    public static void scopedBlockOverrides(GameTestHelper helper) {
         var before = BlockMaterialProfiles.CATALOG.snapshot();
         try {
             var stone = Blocks.STONE.defaultBlockState();
@@ -250,7 +250,7 @@ public final class DatapackGameTests {
     }
 
     @GameTest(template = "empty")
-    public static void directBlocksBeatTagsAndHigherTagPriorityWins(GameTestHelper helper) {
+    public static void materialRulePriority(GameTestHelper helper) {
         var before = BlockMaterialProfiles.CATALOG.snapshot();
         var logs = material("{\"tag\":\"minecraft:logs\",\"priority\":10,\"fractureEnergy\":100000}");
         var spruce = material("{\"tag\":\"minecraft:spruce_logs\",\"priority\":20,\"fractureEnergy\":200000}");
@@ -269,7 +269,7 @@ public final class DatapackGameTests {
     }
 
     @GameTest(template = "empty")
-    public static void projectileResistanceIsUsedByTheCuttingLimit(GameTestHelper helper) {
+    public static void cuttingLimitResistance(GameTestHelper helper) {
         var before = BlockMaterialProfiles.CATALOG.snapshot();
         var pos = helper.absolutePos(new BlockPos(2, 2, 2));
         var stone = Blocks.STONE.defaultBlockState();

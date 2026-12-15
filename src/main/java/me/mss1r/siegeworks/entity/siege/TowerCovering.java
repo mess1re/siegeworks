@@ -1,4 +1,4 @@
-package me.mss1r.siegeworks.gameplay.upgrade;
+package me.mss1r.siegeworks.entity.siege;
 
 import me.mss1r.siegeworks.platform.MinecraftVersionCompat;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -15,7 +15,6 @@ import net.minecraft.tags.TagKey;
 import net.minecraft.util.Mth;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
-import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.ai.attributes.AttributeInstance;
 import net.minecraft.world.entity.ai.attributes.AttributeModifier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
@@ -29,7 +28,7 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.UUID;
 
-public final class TowerCoveringController {
+final class TowerCovering {
     private static final String TAG_BOTTOM = "LeatherBottom";
     private static final String TAG_TOP = "LeatherTop";
     private static final String TAG_BOTTOM_MATERIALS = "LeatherBottomMaterials";
@@ -48,48 +47,50 @@ public final class TowerCoveringController {
     private static final TagKey<Item> MATERIALS = TagKey.create(
             Registries.ITEM, MinecraftVersionCompat.id("siegeworks", "tower_coverings"));
 
-    private final Host host;
+    private final SiegeTowerEntity tower;
     private final Map<ResourceLocation, Integer> bottomMaterials = new LinkedHashMap<>();
     private final Map<ResourceLocation, Integer> topMaterials = new LinkedHashMap<>();
 
-    public TowerCoveringController(Host host) {
-        this.host = host;
+    TowerCovering(SiegeTowerEntity tower) {
+        this.tower = tower;
     }
 
-    public boolean accepts(ItemStack stack) {
+    boolean accepts(ItemStack stack) {
         return stack.is(MATERIALS);
     }
 
-    public int bottomProgress() {
-        return host.bottomProgress();
+    int bottomProgress() {
+        return tower.getEntityData().get(SiegeTowerEntity.LEATHER_BOTTOM_PROGRESS);
     }
 
-    public int topProgress() {
-        return host.topProgress();
+    int topProgress() {
+        return tower.getEntityData().get(SiegeTowerEntity.LEATHER_TOP_PROGRESS);
     }
 
-    public boolean hasBottom() {
+    boolean hasBottom() {
         return bottomProgress() >= MATERIALS_PER_LAYER;
     }
 
-    public boolean hasTop() {
+    boolean hasTop() {
         return topProgress() >= MATERIALS_PER_LAYER;
     }
 
-    public boolean installed() {
+    boolean installed() {
         return hasBottom() || hasTop();
     }
 
-    public Map<ResourceLocation, Integer> materials() {
+    Map<ResourceLocation, Integer> materials() {
         Map<ResourceLocation, Integer> materials = new LinkedHashMap<>();
         bottomMaterials.forEach((item, count) -> materials.merge(item, count, Integer::sum));
         topMaterials.forEach((item, count) -> materials.merge(item, count, Integer::sum));
         return Collections.unmodifiableMap(materials);
     }
 
-    public void load(CompoundTag tag) {
-        host.setBottomProgress(Mth.clamp(tag.getInt(TAG_BOTTOM), 0, MATERIALS_PER_LAYER));
-        host.setTopProgress(Mth.clamp(tag.getInt(TAG_TOP), 0, MATERIALS_PER_LAYER));
+    void load(CompoundTag tag) {
+        tower.getEntityData().set(SiegeTowerEntity.LEATHER_BOTTOM_PROGRESS,
+                Mth.clamp(tag.getInt(TAG_BOTTOM), 0, MATERIALS_PER_LAYER));
+        tower.getEntityData().set(SiegeTowerEntity.LEATHER_TOP_PROGRESS,
+                Mth.clamp(tag.getInt(TAG_TOP), 0, MATERIALS_PER_LAYER));
         loadMaterials(tag.getList(TAG_BOTTOM_MATERIALS, Tag.TAG_COMPOUND),
                 bottomMaterials, bottomProgress());
         loadMaterials(tag.getList(TAG_TOP_MATERIALS, Tag.TAG_COMPOUND),
@@ -97,14 +98,14 @@ public final class TowerCoveringController {
         refreshDurability();
     }
 
-    public void save(CompoundTag tag) {
+    void save(CompoundTag tag) {
         tag.putInt(TAG_BOTTOM, bottomProgress());
         tag.putInt(TAG_TOP, topProgress());
         tag.put(TAG_BOTTOM_MATERIALS, saveMaterials(bottomMaterials));
         tag.put(TAG_TOP_MATERIALS, saveMaterials(topMaterials));
     }
 
-    public InteractionResult add(Player player, ItemStack source, ServerLevel level) {
+    InteractionResult add(Player player, ItemStack source, ServerLevel level) {
         boolean bottomLayer;
         Map<ResourceLocation, Integer> targetMaterials;
         String layerKey;
@@ -128,16 +129,16 @@ public final class TowerCoveringController {
         ResourceLocation materialId = BuiltInRegistries.ITEM.getKey(source.getItem());
         targetMaterials.merge(materialId, added, Integer::sum);
         if (bottomLayer) {
-            host.setBottomProgress(current + added);
+            tower.getEntityData().set(SiegeTowerEntity.LEATHER_BOTTOM_PROGRESS, current + added);
         } else {
-            host.setTopProgress(current + added);
+            tower.getEntityData().set(SiegeTowerEntity.LEATHER_TOP_PROGRESS, current + added);
         }
         refreshDurability();
         if (!player.getAbilities().instabuild) {
             source.shrink(added);
         }
 
-        level.playSound(null, host.tower().blockPosition(),
+        level.playSound(null, tower.blockPosition(),
                 me.mss1r.siegeworks.platform.MinecraftVersionCompat.leatherEquipSound(),
                 SoundSource.BLOCKS, 1.0F, 1.0F);
         player.displayClientMessage(Component.translatable(
@@ -148,7 +149,7 @@ public final class TowerCoveringController {
         return InteractionResult.SUCCESS;
     }
 
-    public InteractionResult remove(Player player, ItemStack shears, InteractionHand hand,
+    InteractionResult remove(Player player, ItemStack shears, InteractionHand hand,
                                     ServerLevel level) {
         boolean topLayer = topProgress() > 0;
         Map<ResourceLocation, Integer> removedMaterials = topLayer ? topMaterials : bottomMaterials;
@@ -159,13 +160,13 @@ public final class TowerCoveringController {
         returnMaterials(player, removedMaterials);
         removedMaterials.clear();
         if (topLayer) {
-            host.setTopProgress(0);
+            tower.getEntityData().set(SiegeTowerEntity.LEATHER_TOP_PROGRESS, 0);
         } else {
-            host.setBottomProgress(0);
+            tower.getEntityData().set(SiegeTowerEntity.LEATHER_BOTTOM_PROGRESS, 0);
         }
         refreshDurability();
         me.mss1r.siegeworks.platform.MinecraftVersionCompat.damageHeldItem(shears, 1, player, hand);
-        level.playSound(null, host.tower().blockPosition(), SoundEvents.SHEEP_SHEAR,
+        level.playSound(null, tower.blockPosition(), SoundEvents.SHEEP_SHEAR,
                 SoundSource.BLOCKS, 1.0F, 1.0F);
         player.displayClientMessage(Component.translatable(
                 "message.siegeworks.tower.covering_removed",
@@ -174,7 +175,6 @@ public final class TowerCoveringController {
     }
 
     private void refreshDurability() {
-        LivingEntity tower = host.tower();
         AttributeInstance maxHealth = tower.getAttribute(Attributes.MAX_HEALTH);
         if (maxHealth == null) {
             return;
@@ -184,7 +184,7 @@ public final class TowerCoveringController {
         double expectedBonus = completedLayers * HEALTH_PER_LAYER;
         AttributeModifier existing = maxHealth.getModifier(HEALTH_MODIFIER_ID);
         if (existing != null && modifierAmount(existing) == expectedBonus) {
-            clearFireWhenCovered(tower);
+            clearFireWhenCovered();
             return;
         }
 
@@ -207,10 +207,10 @@ public final class TowerCoveringController {
 
         float addedHealth = (float) Math.max(0.0D, expectedBonus - previousBonus);
         tower.setHealth(Math.min(tower.getHealth() + addedHealth, tower.getMaxHealth()));
-        clearFireWhenCovered(tower);
+        clearFireWhenCovered();
     }
 
-    private void clearFireWhenCovered(LivingEntity tower) {
+    private void clearFireWhenCovered() {
         if (installed() && tower.isOnFire()) {
             tower.clearFire();
         }
@@ -270,17 +270,5 @@ public final class TowerCoveringController {
         *///?} else {
         return modifier.amount();
         //?}
-    }
-
-    public interface Host {
-        LivingEntity tower();
-
-        int bottomProgress();
-
-        void setBottomProgress(int progress);
-
-        int topProgress();
-
-        void setTopProgress(int progress);
     }
 }

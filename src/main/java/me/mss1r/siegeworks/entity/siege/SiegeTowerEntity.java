@@ -11,18 +11,15 @@ import me.mss1r.siegeworks.gameplay.ownership.SiegeAccess;
 import me.mss1r.siegeworks.gameplay.crew.SiegePassengerPhysics;
 import me.mss1r.siegeworks.gameplay.crew.tower.TowerCrewRoster;
 import me.mss1r.siegeworks.gameplay.crew.tower.TowerCrewRoster.Seat;
-import me.mss1r.siegeworks.gameplay.crew.tower.TowerCrewCoordinator;
+import me.mss1r.siegeworks.gameplay.crew.tower.TowerBoarding;
 import me.mss1r.siegeworks.gameplay.crew.tower.TowerPassengerLayout;
 import me.mss1r.siegeworks.gameplay.audio.SiegeSoundProfile;
-import me.mss1r.siegeworks.gameplay.movement.tower.TowerBridgeController;
 import me.mss1r.siegeworks.gameplay.towing.TowingProfile;
-import me.mss1r.siegeworks.gameplay.upgrade.TowerBannerRack;
+import me.mss1r.siegeworks.gameplay.upgrade.SiegeBannerRack;
 import me.mss1r.siegeworks.gameplay.upgrade.SiegeBannerInteraction;
-import me.mss1r.siegeworks.gameplay.upgrade.TowerCoveringController;
 import me.mss1r.siegeworks.registry.SiegeworksSounds;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
-import net.minecraft.core.RegistryAccess;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.network.syncher.EntityDataSerializers;
@@ -65,25 +62,24 @@ import software.bernie.geckolib.util.GeckoLibUtil;
 
 import java.util.List;
 import java.util.Map;
-import java.util.UUID;
 
 public class SiegeTowerEntity extends AbstractSiegeEntity
         implements GeoEntity, SiegeTransportControl {
-    private static final EntityDataAccessor<Boolean> BRIDGE_OPEN =
+    static final EntityDataAccessor<Boolean> BRIDGE_OPEN =
             SynchedEntityData.defineId(SiegeTowerEntity.class, EntityDataSerializers.BOOLEAN);
-    private static final EntityDataAccessor<Integer> BRIDGE_PRESET =
+    static final EntityDataAccessor<Integer> BRIDGE_PRESET =
             SynchedEntityData.defineId(SiegeTowerEntity.class, EntityDataSerializers.INT);
-    private static final EntityDataAccessor<Float> BRIDGE_PROGRESS =
+    static final EntityDataAccessor<Float> BRIDGE_PROGRESS =
             SynchedEntityData.defineId(SiegeTowerEntity.class, EntityDataSerializers.FLOAT);
-    private static final EntityDataAccessor<Float> BRIDGE_TARGET_PROGRESS =
+    static final EntityDataAccessor<Float> BRIDGE_TARGET_PROGRESS =
             SynchedEntityData.defineId(SiegeTowerEntity.class, EntityDataSerializers.FLOAT);
     private static final EntityDataAccessor<String> SEAT_DATA =
             SynchedEntityData.defineId(SiegeTowerEntity.class, EntityDataSerializers.STRING);
     private static final EntityDataAccessor<CompoundTag> BANNER_DATA =
             SynchedEntityData.defineId(SiegeTowerEntity.class, EntityDataSerializers.COMPOUND_TAG);
-    private static final EntityDataAccessor<Integer> LEATHER_BOTTOM_PROGRESS =
+    static final EntityDataAccessor<Integer> LEATHER_BOTTOM_PROGRESS =
             SynchedEntityData.defineId(SiegeTowerEntity.class, EntityDataSerializers.INT);
-    private static final EntityDataAccessor<Integer> LEATHER_TOP_PROGRESS =
+    static final EntityDataAccessor<Integer> LEATHER_TOP_PROGRESS =
             SynchedEntityData.defineId(SiegeTowerEntity.class, EntityDataSerializers.INT);
 
     public static final int BANNER_SLOT_COUNT = 4;
@@ -131,121 +127,12 @@ public class SiegeTowerEntity extends AbstractSiegeEntity
             .withMovementRange(40.0);
 
     private final AnimatableInstanceCache animatableInstanceCache = GeckoLibUtil.createInstanceCache(this);
-    private final TowerBannerRack bannerRack = new TowerBannerRack(
-            new TowerBannerRack.Host() {
-                @Override
-                public boolean clientSide() {
-                    return level().isClientSide;
-                }
-
-                @Override
-                public RegistryAccess registryAccess() {
-                    return level().registryAccess();
-                }
-
-                @Override
-                public CompoundTag synchronizedData() {
-                    return entityData.get(BANNER_DATA);
-                }
-
-                @Override
-                public void setSynchronizedData(CompoundTag data) {
-                    entityData.set(BANNER_DATA, data);
-                }
-
-                @Override
-                public void drop(ItemStack stack) {
-                    spawnAtLocation(stack);
-                }
-            },
-            BANNER_SLOT_COUNT);
-    private final TowerCrewRoster crewRoster = new TowerCrewRoster(
-            new TowerCrewRoster.Host() {
-                @Override
-                public boolean clientSide() {
-                    return level().isClientSide;
-                }
-
-                @Override
-                public List<Entity> passengers() {
-                    return getPassengers();
-                }
-
-                @Override
-                public String synchronizedData() {
-                    return entityData.get(SEAT_DATA);
-                }
-
-                @Override
-                public void setSynchronizedData(String data) {
-                    entityData.set(SEAT_DATA, data);
-                }
-            });
-    private final TowerCrewCoordinator crew = new TowerCrewCoordinator(
-            new TowerCrewCoordinator.Host() {
-                @Override public boolean clientSide() { return level().isClientSide; }
-                @Override public boolean draftMount(Entity entity) { return isDraftMount(entity); }
-                @Override public boolean pushBarsManned() { return !isTowed(); }
-                @Override public boolean supportedDirectOperator(Entity entity) {
-                    return isSupportedDirectOperator(entity);
-                }
-                @Override public void setOperator(LivingEntity operator) {
-                    SiegeTowerEntity.this.setOperator(operator);
-                }
-            }, crewRoster);
-    private final TowerBridgeController bridge = new TowerBridgeController(
-            new TowerBridgeController.Host() {
-                @Override public LivingEntity vehicle() { return SiegeTowerEntity.this; }
-                @Override public Level level() { return SiegeTowerEntity.this.level(); }
-                @Override public boolean clientSide() { return SiegeTowerEntity.this.level().isClientSide; }
-                @Override public int tickCount() { return SiegeTowerEntity.this.tickCount; }
-                @Override public double x() { return getX(); }
-                @Override public double y() { return getY(); }
-                @Override public double z() { return getZ(); }
-                @Override public float visualYaw() { return getVisualRotationYInDegrees(); }
-                @Override public boolean open() { return entityData.get(BRIDGE_OPEN); }
-                @Override public void setOpen(boolean open) { entityData.set(BRIDGE_OPEN, open); }
-                @Override public int preset() { return entityData.get(BRIDGE_PRESET); }
-                @Override public void setPreset(int preset) { entityData.set(BRIDGE_PRESET, preset); }
-                @Override public float progress() { return entityData.get(BRIDGE_PROGRESS); }
-                @Override public void setProgress(float progress) { entityData.set(BRIDGE_PROGRESS, progress); }
-                @Override public float targetProgress() { return entityData.get(BRIDGE_TARGET_PROGRESS); }
-                @Override public void setTargetProgress(float progress) {
-                    entityData.set(BRIDGE_TARGET_PROGRESS, progress);
-                }
-                @Override public Vec3 findSafeAtHeight(double x, double y, double z) {
-                    return SiegeTowerEntity.this.findSafeAtHeight(x, y, z);
-                }
-            });
-    private final TowerCoveringController covering = new TowerCoveringController(
-            new TowerCoveringController.Host() {
-                @Override
-                public SiegeTowerEntity tower() {
-                    return SiegeTowerEntity.this;
-                }
-
-                @Override
-                public int bottomProgress() {
-                    return entityData.get(LEATHER_BOTTOM_PROGRESS);
-                }
-
-                @Override
-                public void setBottomProgress(int progress) {
-                    entityData.set(LEATHER_BOTTOM_PROGRESS, progress);
-                }
-
-                @Override
-                public int topProgress() {
-                    return entityData.get(LEATHER_TOP_PROGRESS);
-                }
-
-                @Override
-                public void setTopProgress(int progress) {
-                    entityData.set(LEATHER_TOP_PROGRESS, progress);
-                }
-            });
-    private UUID pendingDriverBoardUuid;
-    private UUID pendingPusherBoardUuid;
+    private final SiegeBannerRack bannerRack = new SiegeBannerRack(
+            this, BANNER_DATA, BANNER_SLOT_COUNT, "TowerBanners");
+    private final TowerCrewRoster crewRoster = new TowerCrewRoster(this, SEAT_DATA);
+    private final TowerBoarding boarding = new TowerBoarding(this, crewRoster, this::isSupportedDirectOperator);
+    private final TowerBridge bridge = new TowerBridge(this);
+    private final TowerCovering covering = new TowerCovering(this);
     private boolean wheelPositionInitialized;
     private double lastWheelX;
     private double lastWheelZ;
@@ -273,7 +160,7 @@ public class SiegeTowerEntity extends AbstractSiegeEntity
         var data = builder;
     //?}
         data.define(BRIDGE_OPEN, false);
-        data.define(BRIDGE_PRESET, TowerBridgeController.DEFAULT_PRESET);
+        data.define(BRIDGE_PRESET, TowerBridge.DEFAULT_PRESET);
         data.define(BRIDGE_PROGRESS, 0.0F);
         data.define(BRIDGE_TARGET_PROGRESS, 0.0F);
         data.define(SEAT_DATA, "");
@@ -391,7 +278,7 @@ public class SiegeTowerEntity extends AbstractSiegeEntity
 
     @Override
     public double getAutomatedDeploymentDistance() {
-        return TowerBridgeController.AUTOMATED_DEPLOYMENT_DISTANCE;
+        return TowerBridge.AUTOMATED_DEPLOYMENT_DISTANCE;
     }
 
     public int getBridgePreset() {
@@ -505,15 +392,15 @@ public class SiegeTowerEntity extends AbstractSiegeEntity
             return InteractionResult.PASS;
         }
 
-        if (driverSlotAvailable(player.getUUID())) {
+        if (crewRoster.driverSlotAvailable(player.getUUID())) {
             return isPlayerInDriverBoardingArea(player)
-                    ? boardDriver(player)
+                    ? boarding.boardDriver(player)
                     : InteractionResult.PASS;
         }
         if (!isPlayerInCrewBoardingArea(player)) {
             return InteractionResult.PASS;
         }
-        return boardPusherPlayer(player);
+        return boarding.boardPusher(player);
     }
 
     @Override
@@ -523,7 +410,7 @@ public class SiegeTowerEntity extends AbstractSiegeEntity
         }
         if (!isPlayerOnThirdFloor(player)) {
             if (player.isShiftKeyDown() || player.isSecondaryUseActive()
-                    || (driverSlotAvailable(player.getUUID())
+                    || (crewRoster.driverSlotAvailable(player.getUUID())
                     ? !isPlayerInDriverBoardingArea(player)
                     : !isPlayerInCrewBoardingArea(player))) {
                 return InteractionResult.PASS;
@@ -592,59 +479,7 @@ public class SiegeTowerEntity extends AbstractSiegeEntity
 
     @Override
     protected InteractionResult boardForCapture(Player player) {
-        return isPlayerInDriverBoardingArea(player) ? boardDriver(player) : InteractionResult.PASS;
-    }
-
-    private InteractionResult boardDriver(Player player) {
-        if (player.getVehicle() == this) {
-            return InteractionResult.SUCCESS;
-        }
-
-        UUID uuid = player.getUUID();
-        if (!driverSlotAvailable(uuid)) {
-            return InteractionResult.SUCCESS;
-        }
-
-        crewRoster.clearReservation(uuid);
-
-        pendingDriverBoardUuid = uuid;
-        try {
-            if (!player.startRiding(this)) {
-                return InteractionResult.PASS;
-            }
-        } finally {
-            pendingDriverBoardUuid = null;
-        }
-
-        crewRoster.assignDriver(uuid);
-        setOperator(player);
-        return InteractionResult.SUCCESS;
-    }
-
-    private InteractionResult boardPusherPlayer(Player player) {
-        if (player.getVehicle() == this) {
-            return InteractionResult.SUCCESS;
-        }
-
-        UUID uuid = player.getUUID();
-        int slot = firstFreePusherSlot();
-        if (slot < 0) {
-            player.displayClientMessage(Component.translatable("siege.tower.no_pusher_room"), true);
-            return InteractionResult.SUCCESS;
-        }
-
-        crewRoster.assignPusher(uuid, slot);
-        pendingPusherBoardUuid = uuid;
-        try {
-            if (!player.startRiding(this, true)) {
-                crewRoster.removePusher(uuid);
-                return InteractionResult.PASS;
-            }
-        } finally {
-            pendingPusherBoardUuid = null;
-        }
-
-        return InteractionResult.SUCCESS;
+        return isPlayerInDriverBoardingArea(player) ? boarding.boardDriver(player) : InteractionResult.PASS;
     }
 
     private void requestBridgeToggle(ServerPlayer player) {
@@ -687,42 +522,42 @@ public class SiegeTowerEntity extends AbstractSiegeEntity
 
     @Override
     protected boolean canAddOperator(Entity entity) {
-        return crew.canAddOperator(entity, pendingDriverBoardUuid, pendingPusherBoardUuid);
+        return boarding.canAddOperator(entity);
     }
 
     @Override
     protected void addPassenger(Entity passenger) {
         super.addPassenger(passenger);
-        crew.passengerAdded(passenger);
+        boarding.passengerAdded(passenger);
     }
 
     @Override
     protected boolean couldAcceptPassenger() {
-        return getPassengers().size() < crew.capacity();
+        return getPassengers().size() < crewRoster.capacity();
     }
 
     @Override
     protected boolean operatorControlsRotation(Entity passenger) {
-        return isDriver(passenger);
+        return crewRoster.isDriver(passenger);
     }
 
     public boolean isInteriorPassenger(Entity passenger) {
-        return !(passenger instanceof Player) && getSeat(passenger) != null;
+        return !(passenger instanceof Player) && crewRoster.seat(passenger) != null;
     }
 
     public boolean isPusher(Entity passenger) {
-        return getPusherSlot(passenger) != null;
+        return crewRoster.pusherSlot(passenger) != null;
     }
 
     public boolean isPushingCrew(Entity passenger) {
-        return isDriver(passenger) || isPusher(passenger);
+        return crewRoster.isDriver(passenger) || isPusher(passenger);
     }
 
     public int getPushingCrewSlot(Entity passenger) {
-        if (isDriver(passenger)) {
+        if (crewRoster.isDriver(passenger)) {
             return 0;
         }
-        Integer pusherSlot = getPusherSlot(passenger);
+        Integer pusherSlot = crewRoster.pusherSlot(passenger);
         return pusherSlot == null ? -1 : pusherSlot + 1;
     }
 
@@ -741,28 +576,28 @@ public class SiegeTowerEntity extends AbstractSiegeEntity
     }
 
     public boolean hasActiveDriver() {
-        return getDriverPassenger() != null;
+        return crewRoster.driverPassenger() != null;
     }
 
     public boolean reservePusher(LivingEntity passenger) {
-        return crew.reservePusher(passenger, this);
+        return boarding.reservePusher(passenger);
     }
 
     public boolean reserveDriver(LivingEntity passenger) {
-        return crew.reserveDriver(passenger);
+        return boarding.reserveDriver(passenger);
     }
 
     public boolean reserveInteriorSeat(LivingEntity passenger) {
-        return crew.reserveInteriorSeat(passenger, this);
+        return boarding.reserveInteriorSeat(passenger);
     }
 
     public void cancelBoardingReservation(Entity passenger) {
-        crew.cancelReservation(passenger, this);
+        boarding.cancelReservation(passenger);
     }
 
     @Override
     public boolean preparePassengerForAutomatedExit(LivingEntity passenger) {
-        return crew.prepareForSecondFloorExit(passenger, this);
+        return boarding.prepareForSecondFloorExit(passenger);
     }
 
     @Override
@@ -783,11 +618,11 @@ public class SiegeTowerEntity extends AbstractSiegeEntity
         if (passenger.getVehicle() != this) {
             return false;
         }
-        if (!crew.prepareForGroundExit(passenger, this) && !force) {
+        if (!boarding.prepareForGroundExit(passenger) && !force) {
             return false;
         }
 
-        Seat seat = getServerSeat(passenger);
+        Seat seat = crewRoster.serverSeat(passenger);
         Vec3 spot = seat == null
                 ? null
                 : findGroundDismount(passenger,
@@ -801,13 +636,13 @@ public class SiegeTowerEntity extends AbstractSiegeEntity
 
     @Override
     public boolean canPassengerExit(LivingEntity passenger) {
-        Seat seat = getServerSeat(passenger);
+        Seat seat = crewRoster.serverSeat(passenger);
         return bridge.canPassengerExit(passenger, seat);
     }
 
     @Override
     public boolean disembarkPassenger(LivingEntity passenger) {
-        return bridge.disembarkPassenger(passenger, getServerSeat(passenger));
+        return bridge.disembarkPassenger(passenger, crewRoster.serverSeat(passenger));
     }
 
     @Override
@@ -843,16 +678,16 @@ public class SiegeTowerEntity extends AbstractSiegeEntity
 
     @Override
     protected Vec3 getOperatorOffset(Entity entity) {
-        if (isDriver(entity)) {
+        if (crewRoster.isDriver(entity)) {
             return TowerPassengerLayout.driverOffset();
         }
 
-        Integer pusherSlot = getPusherSlot(entity);
+        Integer pusherSlot = crewRoster.pusherSlot(entity);
         if (pusherSlot != null && TowerPassengerLayout.validPusherSlot(pusherSlot)) {
             return TowerPassengerLayout.pusherOffset(pusherSlot);
         }
 
-        Seat seat = getSeat(entity);
+        Seat seat = crewRoster.seat(entity);
         if (seat == null) {
             return Vec3.ZERO;
         }
@@ -902,7 +737,7 @@ public class SiegeTowerEntity extends AbstractSiegeEntity
         int activeCrew = 0;
         for (Entity passenger : getPassengers()) {
             if (passenger instanceof LivingEntity living && living.isAlive()
-                    && (isDriver(passenger) || isPusher(passenger))) {
+                    && (crewRoster.isDriver(passenger) || isPusher(passenger))) {
                 activeCrew++;
             }
         }
@@ -923,7 +758,7 @@ public class SiegeTowerEntity extends AbstractSiegeEntity
             return;
         }
 
-        if (isDriver(entity)) {
+        if (crewRoster.isDriver(entity)) {
             SiegePassengerPhysics.updatePassengerState(this, entity);
         }
         if (isPushingCrew(entity) || !(entity instanceof Player)) {
@@ -944,22 +779,22 @@ public class SiegeTowerEntity extends AbstractSiegeEntity
 
     @Override
     public Vec3 getDismountLocationForPassenger(LivingEntity passenger) {
-        Integer pusherSlot = getPusherSlot(passenger);
+        Integer pusherSlot = crewRoster.pusherSlot(passenger);
         if (pusherSlot != null && TowerPassengerLayout.validPusherSlot(pusherSlot)) {
             return findGroundDismount(passenger, TowerPassengerLayout.pusherOffset(pusherSlot));
         }
-        if (isDriver(passenger) || getSeat(passenger) == null) {
+        if (crewRoster.isDriver(passenger) || crewRoster.seat(passenger) == null) {
             return findGroundDismount(passenger, TowerPassengerLayout.driverOffset());
         }
 
-        Seat seat = getSeat(passenger);
+        Seat seat = crewRoster.seat(passenger);
         return findInteriorFloorDismount(seat);
     }
 
     @Override
     protected void removePassenger(Entity passenger) {
         super.removePassenger(passenger);
-        crew.passengerRemoved(passenger);
+        boarding.passengerRemoved(passenger);
     }
 
     @Override
@@ -1024,7 +859,7 @@ public class SiegeTowerEntity extends AbstractSiegeEntity
         return safe == null ? new Vec3(x, getY() + 0.1D, z) : safe;
     }
 
-    private Vec3 findSafeAtHeight(double x, double y, double z) {
+    Vec3 findSafeAtHeight(double x, double y, double z) {
         int centerY = Mth.floor(y);
         for (int dy = 2; dy >= -4; dy--) {
             BlockPos feet = BlockPos.containing(x, centerY + dy, z);
@@ -1076,45 +911,4 @@ public class SiegeTowerEntity extends AbstractSiegeEntity
             }
         }
     }
-
-    private boolean isDriver(Entity entity) {
-        return crew.isDriver(entity);
-    }
-
-    private Seat getSeat(Entity entity) {
-        return crew.seat(entity);
-    }
-
-    private Seat getServerSeat(Entity entity) {
-        return crew.serverSeat(entity);
-    }
-
-    private Integer getPusherSlot(Entity entity) {
-        return crew.pusherSlot(entity);
-    }
-
-    private void assignSeat(UUID uuid, int floor, int slot) {
-        crewRoster.assignSeat(uuid, floor, slot);
-    }
-
-    private boolean driverSlotAvailable(UUID candidate) {
-        return crewRoster.driverSlotAvailable(candidate);
-    }
-
-    private Entity getDriverPassenger() {
-        return crew.driverPassenger();
-    }
-
-    private Seat firstFreeInteriorSeat() {
-        return crewRoster.firstFreeInteriorSeat();
-    }
-
-    private int firstFreeSlot(int floor) {
-        return crewRoster.firstFreeSlot(floor);
-    }
-
-    private int firstFreePusherSlot() {
-        return crewRoster.firstFreePusherSlot();
-    }
-
 }

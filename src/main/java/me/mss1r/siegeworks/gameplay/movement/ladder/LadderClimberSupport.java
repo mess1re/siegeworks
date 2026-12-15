@@ -13,7 +13,6 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.MoverType;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
-import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 
@@ -21,13 +20,11 @@ import java.lang.ref.WeakReference;
 import java.util.HashMap;
 import java.util.Iterator;
 import java.util.Map;
-import java.util.UUID;
 
 public final class LadderClimberSupport {
     private static final Map<Entity, WeakReference<LadderClimberSupport>> SUPPORTS =
             new MapMaker().weakKeys().makeMap();
     private static final double LADDER_HALF_WIDTH = 7.5D / 16.0D;
-    private static final double WALK_EXTENSION = 4.0D / 16.0D;
     /** How far below its rung an entity already on the ladder may be and still be held, as when climbing fast. */
     private static final double PLATFORM_Y_TOLERANCE = 1.15D;
     /** How far below a rung feet may be to step onto it, like a stair. */
@@ -50,12 +47,14 @@ public final class LadderClimberSupport {
     private static final int STEP_SOUND_INTERVAL_TICKS = 12;
     private static final int CLIMB_STATE_TTL_TICKS = 20;
 
-    private final Host host;
+    private final LadderSurface surface;
+    private final LadderAutomatedTraversal traversal;
     private final Map<Integer, ClimbState> climbStates = new HashMap<>();
     private boolean movingClimber;
 
-    public LadderClimberSupport(Host host) {
-        this.host = host;
+    public LadderClimberSupport(LadderSurface surface, LadderAutomatedTraversal traversal) {
+        this.surface = surface;
+        this.traversal = traversal;
     }
 
     /** Constrain ordinary travel before it moves a climber off the centre line. */
@@ -65,40 +64,40 @@ public final class LadderClimberSupport {
         WeakReference<LadderClimberSupport> reference = SUPPORTS.get(entity);
         LadderClimberSupport support = reference == null ? null : reference.get();
         if (support == null || support.movingClimber || movement.y > 0.05D
-                || !support.host.ladder().isAlive() || entity.level() != support.host.level()) return movement;
+                || !support.surface.ladder().isAlive() || entity.level() != support.surface.ladder().level()) return movement;
         ClimbState state = support.climbStates.get(entity.getId());
-        double angle = support.host.leanAngleRadians();
-        if (state == null || !state.attached() || support.host.gameTick() - state.tick() > 2
+        double angle = support.surface.leanAngleRadians();
+        if (state == null || !state.attached() || support.surface.gameTick() - state.tick() > 2
                 || Math.abs(Math.cos(angle)) < CLIMB_POSE_MIN_VERTICAL_FACTOR
                 || Math.abs(Math.sin(angle)) < .08D)
             return movement;
-        LocalPosition local = support.host.localPosition(entity.position());
+        LadderSurface.LocalPosition local = support.surface.localPosition(entity.position());
         double along = (local.forward() + uphillDirection(angle)
                 * Math.max(GUIDED_BACK_OFFSET, entity.getBbWidth() * .5D + .12D))
                 / Math.sin(angle);
         if (Math.abs(local.side()) > LADDER_HALF_WIDTH + entity.getBbWidth() * .5D
-                || Math.abs(entity.getY() - support.host.platformY(along)) > .45D) return movement;
-        Vec3 forward = support.host.forwardVector();
+                || Math.abs(entity.getY() - support.surface.platformY(along)) > .45D) return movement;
+        Vec3 forward = support.surface.forwardVector();
         double speed = movement.x * forward.x + movement.z * forward.z;
         return new Vec3(forward.x * speed, movement.y, forward.z * speed);
     }
 
     public void tick() {
         cleanupClimbStates();
-        if (Math.abs(host.leanProgress()) < 0.08F) {
+        if (Math.abs(surface.leanAngleRadians()) < Math.toRadians(LadderSurface.LEVEL_DEGREES * 0.08D)) {
             return;
         }
 
-        Entity ladder = host.ladder();
-        double length = host.ladderLength() + WALK_EXTENSION + 1.0D;
-        AABB searchBox = ladder.getBoundingBox().inflate(length, host.ladderLength() + 1.0D, length);
-        host.level().getEntities(ladder, searchBox, this::canStandOnLadder).forEach(this::supportOnLadder);
+        Entity ladder = surface.ladder();
+        double length = surface.ladderLength() + LadderSurface.WALK_EXTENSION + 1.0D;
+        AABB searchBox = ladder.getBoundingBox().inflate(length, surface.ladderLength() + 1.0D, length);
+        surface.ladder().level().getEntities(ladder, searchBox, this::canStandOnLadder).forEach(this::supportOnLadder);
     }
 
     /** Players held on the ladder now. */
     public int climberCount() {
         return (int) climbStates.values().stream()
-                .filter(state -> state.attached() && host.gameTick() - state.tick() <= 2).count();
+                .filter(state -> state.attached() && surface.gameTick() - state.tick() <= 2).count();
     }
 
     /** Lets everyone go, as when the ladder is pushed off its wall. */
@@ -115,8 +114,8 @@ public final class LadderClimberSupport {
     }
 
     private void supportOnLadder(Entity entity) {
-        LocalPosition local = host.localPosition(entity.position());
-        double angle = host.leanAngleRadians();
+        LadderSurface.LocalPosition local = surface.localPosition(entity.position());
+        double angle = surface.leanAngleRadians();
         double sin = Math.sin(angle);
         if (Math.abs(sin) < 0.08D) {
             return;
@@ -129,43 +128,43 @@ public final class LadderClimberSupport {
             // position; repositioning every nearby mob here causes snaps and false attachments.
             double along = (local.forward() + uphillDirection(angle) * clearance) / sin;
             if (Math.abs(local.side()) <= LADDER_HALF_WIDTH + entity.getBbWidth() * .5D
-                    && along >= 0 && along <= host.ladderLength() + WALK_EXTENSION
-                    && Math.abs(entity.getY() - host.platformY(along)) < .25D) {
-                if (host.automatedClimberActive(entity.getUUID())) {
+                    && along >= 0 && along <= surface.ladderLength() + LadderSurface.WALK_EXTENSION
+                    && Math.abs(entity.getY() - surface.platformY(along)) < .25D) {
+                if (traversal.isActive(entity.getUUID())) {
                     entity.fallDistance = 0;
                     entity.setOnGround(true);
                 }
                 if (steep && entity.getY() + entity.getBbHeight() * HAND_HEIGHT_FRACTION
-                        <= host.platformY(host.ladderLength())) {
-                    StructureClimbingSystem.markClimbPoseAttachment(entity, host.ladder(), (float) angle,
-                            host.uphillYawDegrees(angle), host.rungPosition(along));
+                        <= surface.platformY(surface.ladderLength())) {
+                    StructureClimbingSystem.markClimbPoseAttachment(entity, surface.ladder(), (float) angle,
+                            surface.uphillYawDegrees(angle), surface.rungPosition(along));
                 }
             }
             return;
         }
         ClimbState previous = climbStates.get(entity.getId());
-        boolean recent = previous != null && host.gameTick() - previous.tick() <= 2;
+        boolean recent = previous != null && surface.gameTick() - previous.tick() <= 2;
         boolean onLadder = recent && previous.attached();
         // On a steep ladder everyone climbs in front of its rungs, on its middle line, and cannot edge off sideways.
-        boolean guidedClimb = steep && host.automatedClimberActive(entity.getUUID());
+        boolean guidedClimb = steep && traversal.isActive(entity.getUUID());
         boolean keptAtGuidedOffset = steep;
         double forwardOffset = keptAtGuidedOffset
                 ? uphillDirection(angle) * clearance
                 : 0.0D;
         double halfWidth = LADDER_HALF_WIDTH + entity.getBbWidth() * 0.5D;
         double localY = (local.forward() + forwardOffset) / sin;
-        if (onLadder && localY > host.ladderLength()) {
-            Vec3 step = host.forwardVector().scale(uphillDirection(angle) * entity.getBbWidth() * 0.5D);
+        if (onLadder && localY > surface.ladderLength()) {
+            Vec3 step = surface.forwardVector().scale(uphillDirection(angle) * entity.getBbWidth() * 0.5D);
             if (!LadderTraversalCollision.passageWithStep(entity, entity.position(), entity.position().add(step))) {
                 // A wall can block the top even when the feet project past the last rung.
-                localY = host.ladderLength();
+                localY = surface.ladderLength();
             }
         }
-        double gap = entity.getY() - host.platformY(localY);
+        double gap = entity.getY() - surface.platformY(localY);
         // Observe actual positions on both sides. Server-player xo/yo may already have been
         // overwritten by packet processing, so they cannot describe leaving a rung reliably.
-        climbStates.put(entity.getId(), new ClimbState(localY, gap, host.gameTick(), false));
-        double end = host.ladderLength() + WALK_EXTENSION + entity.getBbWidth() * 0.5D;
+        climbStates.put(entity.getId(), new ClimbState(localY, gap, surface.gameTick(), false));
+        double end = surface.ladderLength() + LadderSurface.WALK_EXTENSION + entity.getBbWidth() * 0.5D;
         if (Math.abs(local.side()) > halfWidth || localY < 0.0D || (!onLadder && localY > end)) {
             return;
         }
@@ -185,7 +184,7 @@ public final class LadderClimberSupport {
         // On a steep ladder one walking tick can project past the end before the climb
         // speed limit is applied. Finish the last steps before releasing support.
         if (localY > end) return;
-        double platformY = host.platformY(localY);
+        double platformY = surface.platformY(localY);
         double below = onLadder || guidedClimb ? PLATFORM_Y_TOLERANCE : STEP_ON_HEIGHT;
         if (entity.getY() < platformY - below || entity.getY() > platformY + 0.45D) {
             return;
@@ -205,17 +204,17 @@ public final class LadderClimberSupport {
             player.connection.resetPosition();
         }
         climbStates.put(entity.getId(), new ClimbState(localY,
-                entity.getY() - platformY, host.gameTick(), true));
+                entity.getY() - platformY, surface.gameTick(), true));
         SUPPORTS.put(entity, new WeakReference<>(this));
         entity.setDeltaMovement(slowMovement(velocity, angle, steep));
         entity.setOnGround(true);
         entity.fallDistance = 0.0F;
         VirtualPlatformSupport.markSupported(entity);
         double handsY = entity.getY() + entity.getBbHeight() * HAND_HEIGHT_FRACTION;
-        if (steep && handsY <= host.platformY(host.ladderLength())) {
+        if (steep && handsY <= surface.platformY(surface.ladderLength())) {
             StructureClimbingSystem.markClimbPoseAttachment(
-                    entity, host.ladder(), (float) angle, host.uphillYawDegrees(angle),
-                    host.rungPosition(localY));
+                    entity, surface.ladder(), (float) angle, surface.uphillYawDegrees(angle),
+                    surface.rungPosition(localY));
         }
         playStepSound(entity, climbStep.climbedLocalY());
     }
@@ -230,11 +229,11 @@ public final class LadderClimberSupport {
             // those are is known on the server only, so the client poses any mob it finds standing on a rung.
             return entity.level().isClientSide;
         }
-        double rung = host.platformY(localY);
+        double rung = surface.platformY(localY);
         if (previous != null) {
             double uphill = (localY - previous.localY()) * Math.abs(Math.sin(angle));
             if (localY <= ENTRY_ZONE && uphill > ENTRY_SPEED) return true;
-            if (localY >= host.ladderLength() - ENTRY_ZONE && uphill < -ENTRY_SPEED) return true;
+            if (localY >= surface.ladderLength() - ENTRY_ZONE && uphill < -ENTRY_SPEED) return true;
             // Reattach on actual contact while falling onto the surface, rather than anywhere
             // inside the broad support envelope. Standing packet duplicates are not landings.
             return previous.gap() >= -RUNG_CONTACT_TOLERANCE
@@ -248,13 +247,13 @@ public final class LadderClimberSupport {
                 && Math.abs(entity.getY() - rung) <= SERVER_RUNG_CONTACT_TOLERANCE) {
             return true;
         }
-        Vec3 forward = host.forwardVector();
+        Vec3 forward = surface.forwardVector();
         double moved = (entity.getX() - entity.xo) * forward.x + (entity.getZ() - entity.zo) * forward.z;
         double uphill = moved * uphillDirection(angle);
         if (localY <= ENTRY_ZONE && uphill > ENTRY_SPEED) {
             return true;
         }
-        if (localY >= host.ladderLength() - ENTRY_ZONE && uphill < -ENTRY_SPEED) {
+        if (localY >= surface.ladderLength() - ENTRY_ZONE && uphill < -ENTRY_SPEED) {
             return true;
         }
         return entity.yo >= rung - 0.05D && entity.getY() <= rung + 0.45D && entity.getY() < entity.yo;
@@ -264,7 +263,7 @@ public final class LadderClimberSupport {
                                      boolean inFrontOfRungs, boolean centred, ClimbState previous) {
         double adjustedLocalY = localY;
         double climbedLocalY = 0.0D;
-        if (previous != null && host.gameTick() - previous.tick() <= 2) {
+        if (previous != null && surface.gameTick() - previous.tick() <= 2) {
             double delta = localY - previous.localY();
             if (delta > 0.0D) {
                 double maxDelta = maxClimbLocalYDelta(angle);
@@ -276,7 +275,7 @@ public final class LadderClimberSupport {
         Vec3 position = entity.position();
         double offsetLocalY = adjustedLocalY - localY;
         if (Math.abs(offsetLocalY) > 1.0E-5D) {
-            Vec3 forward = host.forwardVector();
+            Vec3 forward = surface.forwardVector();
             double offsetForward = offsetLocalY * Math.sin(angle);
             position = new Vec3(
                     entity.getX() + forward.x * offsetForward,
@@ -285,13 +284,13 @@ public final class LadderClimberSupport {
         }
         if (inFrontOfRungs) {
             if (centred) {
-                position = position.subtract(host.rightVector().scale(side));
+                position = position.subtract(surface.rightVector().scale(side));
                 side = 0.0D;
             }
-            Vec3 forward = host.forwardVector();
+            Vec3 forward = surface.forwardVector();
             double desiredForward = adjustedLocalY * Math.sin(angle)
                     - uphillDirection(angle) * Math.max(GUIDED_BACK_OFFSET, entity.getBbWidth() * .5D + .12D);
-            double currentForward = host.localPosition(position).forward();
+            double currentForward = surface.localPosition(position).forward();
             position = position.add(forward.scale(desiredForward - currentForward));
         }
 
@@ -306,7 +305,7 @@ public final class LadderClimberSupport {
     }
 
     private Vec3 slowMovement(Vec3 velocity, double angle, boolean guidedClimb) {
-        Vec3 forward = host.forwardVector();
+        Vec3 forward = surface.forwardVector();
         double forwardSpeed = velocity.x * forward.x + velocity.z * forward.z;
         double sideX = velocity.x - forward.x * forwardSpeed;
         double sideZ = velocity.z - forward.z * forwardSpeed;
@@ -337,31 +336,28 @@ public final class LadderClimberSupport {
     }
 
     private void playStepSound(Entity entity, double climbedLocalY) {
-        if (!(host.level() instanceof ServerLevel serverLevel)
+        if (!(surface.ladder().level() instanceof ServerLevel serverLevel)
                 || entity.tickCount % STEP_SOUND_INTERVAL_TICKS != 0
                 || climbedLocalY <= STEP_SOUND_MIN_LOCAL_Y_DELTA) {
             return;
         }
 
         serverLevel.playSound(null, entity.getX(), entity.getY(), entity.getZ(),
-                SoundEvents.LADDER_STEP, SoundSource.PLAYERS, 0.65F, 0.9F + host.randomFloat() * 0.2F);
+                SoundEvents.LADDER_STEP, SoundSource.PLAYERS, 0.65F, 0.9F + surface.ladder().getRandom().nextFloat() * 0.2F);
     }
 
     private void cleanupClimbStates() {
-        if (host.gameTick() % CLIMB_STATE_TTL_TICKS != 0) {
+        if (surface.gameTick() % CLIMB_STATE_TTL_TICKS != 0) {
             return;
         }
 
         Iterator<Map.Entry<Integer, ClimbState>> iterator = climbStates.entrySet().iterator();
         while (iterator.hasNext()) {
             Map.Entry<Integer, ClimbState> entry = iterator.next();
-            if (host.gameTick() - entry.getValue().tick() > CLIMB_STATE_TTL_TICKS) {
+            if (surface.gameTick() - entry.getValue().tick() > CLIMB_STATE_TTL_TICKS) {
                 iterator.remove();
             }
         }
-    }
-
-    public record LocalPosition(double side, double forward) {
     }
 
     private record ClimbState(double localY, double gap, int tick, boolean attached) {
@@ -370,35 +366,5 @@ public final class LadderClimberSupport {
     private static final double HAND_HEIGHT_FRACTION = 0.72D;
 
     private record ClimbStep(double localY, double side, Vec3 position, double climbedLocalY) {
-    }
-
-    public interface Host {
-        AbstractSiegeEntity ladder();
-
-        Level level();
-
-        int gameTick();
-
-        float leanProgress();
-
-        double leanAngleRadians();
-
-        double ladderLength();
-
-        LocalPosition localPosition(Vec3 worldPosition);
-
-        Vec3 forwardVector();
-
-        Vec3 rightVector();
-
-        double platformY(double localY);
-
-        Vec3 rungPosition(double localY);
-
-        float uphillYawDegrees(double angle);
-
-        boolean automatedClimberActive(UUID entityUuid);
-
-        float randomFloat();
     }
 }

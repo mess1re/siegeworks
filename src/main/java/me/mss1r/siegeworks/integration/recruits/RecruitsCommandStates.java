@@ -25,13 +25,7 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.function.Predicate;
 
-/**
- * Which siege commands the Recruits screen can offer the selected groups, and why the others are unavailable. Each
- * state uses the same rule as the command itself, so an enabled button always does something.
- *
- * <p>States are keyed by button: {@code target.<button>} for the machine being looked at, {@code <TYPE>.<button>} for a
- * machine type tab, and plain {@code <button>} otherwise. A null value means the button is usable.</p>
- */
+/** Keys are target.button, TYPE.button or button. A null refusal means the button is enabled. */
 public final class RecruitsCommandStates {
     private RecruitsCommandStates() {
     }
@@ -54,19 +48,15 @@ public final class RecruitsCommandStates {
 
     public static States compute(ServerPlayer player, List<UUID> groupIds, int targetEntityId,
                                  @Nullable BlockPos targetPos) {
-        Set<UUID> groups = new HashSet<>(groupIds);
-        Predicate<AbstractRecruitEntity> chosen =
-                recruit -> RecruitsCompat.isSelectedAndCommandable(player, recruit, groups);
-        List<AbstractRecruitEntity> recruits = RecruitsCompat.commandRangeRecruits(player).stream()
-                .filter(chosen)
-                .toList();
+        RecruitGroupOrders chosen = new RecruitGroupOrders(player, groupIds);
+        List<AbstractRecruitEntity> recruits = chosen.nearby();
         Map<String, Component> states = new LinkedHashMap<>();
 
         Entity target = targetEntityId < 0 ? null : player.serverLevel().getEntity(targetEntityId);
         if (target instanceof AbstractSiegeEntity siege && !siege.isRemoved()) {
             targetStates(player, siege, recruits, chosen, states);
         }
-        genericStates(player, recruits, targetPos, states);
+        genericStates(player, recruits, chosen, targetPos, states);
 
         Map<SiegeCommandType, List<AbstractSiegeEntity>> machines = tiedMachines(player, recruits);
         for (Map.Entry<SiegeCommandType, List<AbstractSiegeEntity>> entry : machines.entrySet()) {
@@ -113,39 +103,20 @@ public final class RecruitsCommandStates {
     }
 
     private static void genericStates(ServerPlayer player, List<AbstractRecruitEntity> recruits,
-                                      @Nullable BlockPos targetPos, Map<String, Component> states) {
+                                      RecruitGroupOrders chosen, @Nullable BlockPos targetPos, Map<String, Component> states) {
         boolean validTarget = RecruitsCompat.isValidCommandTarget(player, targetPos);
         Component noTarget = reason("out_of_range.reason");
 
         states.put("place_ladder", !validTarget ? noTarget
-                : recruits.stream().anyMatch(recruit -> RecruitsCompat.isAvailableForLadderRelocation(recruit)
-                        && RecruitsCompat.carriesLadder(recruit)) ? null : reason("no_ladder_carrier"));
+                : LadderTransportTask.place(player, targetPos, player.getYRot(), chosen, true));
+        states.put("build", !validTarget ? noTarget : ConstructionTask.build(player, recruits, targetPos, true));
 
-        List<SiegeEngineerEntity> freeEngineers = recruits.stream()
-                .filter(SiegeEngineerEntity.class::isInstance)
-                .map(SiegeEngineerEntity.class::cast)
-                .filter(engineer -> !engineer.isPassenger()
-                        && !RecruitsConstructionController.hasTask(engineer))
-                .toList();
-        states.put("build", !validTarget ? noTarget
-                : freeEngineers.isEmpty()
-                        ? Component.translatable("message.siegeworks.recruits.build_requires_engineer")
-                        : freeEngineers.stream().noneMatch(RecruitsConstructionController::hasConstructionHammer)
-                                ? Component.translatable("message.siegeworks.recruits.build_requires_hammer")
-                                : null);
-
-        boolean store = validTarget && player.serverLevel().mayInteract(player, targetPos)
-                && RecruitsCompat.mayOpenInClaim(player, targetPos)
-                && RecruitsCompat.isContainer(player, targetPos);
+        boolean store = RecruitsSupplyInventory.canSetSupply(player, targetPos);
         states.put("supply", !store ? reason("not_a_store")
                 : recruits.stream().anyMatch(SiegeEngineerEntity.class::isInstance)
                         ? null : reason("no_engineer_in_groups"));
 
-        states.put("cancel_work", recruits.stream().anyMatch(recruit ->
-                RecruitsLadderRelocationController.hasTask(recruit)
-                        || recruit instanceof SiegeEngineerEntity engineer
-                        && (RecruitsMaintenanceController.hasTask(engineer)
-                                || RecruitsConstructionController.hasTask(engineer)))
+        states.put("cancel_work", recruits.stream().anyMatch(RecruitWork::busy)
                 ? null : reason("nothing_to_cancel"));
     }
 
@@ -203,7 +174,7 @@ public final class RecruitsCommandStates {
             }
         }
         return firstAllowed(towers, tower -> RecruitsOrderChecks.unload(player, tower,
-                recruit -> RecruitsCompat.isCommandable(player, recruit)), reason("nobody_inside"));
+                recruit -> RecruitsCompat.commandable(player, recruit)), reason("nobody_inside"));
     }
 
     /** Towers chosen the same way as the return order: ones the groups' recruits on foot belong to. */

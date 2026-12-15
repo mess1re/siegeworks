@@ -25,7 +25,7 @@ public final class ProjectileCalibrationGameTests {
     private ProjectileCalibrationGameTests() {}
 
     @GameTest(template = "empty")
-    public static void referenceHpIsLiteralAndSpeedLossIsAppliedOnce(GameTestHelper helper) {
+    public static void singleSpeedPenalty(GameTestHelper helper) {
         for (double speed : new double[]{120, 108, 60}) {
             LivingEntity target = healthyTarget(helper.getLevel());
             var shot = new BoltProbe(helper.getLevel());
@@ -45,7 +45,7 @@ public final class ProjectileCalibrationGameTests {
     }
 
     @GameTest(template = "empty")
-    public static void aSurvivingTargetDoesNotPreventPhysicalPassage(GameTestHelper helper) {
+    public static void survivingTargetPassage(GameTestHelper helper) {
         LivingEntity target = healthyTarget(helper.getLevel());
         var shot = new BoltProbe(helper.getLevel());
         shot.setBaseDamage(1);
@@ -60,7 +60,7 @@ public final class ProjectileCalibrationGameTests {
     }
 
     @GameTest(template = "empty")
-    public static void lowEnergyBoltStopsEvenWithExtremeConfiguredDamage(GameTestHelper helper) {
+    public static void lowEnergyStop(GameTestHelper helper) {
         LivingEntity target = healthyTarget(helper.getLevel());
         var shot = new BoltProbe(helper.getLevel());
         shot.setBaseDamage(10000);
@@ -73,7 +73,7 @@ public final class ProjectileCalibrationGameTests {
     }
 
     @GameTest(template = "empty")
-    public static void referenceCalibrationSurvivesSavingASlowedProjectile(GameTestHelper helper) {
+    public static void savedReferenceSpeed(GameTestHelper helper) {
         var original = new BoltProbe(helper.getLevel());
         original.setBaseDamage(120); original.setReferenceSpeed(120);
         original.setDeltaMovement(0, 0, 3);
@@ -103,7 +103,7 @@ public final class ProjectileCalibrationGameTests {
     }
 
     @GameTest(template = "empty")
-    public static void penetrationUsesTheTraversedLengthAndNotEntityHealth(GameTestHelper helper) {
+    public static void penetrationPathLength(GameTestHelper helper) {
         LivingEntity target = healthyTarget(helper.getLevel());
         var shot = LayeredImpact.Shot.circular(.5, .03);
         double z = target.getBoundingBox().minZ;
@@ -121,7 +121,7 @@ public final class ProjectileCalibrationGameTests {
     }
 
     @GameTest(template = "empty", batch = "calibration_leaves")
-    public static void oneLeafBlockReducesVelocityWithoutReducingReferenceDamage(GameTestHelper helper) {
+    public static void foliageSpeedLoss(GameTestHelper helper) {
         var level = helper.getLevel();
         BlockPos pos = helper.absolutePos(new BlockPos(3, 4, 3));
         level.setBlock(pos, Blocks.OAK_LEAVES.defaultBlockState(), 2);
@@ -151,7 +151,7 @@ public final class ProjectileCalibrationGameTests {
     }
 
     @GameTest(template = "empty")
-    public static void zeroHpDamageDoesNotDisablePhysicalMomentum(GameTestHelper helper) {
+    public static void momentumAtZeroDamage(GameTestHelper helper) {
         Vec3 previousVelocity = null;
         for (double damage : new double[]{0, 120}) {
             var target = healthyTarget(helper.getLevel());

@@ -1,16 +1,10 @@
 package me.mss1r.siegeworks.entity.siege;
 
 import me.mss1r.siegeworks.data.profile.ProjectileVariants;
-import me.mss1r.siegeworks.api.SiegeActionResult;
-import me.mss1r.siegeworks.api.SiegeAmmunitionControl;
-import me.mss1r.siegeworks.api.SiegeAmmunitionMode;
 import me.mss1r.siegeworks.api.SiegeBallistics;
-import me.mss1r.siegeworks.api.SiegeOperationState;
 import me.mss1r.siegeworks.registry.SiegeworksEntities;
 import me.mss1r.siegeworks.entity.projectile.TrebuchetProjectile;
-import me.mss1r.siegeworks.gameplay.ballistics.EnginePot;
 import me.mss1r.siegeworks.gameplay.ballistics.IncendiaryFuse;
-import me.mss1r.siegeworks.item.PotFilling;
 import me.mss1r.siegeworks.gameplay.ballistics.ScattershotVolley;
 import me.mss1r.axiomata.collision.CollisionGroup;
 import me.mss1r.axiomata.collision.CollisionPose;
@@ -18,15 +12,10 @@ import me.mss1r.axiomata.collision.ScalarAnimationCurve;
 import me.mss1r.axiomata.collision.system.StructureMotionSystem;
 import me.mss1r.siegeworks.gameplay.collision.generated.GeneratedCollisionShapes;
 import me.mss1r.siegeworks.registry.SiegeworksSounds;
-import me.mss1r.siegeworks.entity.base.AbstractSiegeEntity;
 import me.mss1r.siegeworks.item.SiegeAmmo;
-import me.mss1r.axiomata.loading.AutomatedLoadingSession;
-import me.mss1r.axiomata.loading.LoadingRequirement;
 import me.mss1r.siegeworks.gameplay.audio.SiegeSoundProfile;
-import me.mss1r.siegeworks.registry.SiegeworksItems;
 import me.mss1r.siegeworks.gameplay.upgrade.SiegeBannerRack;
 import me.mss1r.siegeworks.gameplay.upgrade.SiegeBannerInteraction;
-import net.minecraft.core.RegistryAccess;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.syncher.EntityDataAccessor;
@@ -36,7 +25,6 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.util.Mth;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
-import net.minecraft.world.Container;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
@@ -44,8 +32,6 @@ import net.minecraft.world.entity.ai.attributes.AttributeSupplier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.Item;
-import net.minecraft.world.item.Items;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
 import software.bernie.geckolib.animatable.GeoEntity;
@@ -82,9 +68,8 @@ import software.bernie.geckolib.animation.RawAnimation;
 import software.bernie.geckolib.util.GeckoLibUtil;
 
 import java.util.List;
-import java.util.Set;
 
-public class TrebuchetEntity extends AbstractSiegeEntity implements GeoEntity, SiegeAmmunitionControl {
+public class TrebuchetEntity extends AbstractCatapultEntity implements GeoEntity {
     public static final int BANNER_SLOT_COUNT = 2;
     private static final EntityDataAccessor<CompoundTag> BANNER_DATA =
             SynchedEntityData.defineId(TrebuchetEntity.class, EntityDataSerializers.COMPOUND_TAG);
@@ -100,9 +85,6 @@ public class TrebuchetEntity extends AbstractSiegeEntity implements GeoEntity, S
     private static final float OPERATOR_VIEW_LIMIT = 45.0F;
     private static final Vec3 OPERATOR_OFFSET = new Vec3(36.0D / 16.0D, 0.0D, 67.0D / 16.0D);
     private static final Vec3 PROJECTILE_RELEASE_OFFSET = new Vec3(0.0D, 25.65D, 10.83D);
-    private static final Set<SiegeAmmunitionMode> AUTOMATED_AMMUNITION_MODES = Set.of(
-            SiegeAmmunitionMode.AUTO, SiegeAmmunitionMode.STANDARD,
-            SiegeAmmunitionMode.INCENDIARY);
     private static final EntityDataAccessor<Integer> SHOOT_ANIMATION_TICK =
             SynchedEntityData.defineId(TrebuchetEntity.class, EntityDataSerializers.INT);
     /** Fuse ticks left on a pot waiting in the sling, or {@link IncendiaryFuse#UNLIT}. */
@@ -145,27 +127,9 @@ public class TrebuchetEntity extends AbstractSiegeEntity implements GeoEntity, S
             .withFiringRange(220.0D)
             .withFiringVolume(1.0F);
 
-    private static final LoadingRequirement[] AMMO_LOADS = {
-            LoadingRequirement.consume(Items.STONE).timedBy("stone"),
-            LoadingRequirement.consume(SiegeworksItems.FIRE_PROJECTILE.get()).timedBy("fireProjectile"),
-            LoadingRequirement.consume(SiegeworksItems.GRAPESHOT.get()).timedBy("stone")
-    };
-
     private final AnimatableInstanceCache animatableInstanceCache = GeckoLibUtil.createInstanceCache(this);
-    private final AutomatedLoadingSession automatedLoading = new AutomatedLoadingSession();
-    private final EnginePot pot = new EnginePot(this, POT_FUSE);
-    private final SiegeBannerRack bannerRack = new SiegeBannerRack(new SiegeBannerRack.Host() {
-        @Override
-        public boolean clientSide() { return level().isClientSide; }
-        @Override
-        public RegistryAccess registryAccess() { return level().registryAccess(); }
-        @Override
-        public CompoundTag synchronizedData() { return entityData.get(BANNER_DATA); }
-        @Override
-        public void setSynchronizedData(CompoundTag data) { entityData.set(BANNER_DATA, data); }
-        @Override
-        public void drop(ItemStack stack) { spawnAtLocation(stack); }
-    }, BANNER_SLOT_COUNT, "CounterweightBanners");
+    private final SiegeBannerRack bannerRack = new SiegeBannerRack(
+            this, BANNER_DATA, BANNER_SLOT_COUNT, "CounterweightBanners");
     private final RawAnimation shootAnim = RawAnimation.begin().then("shoot", Animation.LoopType.PLAY_ONCE);
     private final RawAnimation reloadAnim = RawAnimation.begin().thenPlayAndHold("reload");
     private final RawAnimation loadedAnim = RawAnimation.begin().thenPlayAndHold("loaded");
@@ -175,7 +139,7 @@ public class TrebuchetEntity extends AbstractSiegeEntity implements GeoEntity, S
     private boolean clientCollisionPoseInitialized;
 
     public TrebuchetEntity(EntityType<? extends LivingEntity> type, Level level) {
-        super(type, level);
+        super(type, level, POT_FUSE);
     }
 
     @Override
@@ -204,11 +168,6 @@ public class TrebuchetEntity extends AbstractSiegeEntity implements GeoEntity, S
     public SiegeSoundProfile getSoundProfile() { return SOUND_PROFILE; }
 
     @Override
-    public Set<SiegeAmmunitionMode> getSupportedAmmunitionModes() {
-        return AUTOMATED_AMMUNITION_MODES;
-    }
-
-    @Override
     protected boolean canAddOperator(Entity entity) {
         return getPassengers().isEmpty() && !(entity instanceof Player) && isSupportedDirectOperator(entity);
     }
@@ -223,8 +182,8 @@ public class TrebuchetEntity extends AbstractSiegeEntity implements GeoEntity, S
         InteractionResult bannerResult = SiegeBannerInteraction.interact(
                 this, bannerRack, player, hand, serverLevel, "message.siegeworks.trebuchet");
         if (bannerResult != null) return bannerResult;
-        if (continueLoadingAction(player)) return showLoadingProgress(player);
-        if (getCooldown() > 0) return showCooldownProgress(player);
+        if (loading.continueIfHeldItemMatches(player)) return loading.showProgress(player);
+        if (getCooldown() > 0) return loading.showCooldown(player);
         if (pot.light(player, hand, potPoint(alongPot(WICK_TIP_PIXELS)))) {
             return InteractionResult.SUCCESS;
         }
@@ -240,134 +199,18 @@ public class TrebuchetEntity extends AbstractSiegeEntity implements GeoEntity, S
         }
 
         if (!hasAmmoLoaded()) {
-            LoadingRequirement match = findMatchingAmmo(itemStack);
-
-            if (match == null) {
-                showAmmoListMessage(player);
-                return InteractionResult.FAIL;
-            }
-
-            if (!canBeginLoadingRequirement(player, hand, match)) return InteractionResult.FAIL;
-            return beginLoadingAction(player, hand, serverLevel, 0, match);
+            return beginAmmoLoading(player, hand, serverLevel);
         }
 
         if (!isWindingComplete()) {
-            return showWindingProgress(player);
+            return loading.showWinding(player);
         }
 
         if (!allowFire(player)) return InteractionResult.FAIL;
-        beginShot();
-        playShootSound(serverLevel);
-        setOperator(player);
+        startShot(serverLevel, player);
         notifyFired(player);
 
         return InteractionResult.SUCCESS;
-    }
-
-    @Override
-    public SiegeActionResult advancePrimaryAction(LivingEntity operator, Container inventory) {
-        if (!(level() instanceof ServerLevel serverLevel) || !isOperator(operator)) {
-            automatedLoading.reset();
-            return SiegeActionResult.DENIED;
-        }
-        if (hasLoadingAction() || getCooldown() > 0 || !isWindingComplete()) {
-            return SiegeActionResult.IN_PROGRESS;
-        }
-        if (hasAmmoLoaded()) {
-            if (!allowFire(operator)) return SiegeActionResult.DENIED;
-            pot.lightByCrew();
-            beginShot();
-            playShootSound(serverLevel);
-            setOperator(operator);
-            notifyFired(operator);
-            return SiegeActionResult.FIRED;
-        }
-
-        AutomatedAmmo ammo = findAutomatedAmmo(inventory);
-        if (ammo == null || !AutomatedLoadingSession.hasRequiredItem(inventory, ammo.stage(), ammo.item())) {
-            automatedLoading.reset();
-            return SiegeActionResult.MISSING_AMMUNITION;
-        }
-        if (automatedLoading.needsStart(operator, 0)) {
-            automatedLoading.start(operator, 0, getLoadingRequirementTicks(ammo.stage().timingKey()));
-            onLoadingStart(serverLevel);
-        }
-        if (!automatedLoading.tickComplete()) {
-            return SiegeActionResult.IN_PROGRESS;
-        }
-        String loaded = ammo.ammoKey();
-        if (SiegeAmmo.isFireAmmoKey(loaded)) {
-            PotFilling sealed = EnginePot.takeSealed(inventory);
-            if (sealed == null) {
-                automatedLoading.reset();
-                return SiegeActionResult.MISSING_AMMUNITION;
-            }
-            loaded = pot.load(sealed);
-        } else if (!AutomatedLoadingSession.finishStage(inventory, ammo.stage(), ammo.item(), operator)) {
-            automatedLoading.reset();
-            return SiegeActionResult.MISSING_AMMUNITION;
-        }
-
-        setAmmoLoaded(loaded);
-        setWindingTime(getLoadingRequirementTicks("winding"));
-        setOperator(operator);
-        automatedLoading.reset();
-        return SiegeActionResult.LOADED;
-    }
-
-    @Override
-    public void cancelPrimaryAction(LivingEntity operator) {
-        automatedLoading.cancel(operator);
-    }
-
-    @Override
-    public SiegeOperationState getOperationState() {
-        return automatedLoading.isActive() ? SiegeOperationState.LOADING : super.getOperationState();
-    }
-
-    private AutomatedAmmo findAutomatedAmmo(Container inventory) {
-        SiegeAmmunitionMode mode = getAutomatedAmmunitionMode();
-        if (mode == SiegeAmmunitionMode.INCENDIARY) {
-            return findAutomatedFireAmmo(inventory);
-        }
-        AutomatedAmmo stoneAmmo = findAutomatedStoneAmmo(inventory);
-        if (stoneAmmo != null || mode == SiegeAmmunitionMode.STANDARD) {
-            return stoneAmmo;
-        }
-        AutomatedAmmo fireAmmo = findAutomatedFireAmmo(inventory);
-        return fireAmmo;
-    }
-
-    private AutomatedAmmo findAutomatedStoneAmmo(Container inventory) {
-        for (int slot = 0; slot < inventory.getContainerSize(); slot++) {
-            ItemStack stack = inventory.getItem(slot);
-            if (SiegeAmmo.isStoneProjectile(stack)) {
-                LoadingRequirement stage = LoadingRequirement.consume(stack.getItem()).timedBy("stone");
-                return new AutomatedAmmo(stage, stack.getItem(), SiegeAmmo.stoneAmmoKey(stack.getItem()));
-            }
-            if (SiegeAmmo.isGrapeshot(stack)) {
-                return new AutomatedAmmo(AMMO_LOADS[2], stack.getItem(), SiegeAmmo.AMMO_GRAPESHOT);
-            }
-        }
-        return null;
-    }
-
-    private AutomatedAmmo findAutomatedFireAmmo(Container inventory) {
-        Item fireProjectile = SiegeworksItems.FIRE_PROJECTILE.get();
-        if (EnginePot.hasSealed(inventory)) {
-            return new AutomatedAmmo(AMMO_LOADS[1], fireProjectile, SiegeAmmo.AMMO_FIRE);
-        }
-        return null;
-    }
-
-    @Override
-    protected boolean shouldPlayLoadingSoundOnStart() {
-        return false;
-    }
-
-    @Override
-    protected boolean shouldLoopReloadSoundDuringVisualReload() {
-        return true;
     }
 
     @Override
@@ -382,53 +225,6 @@ public class TrebuchetEntity extends AbstractSiegeEntity implements GeoEntity, S
         applyYaw(nextYaw);
         player.displayClientMessage(Component.translatable("siege.rotation.adjusting"), true);
         return InteractionResult.SUCCESS;
-    }
-
-    @Override
-    protected void completeLoadingAction(ServerLevel serverLevel, Player player, InteractionHand hand, int stageIndex) {
-        ItemStack itemStack = player.getItemInHand(hand);
-        PotFilling held = PotFilling.of(itemStack);
-        LoadingRequirement match = findMatchingAmmo(itemStack);
-
-        if (match == null || !itemStack.is(getActiveLoadingItem())) {
-            player.displayClientMessage(Component.translatable("siege.loading.cancelled"), true);
-            return;
-        }
-
-        if (!consumeLoadingRequirement(player, hand, match)) return;
-
-        if (SiegeAmmo.isStoneProjectile(match.item())) {
-            setAmmoLoaded(SiegeAmmo.stoneAmmoKey(match.item()));
-        } else if (match.item() == SiegeworksItems.GRAPESHOT.get()) {
-            setAmmoLoaded(SiegeAmmo.AMMO_GRAPESHOT);
-        } else {
-            setAmmoLoaded(pot.load(held));
-            if (!held.canLight()) {
-                player.displayClientMessage(Component.translatable("siege.pot.loaded_unsealed"), true);
-            }
-        }
-        setWindingTime(getLoadingRequirementTicks("winding"));
-        setOperator(player);
-    }
-
-    private LoadingRequirement findMatchingAmmo(ItemStack stack) {
-        if (SiegeAmmo.isStoneProjectile(stack)) {
-            return LoadingRequirement.consume(stack.getItem()).timedBy("stone");
-        }
-        if (PotFilling.isPot(stack)) {
-            return LoadingRequirement.consume(stack.getItem()).timedBy("fireProjectile");
-        }
-        for (LoadingRequirement stage : AMMO_LOADS) {
-            if (stack.is(stage.item())) return stage;
-        }
-        return null;
-    }
-
-    private void showAmmoListMessage(Player player) {
-        Component ammoList = SiegeAmmo.stoneAmmoDescription()
-                .copy().append(", ").append(AMMO_LOADS[2].item().getDefaultInstance().getHoverName())
-                .append(", ").append(AMMO_LOADS[1].item().getDefaultInstance().getHoverName());
-        player.displayClientMessage(Component.translatable("siege.loading.need_one_of", ammoList), true);
     }
 
     @Override
@@ -508,16 +304,8 @@ public class TrebuchetEntity extends AbstractSiegeEntity implements GeoEntity, S
     @Override
     protected boolean debugInstantFire(ServerLevel serverLevel, Player operator) {
         setAmmoLoaded(SiegeAmmo.AMMO_STONE);
-        beginShot();
-        playShootSound(serverLevel);
-        setOperator(operator);
+        startShot(serverLevel, operator);
         return true;
-    }
-
-    private void beginShot() {
-        triggerAnimation("shoot");
-        setShootAnimationTick(0);
-        startRecovery();
     }
 
     @Override
@@ -567,7 +355,8 @@ public class TrebuchetEntity extends AbstractSiegeEntity implements GeoEntity, S
         return entityData.get(SHOOT_ANIMATION_TICK);
     }
 
-    private void setShootAnimationTick(int tick) {
+    @Override
+    protected void setShootAnimationTick(int tick) {
         entityData.set(SHOOT_ANIMATION_TICK, tick);
     }
 
@@ -762,8 +551,5 @@ public class TrebuchetEntity extends AbstractSiegeEntity implements GeoEntity, S
     @Override
     public Vec3 getPlayerPOV() {
         return Vec3.ZERO;
-    }
-
-    private record AutomatedAmmo(LoadingRequirement stage, Item item, String ammoKey) {
     }
 }

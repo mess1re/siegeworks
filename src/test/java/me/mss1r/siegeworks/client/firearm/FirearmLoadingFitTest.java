@@ -23,7 +23,7 @@ class FirearmLoadingFitTest {
         return new Vector3f(a.get(0).getAsFloat(), a.get(1).getAsFloat(), a.get(2).getAsFloat());
     }
 
-    @Test void bothAuthoredInsertionPathsClearTheirActualBores() throws Exception {
+    @Test void loadingPathClearance() throws Exception {
         for (String name : new String[]{"arquebus", "hand_cannon"}) {
             var socket = resource("models/firearm/"+name+".json").getAsJsonObject("loading");
             var frames = resource("firearm/animations/"+name+".json").getAsJsonObject("BALL").getAsJsonArray("frames");

@@ -30,7 +30,7 @@ public final class ConfigUpgradeGameTests {
     }
 
     @GameTest(template = "empty")
-    public static void engineConfigFillsMissingSettingsWithoutOverwritingSeconds(GameTestHelper helper) {
+    public static void preserveEngineTimings(GameTestHelper helper) {
         CommentedConfig existing = CommentedConfig.inMemory();
         existing.set("culverin.movement.playerSpeed", 2.5D);
         existing.set("culverin.operation.recoverySeconds", 60.0D);
@@ -43,7 +43,7 @@ public final class ConfigUpgradeGameTests {
     }
 
     @GameTest(template = "empty")
-    public static void clientConfigAddsNoticeWithoutResettingPreferences(GameTestHelper helper) {
+    public static void preserveNoticePreferences(GameTestHelper helper) {
         CommentedConfig old = CommentedConfig.inMemory();
         old.set("recruitsMap.showTroops", false);
         SiegeworksClientConfig.SPEC.unwrap().correct(old);

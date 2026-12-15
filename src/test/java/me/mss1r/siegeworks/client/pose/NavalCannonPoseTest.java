@@ -18,7 +18,7 @@ class NavalCannonPoseTest {
     }
 
     @Test
-    void rotatingArmsKeepsTheInnerShoulderEdgeAgainstTorso() {
+    void shoulderSeam() {
         var pose = GeneratedNavalCannonPose.PUSH;
         assertShoulderSeamIsFixed(pose, pose.rightArm(), -1);
         assertShoulderSeamIsFixed(pose, pose.leftArm(), 1);

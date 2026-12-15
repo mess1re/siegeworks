@@ -2,7 +2,11 @@ package me.mss1r.siegeworks.gametest;
 
 import com.talhanation.recruits.CommandEvents;
 import com.talhanation.recruits.entities.SiegeEngineerEntity;
+import me.mss1r.axiomata.blueprint.registry.BlueprintItems;
 import me.mss1r.siegeworks.entity.siege.SiegeTowerEntity;
+import me.mss1r.siegeworks.integration.recruits.RecruitsCommandStates;
+import me.mss1r.siegeworks.registry.SiegeworksItems;
+import net.minecraft.world.item.ItemStack;
 import me.mss1r.siegeworks.entity.siege.TowerCrossbowEntity;
 import me.mss1r.siegeworks.integration.recruits.RecruitsCompat;
 import me.mss1r.siegeworks.integration.recruits.SiegeworksRecruitController;
@@ -26,7 +30,52 @@ import java.util.UUID;
 
 public final class RecruitsCrewAndFireGameTests {
     @GameTest(template = "empty")
-    public static void returnCommandRestoresSavedMountOnlyForCommandedGroups(GameTestHelper helper) {
+    public static void ladderAndRepair(GameTestHelper helper) {
+        BlockPos ground = new BlockPos(8, 1, 8);
+        helper.setBlock(ground, Blocks.STONE);
+        BlockPos target = helper.absolutePos(ground);
+        Vec3 origin = Vec3.atCenterOf(target.above());
+        ServerPlayer player = SiegeGameTestPlayers.create(helper.getLevel());
+        player.setPos(origin);
+        UUID group = UUID.randomUUID();
+        SiegeEngineerEntity worker = engineer(helper, player, origin);
+        worker.setGroupUUID(group);
+        worker.setFollowState(1);
+        worker.getInventory().setItem(0, new ItemStack(SiegeworksItems.SIEGE_LADDER_SPAWNER.get()));
+        worker.getInventory().setItem(1, new ItemStack(BlueprintItems.CONSTRUCTION_HAMMER.get()));
+        SiegeTowerEntity tower = SiegeworksEntities.SIEGE_TOWER_ENTITY.get().create(helper.getLevel());
+        tower.setPos(origin.add(5, 0, 0));
+        tower.claimOwnership(player.getUUID());
+        helper.getLevel().addFreshEntity(tower);
+        tower.setHealth(tower.getMaxHealth() / 2);
+        try {
+            var groups = List.of(group);
+            var menu = RecruitsCommandStates.compute(player, groups, tower.getId(), target);
+            helper.assertTrue(menu.allows("place_ladder") && menu.allows("target.repair"),
+                    "Expected both jobs before assignment: " + menu.refusals());
+            helper.assertTrue(!RecruitsCompat.assignLadderPlacement(player, target.above(), 0, r -> r == worker, true),
+                    "Preview accepted midair placement");
+            RecruitsCompat.handleSiegeCommand(player, RecruitsSiegeCommandC2SPayload.ACTION_PLACE_LADDER,
+                    groups, target, -1, null);
+            var busy = RecruitsCommandStates.compute(player, groups, tower.getId(), target);
+            helper.assertTrue(busy.allows("cancel_work") && !busy.allows("target.repair"),
+                    "Engineer carrying a ladder was offered a repair");
+            helper.assertTrue(RecruitsCompat.assignMaintenance(player, tower, false, r -> r == worker, false)
+                    == RecruitsCompat.MaintenanceRefusal.NOBODY, "Second job replaced the ladder order");
+            RecruitsCompat.handleSiegeCommand(player, RecruitsSiegeCommandC2SPayload.ACTION_CANCEL_MAINTENANCE,
+                    groups, null, -1, null);
+            helper.assertTrue(worker.getFollowState() == 1, "Cancellation lost the follow order");
+            helper.assertTrue(RecruitsCompat.assignMaintenance(player, tower, false, r -> r == worker, false)
+                    == RecruitsCompat.MaintenanceRefusal.NONE, "Engineer remained busy after cancellation");
+        } finally {
+            worker.discard();
+            tower.discard();
+        }
+        helper.succeed();
+    }
+
+    @GameTest(template = "empty")
+    public static void groupMountRecall(GameTestHelper helper) {
         Vec3 origin = Vec3.atCenterOf(helper.absolutePos(new BlockPos(8, 2, 8)));
         ServerPlayer commander = SiegeGameTestPlayers.create(helper.getLevel());
         commander.setPos(origin);
@@ -76,12 +125,12 @@ public final class RecruitsCrewAndFireGameTests {
     }
 
     @GameTest(template = "empty")
-    public static void crewCommandFillsPushBarsBeforeInterior(GameTestHelper helper) {
+    public static void crewSeatPriority(GameTestHelper helper) {
         assertTowerCrew(helper, false);
     }
 
     @GameTest(template = "empty")
-    public static void boardCommandFillsPushBarsBeforeInterior(GameTestHelper helper) {
+    public static void boardingSeatPriority(GameTestHelper helper) {
         assertTowerCrew(helper, true);
     }
 
@@ -111,6 +160,38 @@ public final class RecruitsCrewAndFireGameTests {
                 "Remaining engineers did not get interior seats");
         crew.forEach(unit -> { unit.stopRiding(); unit.discard(); });
         tower.discard();
+        helper.succeed();
+    }
+
+    @GameTest(template = "empty")
+    public static void fireOrderPreview(GameTestHelper helper) {
+        var origin = Vec3.atCenterOf(helper.absolutePos(new BlockPos(8, 10, 8)));
+        var commander = SiegeGameTestPlayers.create(helper.getLevel());
+        commander.setPos(origin);
+        var engineer = engineer(helper, commander, origin);
+        engineer.setGroupUUID(UUID.randomUUID());
+        var engine = SiegeworksEntities.TOWER_CROSSBOW_ENTITY.get().create(helper.getLevel());
+        engine.setPos(origin);
+        engine.claimOwnership(commander.getUUID());
+        helper.getLevel().addFreshEntity(engine);
+        helper.assertTrue(engineer.startRiding(engine, true), "Cannot seat engineer");
+        engine.setOperator(engineer);
+        engineer.setShouldStrategicFire(false);
+        var target = BlockPos.containing(origin);
+        for (boolean preview : new boolean[]{true, false}) {
+            helper.assertTrue(!RecruitsCompat.applyFireOrder(commander, engine, -1, target, preview),
+                    "Accepted an unknown packet action");
+            helper.assertTrue(!RecruitsCompat.applyFireOrder(commander, engine,
+                    RecruitsCompat.FireOrder.POSITION, null, preview), "Accepted a missing target");
+        }
+        helper.assertTrue(RecruitsCompat.applyFireOrder(commander, engine,
+                RecruitsSiegeCommandC2SPayload.ACTION_FIRE_POSITION, target, true), "Valid preview rejected");
+        helper.assertTrue(!engineer.getShouldStrategicFire(), "Preview issued an order");
+        helper.assertTrue(RecruitsCompat.applyFireOrder(commander, engine,
+                RecruitsCompat.FireOrder.POSITION, target, false), "Valid order rejected");
+        helper.assertTrue(target.equals(engineer.getStrategicFirePos()), "Wrong target");
+        engineer.discard();
+        engine.discard();
         helper.succeed();
     }
 
@@ -152,7 +233,7 @@ public final class RecruitsCrewAndFireGameTests {
     }
 
     @GameTest(template = "empty")
-    public static void nativePositionCommandReplacesZoneEvenAtSameCenter(GameTestHelper helper) {
+    public static void pointOrderReplacesZone(GameTestHelper helper) {
         Vec3 origin = Vec3.atCenterOf(helper.absolutePos(new BlockPos(2, 2, 2)));
         ServerPlayer commander = SiegeGameTestPlayers.create(helper.getLevel());
         commander.setPos(origin);
@@ -178,7 +259,7 @@ public final class RecruitsCrewAndFireGameTests {
     }
 
     @GameTest(template = "empty")
-    public static void restoringSavedStrategicPointDoesNotClearZone(GameTestHelper helper) {
+    public static void savedPointKeepsZone(GameTestHelper helper) {
         SiegeEngineerEntity engineer = engineer(helper, SiegeGameTestPlayers.create(helper.getLevel()),
                 Vec3.atCenterOf(helper.absolutePos(new BlockPos(8, 8, 8))));
         engineer.setStrategicFirePos(helper.absolutePos(new BlockPos(8, 8, 16)));
@@ -193,7 +274,7 @@ public final class RecruitsCrewAndFireGameTests {
     }
 
     @GameTest(template = "empty")
-    public static void recruitsNavigationBlocksPhysicalMachineGeometry(GameTestHelper helper) {
+    public static void machinePathfinding(GameTestHelper helper) {
         var level = helper.getLevel();
         Vec3 origin = Vec3.atCenterOf(helper.absolutePos(new BlockPos(8, 8, 8)));
         var tower = SiegeworksEntities.SIEGE_TOWER_ENTITY.get().create(level);

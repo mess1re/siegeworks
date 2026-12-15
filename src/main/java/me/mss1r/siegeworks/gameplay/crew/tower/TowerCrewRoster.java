@@ -3,6 +3,7 @@ package me.mss1r.siegeworks.gameplay.crew.tower;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.Tag;
+import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.world.entity.Entity;
 
 import java.util.ArrayList;
@@ -20,7 +21,8 @@ public final class TowerCrewRoster {
     private static final String TAG_FLOOR = "Floor";
     private static final String TAG_SLOT = "Slot";
 
-    private final Host host;
+    private final Entity tower;
+    private final EntityDataAccessor<String> seatData;
     private final Map<UUID, Seat> interiorSeats = new HashMap<>();
     private final Map<UUID, Integer> pusherSlots = new HashMap<>();
     private final Map<UUID, Seat> clientInteriorSeats = new HashMap<>();
@@ -29,8 +31,9 @@ public final class TowerCrewRoster {
     private UUID clientDriverUuid;
     private String cachedClientData = "";
 
-    public TowerCrewRoster(Host host) {
-        this.host = host;
+    public TowerCrewRoster(Entity tower, EntityDataAccessor<String> seatData) {
+        this.tower = tower;
+        this.seatData = seatData;
     }
 
     public void load(CompoundTag tag) {
@@ -99,7 +102,7 @@ public final class TowerCrewRoster {
     }
 
     public UUID driverUuid() {
-        if (!host.clientSide()) {
+        if (!tower.level().isClientSide) {
             return driverUuid;
         }
         refreshClientMirror();
@@ -134,7 +137,7 @@ public final class TowerCrewRoster {
         if (driver == null) {
             return null;
         }
-        for (Entity passenger : host.passengers()) {
+        for (Entity passenger : tower.getPassengers()) {
             if (passenger.getUUID().equals(driver)) {
                 return passenger;
             }
@@ -143,7 +146,7 @@ public final class TowerCrewRoster {
     }
 
     public Seat seat(Entity entity) {
-        if (!host.clientSide()) {
+        if (!tower.level().isClientSide) {
             return interiorSeats.get(entity.getUUID());
         }
         refreshClientMirror();
@@ -159,7 +162,7 @@ public final class TowerCrewRoster {
     }
 
     public Integer pusherSlot(Entity entity) {
-        if (!host.clientSide()) {
+        if (!tower.level().isClientSide) {
             return pusherSlots.get(entity.getUUID());
         }
         refreshClientMirror();
@@ -250,7 +253,7 @@ public final class TowerCrewRoster {
     }
 
     public void synchronize() {
-        if (host.clientSide()) {
+        if (tower.level().isClientSide) {
             return;
         }
 
@@ -275,11 +278,11 @@ public final class TowerCrewRoster {
                     .append(entry.getValue().floor()).append(':')
                     .append(entry.getValue().slot()).append(';');
         }
-        host.setSynchronizedData(serialized.toString());
+        tower.getEntityData().set(seatData, serialized.toString());
     }
 
     private void refreshClientMirror() {
-        String serialized = host.synchronizedData();
+        String serialized = tower.getEntityData().get(seatData);
         if (serialized.equals(cachedClientData)) {
             return;
         }
@@ -367,15 +370,5 @@ public final class TowerCrewRoster {
     }
 
     public record Seat(int floor, int slot) {
-    }
-
-    public interface Host {
-        boolean clientSide();
-
-        List<Entity> passengers();
-
-        String synchronizedData();
-
-        void setSynchronizedData(String data);
     }
 }

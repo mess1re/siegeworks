@@ -1,14 +1,15 @@
-package me.mss1r.siegeworks.gameplay.weapon;
+package me.mss1r.siegeworks.entity.base;
 
 import me.mss1r.siegeworks.api.SiegeAmmunitionMode;
 import me.mss1r.siegeworks.api.SiegeOperationState;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.network.syncher.SynchedEntityData;
 import net.minecraft.util.Mth;
 
-public final class SiegeWeaponState {
-    public static final float MINIMUM_SHOT_POWER = 0.20F;
-    public static final float MAXIMUM_SHOT_POWER = 1.10F;
-    public static final float SHOT_POWER_STEP = 0.10F;
+final class SiegeWeaponState {
+    static final float MINIMUM_SHOT_POWER = 0.20F;
+    static final float MAXIMUM_SHOT_POWER = 1.10F;
+    static final float SHOT_POWER_STEP = 0.10F;
 
     private static final String TAG_COOLDOWN = "Cooldown";
     private static final String TAG_COOLDOWN_TOTAL = "CooldownTotal";
@@ -21,14 +22,14 @@ public final class SiegeWeaponState {
     private static final String TAG_SHOT_POWER = "ShotPower";
     private static final String TAG_ATTACK_HAPPENED = "AttackHappened";
 
-    private final Host host;
+    private final SynchedEntityData data;
     private int cooldownTotalTicks;
 
-    public SiegeWeaponState(Host host) {
-        this.host = host;
+    SiegeWeaponState(SynchedEntityData data) {
+        this.data = data;
     }
 
-    public void save(CompoundTag tag) {
+    void save(CompoundTag tag) {
         tag.putInt(TAG_COOLDOWN, cooldown());
         tag.putInt(TAG_COOLDOWN_TOTAL, cooldownTotalTicks);
         tag.putInt(TAG_LOAD_STAGE, loadStage());
@@ -41,7 +42,7 @@ public final class SiegeWeaponState {
         tag.putBoolean(TAG_ATTACK_HAPPENED, attackHappened());
     }
 
-    public void load(CompoundTag tag) {
+    void load(CompoundTag tag) {
         if (tag.contains(TAG_COOLDOWN)) {
             setCooldown(tag.getInt(TAG_COOLDOWN));
         }
@@ -75,7 +76,16 @@ public final class SiegeWeaponState {
         }
     }
 
-    public void setCooldown(int ticks) {
+    boolean tickTimers() {
+        int remaining = cooldown();
+        if (remaining > 0) setCooldown(remaining - 1);
+        int winding = windingTime();
+        if (winding <= 0) return false;
+        setWindingTime(winding - 1);
+        return windingComplete();
+    }
+
+    void setCooldown(int ticks) {
         int current = cooldown();
         int normalized = Math.max(0, ticks);
         if (normalized > current) {
@@ -83,91 +93,91 @@ public final class SiegeWeaponState {
         } else if (normalized == 0) {
             cooldownTotalTicks = 0;
         }
-        host.setCooldown(normalized);
+        data.set(AbstractSiegeEntity.COOLDOWN, normalized);
     }
 
-    public int cooldown() {
-        return host.cooldown();
+    int cooldown() {
+        return data.get(AbstractSiegeEntity.COOLDOWN);
     }
 
-    public int cooldownTotalTicks() {
+    int cooldownTotalTicks() {
         return cooldownTotalTicks;
     }
 
-    public int cooldownElapsedTicks() {
+    int cooldownElapsedTicks() {
         return Math.max(0, cooldownTotalTicks - cooldown());
     }
 
-    public void setLoadStage(int stage) {
-        host.setLoadStage(Math.max(0, stage));
+    void setLoadStage(int stage) {
+        data.set(AbstractSiegeEntity.LOAD_STAGE, Math.max(0, stage));
     }
 
-    public int loadStage() {
-        return host.loadStage();
+    int loadStage() {
+        return data.get(AbstractSiegeEntity.LOAD_STAGE);
     }
 
-    public void setAmmunition(String ammunition) {
-        host.setAmmunition(ammunition == null ? "" : ammunition);
+    void setAmmunition(String ammunition) {
+        data.set(AbstractSiegeEntity.AMMO_LOADED, ammunition == null ? "" : ammunition);
     }
 
-    public String ammunition() {
-        return host.ammunition();
+    String ammunition() {
+        return data.get(AbstractSiegeEntity.AMMO_LOADED);
     }
 
-    public boolean hasAmmunition() {
+    boolean hasAmmunition() {
         return !ammunition().isEmpty();
     }
 
-    public void setScattershotCount(int count) {
-        host.setScattershotCount(Math.max(0, count));
+    void setScattershotCount(int count) {
+        data.set(AbstractSiegeEntity.SCATTERSHOT_COUNT, Math.max(0, count));
     }
 
-    public int scattershotCount() {
-        return host.scattershotCount();
+    int scattershotCount() {
+        return data.get(AbstractSiegeEntity.SCATTERSHOT_COUNT);
     }
 
-    public void setAutomatedAmmunitionMode(SiegeAmmunitionMode mode) {
+    void setAutomatedAmmunitionMode(SiegeAmmunitionMode mode) {
         SiegeAmmunitionMode resolved = mode == null ? SiegeAmmunitionMode.AUTO : mode;
-        host.setAutomatedAmmunitionMode(resolved.serializedName());
+        data.set(AbstractSiegeEntity.AUTOMATED_AMMUNITION_MODE, resolved.serializedName());
     }
 
-    public SiegeAmmunitionMode automatedAmmunitionMode() {
-        return SiegeAmmunitionMode.fromSerializedName(host.automatedAmmunitionMode());
+    SiegeAmmunitionMode automatedAmmunitionMode() {
+        return SiegeAmmunitionMode.fromSerializedName(data.get(AbstractSiegeEntity.AUTOMATED_AMMUNITION_MODE));
     }
 
-    public void setWindingTime(int ticks) {
+    void setWindingTime(int ticks) {
         int normalized = Math.max(0, ticks);
         if (normalized > windingTime()) {
             setWindingTotal(normalized);
         }
-        host.setWindingTime(normalized);
+        data.set(AbstractSiegeEntity.WINDING_TIME, normalized);
     }
 
-    public int windingTime() {
-        return host.windingTime();
+    int windingTime() {
+        return data.get(AbstractSiegeEntity.WINDING_TIME);
     }
 
-    public void setWindingTotal(int ticks) {
-        host.setWindingTotal(Math.max(0, ticks));
+    void setWindingTotal(int ticks) {
+        data.set(AbstractSiegeEntity.WINDING_TOTAL, Math.max(0, ticks));
     }
 
-    public int windingTotal() {
-        return host.windingTotal();
+    int windingTotal() {
+        return data.get(AbstractSiegeEntity.WINDING_TOTAL);
     }
 
-    public boolean windingComplete() {
+    boolean windingComplete() {
         return windingTime() <= 0;
     }
 
-    public void setShotPower(float power) {
-        host.setShotPower(Mth.clamp(power, MINIMUM_SHOT_POWER, MAXIMUM_SHOT_POWER));
+    void setShotPower(float power) {
+        data.set(AbstractSiegeEntity.SHOT_POWER, Mth.clamp(power, MINIMUM_SHOT_POWER, MAXIMUM_SHOT_POWER));
     }
 
-    public float shotPower() {
-        return host.shotPower();
+    float shotPower() {
+        return data.get(AbstractSiegeEntity.SHOT_POWER);
     }
 
-    public void cycleShotPower() {
+    void cycleShotPower() {
         float next = shotPower() + SHOT_POWER_STEP;
         if (next > MAXIMUM_SHOT_POWER + 0.001F) {
             next = MINIMUM_SHOT_POWER;
@@ -175,22 +185,22 @@ public final class SiegeWeaponState {
         setShotPower(Math.round(next * 10.0F) / 10.0F);
     }
 
-    public String shotPowerBar() {
+    String shotPowerBar() {
         int width = 10;
         int filled = Math.round((shotPower() - MINIMUM_SHOT_POWER) / SHOT_POWER_STEP) + 1;
         filled = Math.max(1, Math.min(width, filled));
         return "[" + "#".repeat(filled) + "-".repeat(width - filled) + "]";
     }
 
-    public void setAttackHappened(boolean happened) {
-        host.setAttackHappened(happened);
+    void setAttackHappened(boolean happened) {
+        data.set(AbstractSiegeEntity.ATTACK_HAPPENED, happened);
     }
 
-    public boolean attackHappened() {
-        return host.attackHappened();
+    boolean attackHappened() {
+        return data.get(AbstractSiegeEntity.ATTACK_HAPPENED);
     }
 
-    public SiegeOperationState operationState(boolean loading) {
+    SiegeOperationState operationState(boolean loading) {
         if (loading) {
             return SiegeOperationState.LOADING;
         }
@@ -204,26 +214,5 @@ public final class SiegeWeaponState {
             return SiegeOperationState.WINDING;
         }
         return SiegeOperationState.READY;
-    }
-
-    public interface Host {
-        int cooldown();
-        void setCooldown(int ticks);
-        int loadStage();
-        void setLoadStage(int stage);
-        String ammunition();
-        void setAmmunition(String ammunition);
-        int scattershotCount();
-        void setScattershotCount(int count);
-        String automatedAmmunitionMode();
-        void setAutomatedAmmunitionMode(String mode);
-        int windingTime();
-        void setWindingTime(int ticks);
-        int windingTotal();
-        void setWindingTotal(int ticks);
-        float shotPower();
-        void setShotPower(float power);
-        boolean attackHappened();
-        void setAttackHappened(boolean happened);
     }
 }

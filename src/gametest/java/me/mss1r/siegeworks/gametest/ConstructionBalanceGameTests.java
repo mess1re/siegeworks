@@ -60,7 +60,7 @@ public final class ConstructionBalanceGameTests {
     }
 
     @GameTest(template = "empty")
-    public static void savedWorkAndPaidMaterialsSurviveHigherHitRequirements(GameTestHelper helper) {
+    public static void paidProgressAfterRebalance(GameTestHelper helper) {
         BuildProgress old = BuildProgress.finished();
         old.begin("siegeworks:tower_crossbow", BuildQuality.PLAIN);
         old = atStage(old, 1);
@@ -85,7 +85,7 @@ public final class ConstructionBalanceGameTests {
     }
 
     @GameTest(template = "empty")
-    public static void completedBuildStaysCompleteWhenWorkIncreases(GameTestHelper helper) {
+    public static void completedBuildAfterRebalance(GameTestHelper helper) {
         BuildProgress completed = BuildProgress.finished();
         completed.begin("siegeworks:tower_crossbow", BuildQuality.PLAIN);
         completed = atStage(completed, 3);
@@ -98,7 +98,7 @@ public final class ConstructionBalanceGameTests {
     }
 
     @GameTest(template = "empty")
-    public static void materialsThatShareItemsAreNotPaidWithTheSameOnes(GameTestHelper helper) {
+    public static void noDoubleSpending(GameTestHelper helper) {
         List<ItemStack> stacks = new ArrayList<>(List.of(new ItemStack(Items.OAK_LOG, 6),
                 new ItemStack(Items.SPRUCE_LOG, 2)));
         Material anyLogs = Material.ofTag(ResourceLocation.tryParse("minecraft:logs"), 4);

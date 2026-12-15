@@ -1,25 +1,20 @@
 package me.mss1r.siegeworks.entity.base;
 
 import me.mss1r.siegeworks.api.SiegeEvents;
-import java.util.Set;
 import me.mss1r.siegeworks.api.SiegeEngineControl;
 import me.mss1r.siegeworks.api.SiegeAmmunitionMode;
 import me.mss1r.siegeworks.api.SiegeBallistics;
 import me.mss1r.siegeworks.api.SiegeOperationState;
 import me.mss1r.axiomata.blueprint.api.BlueprintTags;
-import me.mss1r.axiomata.blueprint.api.visual.BlueprintConstructionVisuals;
 import me.mss1r.siegeworks.config.SiegeworksServerConfig;
 import me.mss1r.siegeworks.debug.SiegeworksDebug;
 import me.mss1r.siegeworks.gameplay.collision.SiegeTerrainCollision;
-import me.mss1r.siegeworks.gameplay.crew.SiegeCrewController;
 import me.mss1r.siegeworks.gameplay.upgrade.EngineFinishController;
 import me.mss1r.siegeworks.gameplay.crew.SiegePassengerPhysics;
 import me.mss1r.siegeworks.gameplay.movement.SiegeMovementPhysics;
 import me.mss1r.siegeworks.gameplay.movement.SiegeTransformInterpolator;
-import me.mss1r.axiomata.loading.LoadingRequirement;
-import me.mss1r.siegeworks.gameplay.loading.SiegeLoadingController;
+import me.mss1r.axiomata.loading.LoadingController;
 import me.mss1r.siegeworks.gameplay.movement.SiegeDriveState;
-import me.mss1r.axiomata.collision.ClimbableGroup;
 import me.mss1r.axiomata.collision.CollidableStructure;
 import me.mss1r.axiomata.collision.CollisionGroup;
 import me.mss1r.axiomata.collision.CollisionPart;
@@ -27,18 +22,14 @@ import me.mss1r.axiomata.collision.CollisionShape;
 import me.mss1r.axiomata.collision.system.StructureCollisionSystem;
 import me.mss1r.axiomata.collision.system.StructureTerrainCollision;
 import me.mss1r.axiomata.collision.StructureTransform;
-import me.mss1r.siegeworks.gameplay.audio.SiegeAudioController;
-import me.mss1r.siegeworks.gameplay.aiming.SiegeAimingController;
+import me.mss1r.siegeworks.gameplay.audio.SiegeSoundPlayer;
 import me.mss1r.siegeworks.gameplay.audio.SiegeSoundProfile;
 import me.mss1r.siegeworks.item.SiegeDeploymentItemLookup;
 import me.mss1r.siegeworks.gameplay.deployment.SiegeDeploymentLimits;
 import me.mss1r.siegeworks.gameplay.deployment.SiegeDeploymentState;
-import me.mss1r.siegeworks.gameplay.construction.SiegeConstructionController;
-import me.mss1r.siegeworks.gameplay.maintenance.SiegeMaintenanceController;
 import me.mss1r.siegeworks.gameplay.damage.SiegeAttackPolicy;
 import me.mss1r.siegeworks.gameplay.ownership.SiegeAccess;
 import me.mss1r.siegeworks.gameplay.ownership.SiegeCaptureController;
-import me.mss1r.siegeworks.gameplay.ownership.SiegeOperatorReference;
 import me.mss1r.siegeworks.gameplay.ownership.SiegeOwnerActivity;
 import me.mss1r.siegeworks.gameplay.ownership.SiegeOwnership;
 import me.mss1r.axiomata.ballistics.profile.ProjectilePhysicsProfile;
@@ -47,8 +38,6 @@ import me.mss1r.siegeworks.data.profile.SiegeProfileCatalogs;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import me.mss1r.axiomata.blueprint.api.construction.BuildProgress;
-import me.mss1r.siegeworks.gameplay.maintenance.SiegeMaintenanceData;
-import me.mss1r.axiomata.blueprint.api.definition.BlueprintDefinition;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.world.damagesource.DamageTypes;
 import me.mss1r.axiomata.blueprint.api.construction.UnderConstruction;
@@ -65,8 +54,6 @@ import net.minecraft.world.InteractionResult;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.entity.*;
-import net.minecraft.world.entity.ai.attributes.AttributeInstance;
-import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.animal.horse.AbstractHorse;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Item;
@@ -75,22 +62,16 @@ import net.minecraft.world.item.Items;
 import net.minecraft.world.level.Level;
 import me.mss1r.siegeworks.gameplay.towing.DraftVehicle;
 import me.mss1r.siegeworks.gameplay.towing.TowingProfile;
-import me.mss1r.siegeworks.gameplay.towing.SiegeTowingController;
-import me.mss1r.siegeworks.gameplay.weapon.SiegeWeaponState;
+import me.mss1r.siegeworks.gameplay.towing.DraftTeam;
 import org.jetbrains.annotations.Nullable;
 import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.phys.AABB;
-import me.mss1r.siegeworks.registry.SiegeworksSounds;
 
 import java.util.*;
 
 public abstract class AbstractSiegeEntity extends LivingEntity
         implements SiegeEngineControl, DraftVehicle, CollidableStructure, UnderConstruction,
         me.mss1r.axiomata.ballistics.StructuralImpactTarget {
-    private static final String TAG_DISMANTLING = "Dismantling";
-    private static final float WRECKAGE_SHARE = 0.25F;
-    private static final String TAG_DISMANTLE_PROGRESS = "DismantleProgress";
-
     protected static final EntityDataAccessor<Float> TRACKED_YAW =
             SynchedEntityData.defineId(AbstractSiegeEntity.class, EntityDataSerializers.FLOAT);
     protected static final EntityDataAccessor<Float> TRACKED_PITCH =
@@ -99,25 +80,25 @@ public abstract class AbstractSiegeEntity extends LivingEntity
             SynchedEntityData.defineId(AbstractSiegeEntity.class, EntityDataSerializers.FLOAT);
     private static final EntityDataAccessor<Float> STEERING_SPEED =
             SynchedEntityData.defineId(AbstractSiegeEntity.class, EntityDataSerializers.FLOAT);
-    private static final EntityDataAccessor<Integer> COOLDOWN =
+    static final EntityDataAccessor<Integer> COOLDOWN =
             SynchedEntityData.defineId(AbstractSiegeEntity.class, EntityDataSerializers.INT);
-    private static final EntityDataAccessor<Integer> LOAD_STAGE =
+    static final EntityDataAccessor<Integer> LOAD_STAGE =
             SynchedEntityData.defineId(AbstractSiegeEntity.class, EntityDataSerializers.INT);
-    private static final EntityDataAccessor<String> AMMO_LOADED =
+    static final EntityDataAccessor<String> AMMO_LOADED =
             SynchedEntityData.defineId(AbstractSiegeEntity.class, EntityDataSerializers.STRING);
-    private static final EntityDataAccessor<Integer> SCATTERSHOT_COUNT =
+    static final EntityDataAccessor<Integer> SCATTERSHOT_COUNT =
             SynchedEntityData.defineId(AbstractSiegeEntity.class, EntityDataSerializers.INT);
-    private static final EntityDataAccessor<String> AUTOMATED_AMMUNITION_MODE =
+    static final EntityDataAccessor<String> AUTOMATED_AMMUNITION_MODE =
             SynchedEntityData.defineId(AbstractSiegeEntity.class, EntityDataSerializers.STRING);
-    private static final EntityDataAccessor<Integer> WINDING_TIME =
+    static final EntityDataAccessor<Integer> WINDING_TIME =
             SynchedEntityData.defineId(AbstractSiegeEntity.class, EntityDataSerializers.INT);
-    private static final EntityDataAccessor<Integer> WINDING_TOTAL =
+    static final EntityDataAccessor<Integer> WINDING_TOTAL =
             SynchedEntityData.defineId(AbstractSiegeEntity.class, EntityDataSerializers.INT);
-    private static final EntityDataAccessor<Float> SHOT_POWER =
+    static final EntityDataAccessor<Float> SHOT_POWER =
             SynchedEntityData.defineId(AbstractSiegeEntity.class, EntityDataSerializers.FLOAT);
     protected static final EntityDataAccessor<Boolean> IS_PICKED =
             SynchedEntityData.defineId(AbstractSiegeEntity.class, EntityDataSerializers.BOOLEAN);
-    private static final EntityDataAccessor<Boolean> ATTACK_HAPPENED =
+    static final EntityDataAccessor<Boolean> ATTACK_HAPPENED =
             SynchedEntityData.defineId(AbstractSiegeEntity.class, EntityDataSerializers.BOOLEAN);
     protected static final EntityDataAccessor<Boolean> DISMANTLING =
             SynchedEntityData.defineId(AbstractSiegeEntity.class, EntityDataSerializers.BOOLEAN);
@@ -129,189 +110,21 @@ public abstract class AbstractSiegeEntity extends LivingEntity
     public float lastRiderYaw;
     public float lastRiderPitch;
     public float wheelRotation;
-    protected final Set<UUID> playersNotified = new HashSet<>();
-    private final SiegeOperatorReference operator = new SiegeOperatorReference(this);
     private final SiegeOwnership ownership = new SiegeOwnership();
-    /** Max difference between server and local aim before the server value is applied as a correction. */
-    private static final float AIM_CORRECTION_DEGREES = 10.0F;
-    private float predictedAimYaw;
-    private boolean aimPredicted;
-    /** True while the client ticks the engine, so aim changes come from the local operator rather than the server. */
     private boolean tickingOnClient;
-    /** Client-side ticks since the local driver last steered. */
-    private int clientSteeringIdleTicks;
-    /** How long, in ticks, a yaw reported by the driving client stays valid. */
-    private static final int DRIVER_YAW_STALE_TICKS = 10;
-    private float driverYaw;
-    private int driverYawTick = Integer.MIN_VALUE / 2;
     private final SiegeCaptureController capture = new SiegeCaptureController(this);
     private final SiegeDeploymentState deployment = new SiegeDeploymentState(this);
-    private final SiegeAudioController audio = new SiegeAudioController(this);
+    protected final SiegeSoundPlayer audio = new SiegeSoundPlayer(this);
     private final SiegeTransformInterpolator interpolation = new SiegeTransformInterpolator(this);
-    private final SiegeAimingController aiming = new SiegeAimingController(
-            this,
-            new SiegeAimingController.Host() {
-                @Override public float trackedYaw() { return entityData.get(TRACKED_YAW); }
-                @Override public void setTrackedYaw(float yaw) { entityData.set(TRACKED_YAW, yaw); }
-                @Override public float trackedPitch() { return entityData.get(TRACKED_PITCH); }
-                @Override public void setTrackedPitch(float pitch) { entityData.set(TRACKED_PITCH, pitch); }
-                @Override public float minimumPitch() { return getMinAimPitch(); }
-                @Override public float maximumPitch() { return getMaxAimPitch(); }
-                @Override public float yawTurnSpeed() { return getYawTurnSpeedDegrees(); }
-                @Override public float pitchTurnSpeed() { return getPitchTurnSpeedDegrees(); }
-                @Override public boolean independentYaw() { return usesIndependentAimYaw(); }
-                @Override public boolean independentPitch() { return usesIndependentAimPitch(); }
-                @Override public float resolvePitch(float current, float requested) {
-                    return resolveAimPitch(current, requested);
-                }
-                @Override public boolean animatesUnoccupiedPitch() { return animatesUnoccupiedPitchOnClient(); }
-                @Override public boolean towed() { return isTowed(); }
-                @Override public float aimingRenderYaw() { return getAimingRenderYaw(); }
-                @Override public float aimingRenderPitch() { return getAimingRenderPitch(); }
-                @Override public float passengerTargetYaw(Player player) {
-                    return getPassengerAimTargetYaw(player);
-                }
-                @Override public float passengerTargetPitch(Player player) {
-                    return getPassengerAimTargetPitch(player);
-                }
-                @Override public void requestTurnTowardsYaw(float yaw) { turnTowardsYaw(yaw); }
-                @Override public void requestTurnTowardsPitch(float pitch) { turnTowardsPitch(pitch); }
-                @Override public boolean passengerControlsRotation(Entity passenger) {
-                    return shouldPassengerControlRotation(passenger);
-                }
-                @Override public boolean passengerControlsMovement(Entity passenger) {
-                    return shouldPassengerControlMovement(passenger);
-                }
-            });
-    private final SiegeWeaponState weapon = new SiegeWeaponState(new SiegeWeaponState.Host() {
-        @Override public int cooldown() { return entityData.get(COOLDOWN); }
-        @Override public void setCooldown(int ticks) { entityData.set(COOLDOWN, ticks); }
-        @Override public int loadStage() { return entityData.get(LOAD_STAGE); }
-        @Override public void setLoadStage(int stage) { entityData.set(LOAD_STAGE, stage); }
-        @Override public String ammunition() { return entityData.get(AMMO_LOADED); }
-        @Override public void setAmmunition(String ammunition) { entityData.set(AMMO_LOADED, ammunition); }
-        @Override public int scattershotCount() { return entityData.get(SCATTERSHOT_COUNT); }
-        @Override public void setScattershotCount(int count) { entityData.set(SCATTERSHOT_COUNT, count); }
-        @Override public String automatedAmmunitionMode() {
-            return entityData.get(AUTOMATED_AMMUNITION_MODE);
-        }
-        @Override public void setAutomatedAmmunitionMode(String mode) {
-            entityData.set(AUTOMATED_AMMUNITION_MODE, mode);
-        }
-        @Override public int windingTime() { return entityData.get(WINDING_TIME); }
-        @Override public void setWindingTime(int ticks) { entityData.set(WINDING_TIME, ticks); }
-        @Override public int windingTotal() { return entityData.get(WINDING_TOTAL); }
-        @Override public void setWindingTotal(int ticks) { entityData.set(WINDING_TOTAL, ticks); }
-        @Override public float shotPower() { return entityData.get(SHOT_POWER); }
-        @Override public void setShotPower(float power) { entityData.set(SHOT_POWER, power); }
-        @Override public boolean attackHappened() { return entityData.get(ATTACK_HAPPENED); }
-        @Override public void setAttackHappened(boolean happened) { entityData.set(ATTACK_HAPPENED, happened); }
-    });
-    private final SiegeMaintenanceController maintenance = new SiegeMaintenanceController(
-            new SiegeMaintenanceController.Host() {
-                @Override
-                public AbstractSiegeEntity siege() {
-                    return AbstractSiegeEntity.this;
-                }
-
-                @Override
-                public void setDismantling(boolean dismantling) {
-                    AbstractSiegeEntity.this.setDismantling(dismantling);
-                }
-
-                @Override
-                public void setDismantleProgress(int progress) {
-                    AbstractSiegeEntity.this.setDismantleProgress(progress);
-                }
-
-                @Override
-                public void stopMovement() {
-                    AbstractSiegeEntity.this.setMovementInput(0.0F, 0.0F);
-                }
-
-                @Override
-                public void playNearbySound(ServerLevel level, SoundEvent sound, double range, float volume) {
-                    AbstractSiegeEntity.this.playSoundToNearbyPlayers(level, sound, range, volume);
-                }
-            });
-    private final EngineFinishController finish = new EngineFinishController(new EngineFinishController.Host() {
-        @Override public AbstractSiegeEntity siege() { return AbstractSiegeEntity.this; }
-        @Override public byte finish() { return entityData.get(FINISH); }
-        @Override public void setFinish(byte value) { entityData.set(FINISH, value); }
-    });
-    private final SiegeLoadingController loading = new SiegeLoadingController(
-            new SiegeLoadingController.Host() {
-                @Override
-                public AbstractSiegeEntity siege() {
-                    return AbstractSiegeEntity.this;
-                }
-
-                @Override
-                public int stageDuration(String configKey) {
-                    return AbstractSiegeEntity.this.getLoadingRequirementTicks(configKey);
-                }
-
-                @Override
-                public void loadingStarted(ServerLevel level) {
-                    AbstractSiegeEntity.this.onLoadingStart(level);
-                }
-
-                @Override
-                public void loadingTick(ServerLevel level, Player player, InteractionHand hand,
-                                        int elapsedTicks, int totalTicks) {
-                    AbstractSiegeEntity.this.onLoadingActionTick(level, player, hand, elapsedTicks, totalTicks);
-                }
-
-                @Override
-                public void loadingCompleted(ServerLevel level, Player player, InteractionHand hand, int stageIndex) {
-                    AbstractSiegeEntity.this.completeLoadingAction(level, player, hand, stageIndex);
-                }
-
-                @Override
-                public void loadingCancelled() {
-                    AbstractSiegeEntity.this.onLoadingActionCancelled();
-                }
-
-                @Override
-                public boolean playSoundOnStart() {
-                    return AbstractSiegeEntity.this.shouldPlayLoadingSoundOnStart();
-                }
-
-                @Override
-                public boolean loopVisualReloadSound() {
-                    return AbstractSiegeEntity.this.shouldLoopReloadSoundDuringVisualReload();
-                }
-
-                @Override
-                public int visualReloadSoundInterval() {
-                    return AbstractSiegeEntity.this.getVisualReloadSoundIntervalTicks();
-                }
-
-                @Override
-                public void playReloadSound(ServerLevel level) {
-                    AbstractSiegeEntity.this.playReloadSound(level);
-                }
-
-                @Override
-                public double serviceRange() {
-                    return AbstractSiegeEntity.this.getReloadServiceRange();
-                }
-
-                @Override
-                public int cooldownTotalTicks() {
-                    return weapon.cooldownTotalTicks();
-                }
-
-                @Override
-                public String cooldownStatusKey() {
-                    return AbstractSiegeEntity.this.getCooldownStatusKey();
-                }
-            });
-    private final SiegeConstructionController construction = new SiegeConstructionController(this);
-    // The work share the health last followed; below zero until the first server tick.
-    private float constructionShare = -1.0F;
-    private final SiegeTowingController towing = new SiegeTowingController(this);
-    private final SiegeCrewController crew = new SiegeCrewController(this);
+    private final SiegeAim aiming = new SiegeAim(this);
+    private final SiegeWeaponState weapon = new SiegeWeaponState(getEntityData());
+    private final SiegeMaintenance maintenance = new SiegeMaintenance(this);
+    private final EngineFinishController finish = new EngineFinishController(this, FINISH);
+    protected final LoadingController loading = new LoadingController(new SiegeLoading(this));
+    private final BuildProgress construction = BuildProgress.finished();
+    private final SiegeDurability durability = new SiegeDurability(this);
+    private final DraftTeam towing = new DraftTeam(this);
+    private final SiegeCrew crew = new SiegeCrew(this);
     private final SiegeDriveState drive = new SiegeDriveState();
 
     public AbstractSiegeEntity(EntityType<? extends LivingEntity> type, Level level) {
@@ -402,8 +215,7 @@ public abstract class AbstractSiegeEntity extends LivingEntity
         return movement.multiply(1, 0, 1);
     }
 
-    // Movement clamps the geometry against walls first; the bounding box, the wheels, then carries the
-    // engine over steps and stands it on the ground.
+    // We already checked the model against walls. Vanilla still needs the wheel box for steps.
     @Override
     public boolean movesByGeometry() {
         return false;
@@ -434,7 +246,7 @@ public abstract class AbstractSiegeEntity extends LivingEntity
     }
 
     public static boolean isDraftMount(Entity entity) {
-        return SiegeTowingController.isDraftMount(entity);
+        return DraftTeam.isDraftMount(entity);
     }
 
     public AbstractHorse getTowingMount() {
@@ -577,6 +389,10 @@ public abstract class AbstractSiegeEntity extends LivingEntity
         weapon.setCooldown(cooldown);
     }
 
+    final int cooldownTotalTicks() {
+        return weapon.cooldownTotalTicks();
+    }
+
     public int getCooldown() {
         return weapon.cooldown();
     }
@@ -675,37 +491,33 @@ public abstract class AbstractSiegeEntity extends LivingEntity
     @Override
     public void addAdditionalSaveData(CompoundTag tag) {
         super.addAdditionalSaveData(tag);
-        if (accumulatedOverloadDamage > 0) tag.putFloat("PendingOverloadDamage", accumulatedOverloadDamage);
+        durability.save(tag);
         aiming.save(tag);
         weapon.save(tag);
-        operator.save(tag);
+        crew.save(tag);
         ownership.save(tag);
         deployment.save(tag);
-        tag.putBoolean(TAG_DISMANTLING, isDismantling());
-        tag.putInt(TAG_DISMANTLE_PROGRESS, getDismantleProgress());
+        maintenance.save(tag);
         finish.save(tag);
     }
 
     @Override
     public void readAdditionalSaveData(CompoundTag tag) {
         super.readAdditionalSaveData(tag);
-        float pendingDamage = tag.getFloat("PendingOverloadDamage");
-        accumulatedOverloadDamage = Float.isFinite(pendingDamage) ? Math.max(0, pendingDamage) : 0;
+        durability.load(tag);
 
-        construction.load(tag);
+        // Older saves stored progress here. Axiomata reads its own copy afterwards if present.
+        if (tag.contains("Construction")) {
+            construction.load(tag.getCompound("Construction"));
+        }
         aiming.load(tag);
         weapon.load(tag);
-        operator.load(tag);
+        crew.load(tag);
         deployment.load(tag);
         if (!ownership.load(tag)) {
             ownership.set(legacyOwner());
         }
-        if (tag.contains(TAG_DISMANTLING)) {
-            setDismantling(tag.getBoolean(TAG_DISMANTLING));
-        }
-        if (tag.contains(TAG_DISMANTLE_PROGRESS)) {
-            setDismantleProgress(tag.getInt(TAG_DISMANTLE_PROGRESS));
-        }
+        maintenance.load(tag);
         finish.load(tag);
         loading.clear();
     }
@@ -785,7 +597,6 @@ public abstract class AbstractSiegeEntity extends LivingEntity
         return finish;
     }
 
-    /** The suffix of this engine's texture for its synchronized finish, e.g. {@code _bronze_waxed}. */
     public String finishTextureSuffix() {
         return EngineFinishController.textureSuffix(entityData.get(FINISH));
     }
@@ -794,29 +605,18 @@ public abstract class AbstractSiegeEntity extends LivingEntity
         return this.entityData.get(DISMANTLING);
     }
 
-    private void setDismantling(boolean dismantling) {
-        this.entityData.set(DISMANTLING, dismantling);
-        if (!dismantling) {
-            setDismantleProgress(0);
-        }
-    }
-
     public int getDismantleProgress() {
         return this.entityData.get(DISMANTLE_PROGRESS);
     }
 
-    private void setDismantleProgress(int progress) {
-        this.entityData.set(DISMANTLE_PROGRESS, Math.max(0, progress));
-    }
-
-    /** Last player who crewed or fired the engine. Used for damage attribution, never for ownership. */
+    /** Used for damage credit. The operator can change without transferring ownership. */
     @Nullable
     public Entity getOperator() {
-        return operator.get();
+        return crew.lastOperator();
     }
 
     public void setOperator(@Nullable Entity operator) {
-        this.operator.set(operator);
+        crew.remember(operator);
         if (operator != null && level() instanceof ServerLevel serverLevel) {
             UUID claimant = SiegeOwnership.claimantOf(operator);
             if (ownership.claim(claimant) && getDeploymentOwnerUuid() == null) {
@@ -843,7 +643,6 @@ public abstract class AbstractSiegeEntity extends LivingEntity
         return ownership.isOwnedBy(playerUuid);
     }
 
-    /** Releases the engine once its team has been offline for the configured time. Returns true if released. */
     public boolean releaseIfAbandoned(ServerLevel level, long nowMillis) {
         UUID owner = getOwnerUuid();
         int days = SiegeworksServerConfig.getAbandonAfterDays();
@@ -866,12 +665,10 @@ public abstract class AbstractSiegeEntity extends LivingEntity
         return capture.refusal(entity);
     }
 
-    /** Whether an enemy may capture this engine; if not, it can only be destroyed. */
     public boolean isCapturable() {
         return true;
     }
 
-    /** How an enemy player takes control to capture this engine. Default: its seat. */
     protected InteractionResult boardForCapture(Player player) {
         if (!canAddPassenger(player) || !player.startRiding(this)) {
             return InteractionResult.FAIL;
@@ -889,7 +686,7 @@ public abstract class AbstractSiegeEntity extends LivingEntity
         if (getDeploymentOwnerUuid() != null) {
             return getDeploymentOwnerUuid();
         }
-        UUID lastOperator = operator.uuid();
+        UUID lastOperator = crew.lastOperatorUuid();
         return SiegeOwnership.isKnownPlayer(level().getServer(), lastOperator) ? lastOperator : null;
     }
 
@@ -917,20 +714,8 @@ public abstract class AbstractSiegeEntity extends LivingEntity
         return hasDifferentialDrive() && operator != null && !isDraftMount(operator);
     }
 
-    public void updateDifferentialWheelRotation() {
-        drive.updateDifferentialWheelRotation(this);
-    }
-
-    public double updateVisualTravelAndGetForwardDistance() {
-        return drive.updateVisualTravelAndGetForwardDistance(this);
-    }
-
     public double getVisualHorizontalTravelSpeed() {
         return drive.visualHorizontalTravelSpeed();
-    }
-
-    public double updateDriveAnimationAndGetForwardDistance() {
-        return drive.updateDriveAnimationAndGetForwardDistance(this);
     }
 
     public abstract SiegeSoundProfile getSoundProfile();
@@ -990,7 +775,7 @@ public abstract class AbstractSiegeEntity extends LivingEntity
         if (!SiegeAccess.allows(entity, this, SiegeAccess.Action.USE) && capture.refusal(entity) != null) {
             return false;
         }
-        if (!towing.operatorSlotAvailable() && !takesPassengersWhileTowed(entity)) {
+        if (towing.towed() && !takesPassengersWhileTowed(entity)) {
             return false;
         }
         return canAddOperator(entity);
@@ -1010,12 +795,13 @@ public abstract class AbstractSiegeEntity extends LivingEntity
 
     @Override
     public BuildProgress buildProgress() {
-        return construction.progress();
+        return construction;
     }
 
     @Override
     public void orientForPlacement(float yaw) {
-        construction.orientForPlacement(yaw);
+        setTrackedYaw(yaw);
+        holdConstructionHeading();
     }
 
     protected boolean isPlayerControlledDraftMount(Entity passenger) {
@@ -1069,7 +855,7 @@ public abstract class AbstractSiegeEntity extends LivingEntity
     }
 
     protected boolean isSupportedDirectOperator(Entity entity) {
-        return SiegeCrewController.supportsDirectOperator(entity);
+        return SiegeCrew.supportsDirectOperator(entity);
     }
 
     @Override
@@ -1111,12 +897,12 @@ public abstract class AbstractSiegeEntity extends LivingEntity
 
     @Override
     public void clearOperatorInput(LivingEntity operator) {
-        crew.clearInput(operator);
+        crew.setMovement(operator, 0.0F, 0.0F);
     }
 
     @Override
     public SiegeOperationState getOperationState() {
-        return weapon.operationState(hasLoadingAction());
+        return weapon.operationState(loading.active());
     }
 
     public float getMovementInputForward() {
@@ -1159,28 +945,20 @@ public abstract class AbstractSiegeEntity extends LivingEntity
         this.entityData.set(STEERING_SPEED, Math.max(0.0F, steeringSpeed));
     }
 
-    /**
-     * Applies the yaw reported by the driving client. The server turns toward it at the normal steering rate instead of
-     * replaying the driver's inputs, which would jitter with packet timing.
-     */
     public void reportDriverYaw(float yaw) {
-        driverYaw = Mth.wrapDegrees(yaw);
-        driverYawTick = tickCount;
+        drive.reportDriverYaw(yaw, tickCount);
     }
 
-    /** Last yaw reported by the driving client, if it is recent. */
     public OptionalDouble freshDriverYaw() {
-        return tickCount - driverYawTick <= DRIVER_YAW_STALE_TICKS
-                ? OptionalDouble.of(driverYaw)
-                : OptionalDouble.empty();
+        return drive.freshDriverYaw(tickCount);
     }
 
     public int getClientSteeringIdleTicks() {
-        return clientSteeringIdleTicks;
+        return drive.clientSteeringIdleTicks();
     }
 
     public void setClientSteeringIdleTicks(int ticks) {
-        clientSteeringIdleTicks = ticks;
+        drive.setClientSteeringIdleTicks(ticks);
     }
 
     public void applyClientPredictedYaw(float yaw) {
@@ -1245,19 +1023,11 @@ public abstract class AbstractSiegeEntity extends LivingEntity
 
     public abstract void stopAnimation(String animationName);
 
-    /**
-     * Keeps the locally driven aim when the server's echo arrives: the echo lags by a round trip and would pull the aim
-     * back. A large difference is a real correction and is applied.
-     */
     @Override
     public void onSyncedDataUpdated(EntityDataAccessor<?> key) {
         super.onSyncedDataUpdated(key);
-        if (!level().isClientSide || tickingOnClient || !aimPredicted || !aiming.hasLocalPlayerControl()) {
-            return;
-        }
-        if (TRACKED_YAW.equals(key) && usesIndependentAimYaw()
-                && Math.abs(Mth.wrapDegrees(entityData.get(TRACKED_YAW) - predictedAimYaw)) < AIM_CORRECTION_DEGREES) {
-            entityData.set(TRACKED_YAW, predictedAimYaw);
+        if (TRACKED_YAW.equals(key) && level().isClientSide && !tickingOnClient) {
+            aiming.onServerYaw();
         }
     }
 
@@ -1271,22 +1041,6 @@ public abstract class AbstractSiegeEntity extends LivingEntity
         }
     }
 
-    private float accumulatedOverloadDamage;
-
-    private void tickLoad() {
-        if (tickCount % 5 != 0) return;
-        double capacity = SiegeProfileCatalogs.ENGINES.forEntity(getType()).maxSupportedMassKg();
-        double excess = me.mss1r.axiomata.collision.StructureLoad.supportedMassKg(this) / capacity - 1.0;
-        if (excess > 0) {
-            accumulatedOverloadDamage += (float) (getMaxHealth() * excess * 0.25
-                    * me.mss1r.siegeworks.config.SiegeworksServerConfig.overloadRate());
-        }
-        if (tickCount % 20 == 0 && accumulatedOverloadDamage > 0) {
-            hurt(damageSources().generic(), accumulatedOverloadDamage);
-            accumulatedOverloadDamage = 0;
-        }
-    }
-
     private void tickSiege() {
         if (level().isClientSide) {
             aiming.capturePreviousRenderState();
@@ -1294,52 +1048,31 @@ public abstract class AbstractSiegeEntity extends LivingEntity
 
         if (!isFullyBuilt()) {
             super.tick();
-            construction.holdOrientation();
+            holdConstructionHeading();
             if (level() instanceof ServerLevel) {
-                followConstructionHealth();
-                keepBurning();
+                durability.tickHealth();
             }
             return;
         }
         setNoGravity(false);
         super.tick();
-        if (!level().isClientSide) tickLoad();
+        if (!level().isClientSide) durability.tickLoad();
         if (collisionGroups().isEmpty()) {
             StructureCollisionSystem.unregister(this);
         } else {
             StructureCollisionSystem.register(this);
         }
-        interpolation.tick(aiming.hasLocalPlayerControl() || clientRotationIsAimed());
+        boolean localControl = aiming.hasLocalPlayerControl();
+        interpolation.tick(localControl || clientRotationIsAimed());
 
-        SiegeMovementPhysics.updateWheelRotation(this);
+        drive.updateWheels(this);
 
         if (!(this.level() instanceof ServerLevel serverLevel)) {
-            if (usesReinSteering() && isTowed()) {
-                // Position updates use three ticks of interpolation. Follow the axle's
-                // full-precision heading over that same horizon for riders and observers.
-                float yaw = tickCount <= 1 ? getTrackedYaw() : Mth.rotLerp(1 / 3.0F, getYRot(), getTrackedYaw());
-                setYRot(yaw);
-                setYBodyRot(yaw);
-                setYHeadRot(yaw);
-                aimPredicted = false;
-            } else if (aiming.hasLocalPlayerControl()) {
-                aiming.updateFromController();
-                if (!usesIndependentAimYaw()) {
-                    SiegeMovementPhysics.updateClientSteering(this);
-                }
-                predictedAimYaw = entityData.get(TRACKED_YAW);
-                aimPredicted = true;
-            } else {
-                aimPredicted = false;
-                aiming.updateClientEntityRotation();
-            }
-            aiming.syncClientPitch();
+            aiming.tickClient(localControl);
             return;
         }
 
-        followProfileHealth();
-        followConstructionHealth();
-        keepBurning();
+        durability.tickHealth();
         finish.tick(serverLevel);
         deployment.tick();
         capture.tick(serverLevel);
@@ -1356,11 +1089,7 @@ public abstract class AbstractSiegeEntity extends LivingEntity
         }
 
         aiming.updateServerEntityRotation();
-        this.wheelRotation = this.getWheelRotation();
-        setCooldown(getCooldown() - 1);
-        int previousWindingTime = getWindingTime();
-        setWindingTime(previousWindingTime - 1);
-        if (previousWindingTime > 0 && isWindingComplete()) {
+        if (weapon.tickTimers()) {
             onWindingComplete(serverLevel);
         }
         maintenance.tick();
@@ -1375,13 +1104,7 @@ public abstract class AbstractSiegeEntity extends LivingEntity
     @Override
     public void remove(RemovalReason reason) {
         if (reason == RemovalReason.KILLED && level() instanceof ServerLevel && !isRemoved() && isFullyBuilt()) {
-            // A destroyed engine leaves a quarter of what it is made of; an unfinished one is left by Axiomata.
-            for (BlueprintDefinition.Material material : SiegeMaintenanceData.forSiege(this).ingredients()) {
-                int count = (int) Math.floor(material.count() * WRECKAGE_SHARE);
-                if (count > 0) {
-                    spawnAtLocation(material.returnStack().copyWithCount(count));
-                }
-            }
+            maintenance.dropWreckage();
         }
         StructureCollisionSystem.unregister(this);
         deployment.onRemoved(reason);
@@ -1407,37 +1130,6 @@ public abstract class AbstractSiegeEntity extends LivingEntity
                 ? aiming.clientPitchTarget() : player.getXRot();
     }
 
-    protected boolean hasLoadingAction() {
-        return loading.active();
-    }
-
-    protected boolean continueLoadingAction(Player player) {
-        return loading.continueIfHeldItemMatches(player);
-    }
-
-    protected Item getActiveLoadingItem() {
-        return loading.activeItem();
-    }
-
-    protected InteractionResult beginLoadingAction(Player player, InteractionHand hand, ServerLevel serverLevel,
-                                                  int stageIndex, LoadingRequirement stage) {
-        return loading.begin(player, hand, serverLevel, stageIndex, stage);
-    }
-
-    protected InteractionResult beginLoadingAction(Player player, InteractionHand hand, ServerLevel serverLevel,
-                                                   int stageIndex, LoadingRequirement stage, int durationTicks) {
-        return loading.begin(player, hand, serverLevel, stageIndex, stage, durationTicks);
-    }
-
-    protected InteractionResult beginMountedLoadingRequirement(Player player, InteractionHand hand,
-                                                          ServerLevel serverLevel, LoadingRequirement[] stages) {
-        return loading.beginMountedStage(player, hand, serverLevel, stages);
-    }
-
-    protected boolean acceptsMountedLoadingItem(Player player, InteractionHand hand, LoadingRequirement[] stages) {
-        return loading.acceptsMountedItem(player, hand, stages);
-    }
-
     protected boolean shouldPlayLoadingSoundOnStart() {
         return true;
     }
@@ -1450,20 +1142,8 @@ public abstract class AbstractSiegeEntity extends LivingEntity
         return 20;
     }
 
-    protected InteractionResult showLoadingProgress(Player player) {
-        return loading.showProgress(player);
-    }
-
-    protected InteractionResult showCooldownProgress(Player player) {
-        return loading.showCooldown(player);
-    }
-
     protected String getCooldownStatusKey() {
         return "siege.loading.state.recovering";
-    }
-
-    protected InteractionResult showWindingProgress(Player player) {
-        return loading.showWinding(player);
     }
 
     protected void completeLoadingAction(ServerLevel serverLevel, Player player, InteractionHand hand, int stageIndex) {
@@ -1480,52 +1160,23 @@ public abstract class AbstractSiegeEntity extends LivingEntity
         return 9.0;
     }
 
-    protected boolean canBeginLoadingRequirement(Player player, InteractionHand hand, LoadingRequirement required) {
-        return loading.canBegin(player, hand, required);
-    }
-
-    protected boolean consumeLoadingRequirement(Player player, InteractionHand hand, LoadingRequirement required) {
-        return loading.consume(player, hand, required);
-    }
-
     protected int getMoveSoundIntervalTicks() {
         return 18;
     }
 
-    protected void playSoundToNearbyPlayers(ServerLevel serverLevel, SoundEvent sound, double maxDistance, float baseVolume) {
-        audio.playNearby(serverLevel, sound, maxDistance, baseVolume);
-    }
-
-    protected void playSoundToNearbyPlayers(ServerLevel serverLevel, SoundEvent sound, double maxDistance,
-                                            float baseVolume, float basePitch, float pitchVariation) {
-        audio.playNearby(serverLevel, sound, maxDistance, baseVolume, basePitch, pitchVariation);
-    }
-
-    protected void playSoundToPlayersInRange(ServerLevel serverLevel, SoundEvent sound, double minDistance,
-                                             double maxDistance, float baseVolume, float minVolume) {
-        audio.playInRange(serverLevel, sound, minDistance, maxDistance, baseVolume, minVolume);
-    }
-
-    protected void playSoundToPlayersInRange(ServerLevel serverLevel, SoundEvent sound, double minDistance,
-                                             double maxDistance, float baseVolume, float minVolume,
-                                             float basePitch, float pitchVariation) {
-        audio.playInRange(serverLevel, sound, minDistance, maxDistance, baseVolume, minVolume,
-                basePitch, pitchVariation);
-    }
-
     protected void playReloadSound(ServerLevel serverLevel) {
         SiegeSoundProfile.SoundCue cue = getSoundProfile().reload();
-        playSoundToNearbyPlayers(serverLevel, getReloadSound(), cue.range(), cue.volume());
+        audio.playNearby(serverLevel, getReloadSound(), cue.range(), cue.volume());
     }
 
     protected void playShootSound(ServerLevel serverLevel) {
         SiegeSoundProfile.SoundCue cue = getSoundProfile().firing();
-        playSoundToNearbyPlayers(serverLevel, getShootSound(), cue.range(), cue.volume());
+        audio.playNearby(serverLevel, getShootSound(), cue.range(), cue.volume());
     }
 
     protected void playAttackSound(ServerLevel serverLevel) {
         SiegeSoundProfile.SoundCue cue = getSoundProfile().attack();
-        playSoundToNearbyPlayers(serverLevel, getAttackSound(), cue.range(), cue.volume());
+        audio.playNearby(serverLevel, getAttackSound(), cue.range(), cue.volume());
     }
 
     @Override
@@ -1562,7 +1213,6 @@ public abstract class AbstractSiegeEntity extends LivingEntity
     @Override
     public boolean hurt(DamageSource source, float amount) {
         if (source.is(DamageTypes.ON_FIRE)) {
-            // Wood burns by its size: a share of the engine's health each second.
             amount = (float) (getMaxHealth() * SiegeProfileCatalogs.ENGINES.forEntity(getType()).burnRate());
         }
         Entity attacker = source.getEntity();
@@ -1579,7 +1229,7 @@ public abstract class AbstractSiegeEntity extends LivingEntity
 
         if (attacker instanceof Player player && player.isCreative()
                 && source.getDirectEntity() == player) {
-            playSiegeDamageSound(serverLevel, true);
+            audio.playDamage(serverLevel, true);
             this.discard();
             return true;
         }
@@ -1603,19 +1253,9 @@ public abstract class AbstractSiegeEntity extends LivingEntity
             if (wasAlive && isDeadOrDying()) {
                 SiegeEvents.DESTROYED.invoker().accept(new SiegeEvents.Action(this, source.getEntity(), getOwnerUuid(), null));
             }
-            playSiegeDamageSound(serverLevel, isDeadOrDying() || getHealth() <= 0.0F);
+            audio.playDamage(serverLevel, isDeadOrDying() || getHealth() <= 0.0F);
         }
         return damaged;
-    }
-
-    private void playSiegeDamageSound(ServerLevel serverLevel, boolean destroyed) {
-        if (destroyed) {
-            playSoundToNearbyPlayers(serverLevel, SiegeworksSounds.SIEGE_ENGINE_DAMAGE.get(),
-                    45.0D, 1.45F, 0.78F, 0.05F);
-            return;
-        }
-        playSoundToNearbyPlayers(serverLevel, SiegeworksSounds.SIEGE_ENGINE_DAMAGE.get(),
-                26.0D, 0.42F, 1.06F, 0.08F);
     }
 
     @Override
@@ -1692,7 +1332,8 @@ public abstract class AbstractSiegeEntity extends LivingEntity
             return super.interact(player, hand);
         }
 
-        if (isOnFire() && player.getItemInHand(hand).is(Items.WATER_BUCKET)) {
+        ItemStack held = player.getItemInHand(hand);
+        if (isOnFire() && held.is(Items.WATER_BUCKET)) {
             clearFire();
             playSound(SoundEvents.FIRE_EXTINGUISH, 1.0F, 1.0F);
             if (!player.getAbilities().instabuild) {
@@ -1701,15 +1342,15 @@ public abstract class AbstractSiegeEntity extends LivingEntity
             return InteractionResult.SUCCESS;
         }
 
-        if (player.getItemInHand(hand).is(Items.FLINT_AND_STEEL) && requestDebugInstantFire(player)) {
+        if (held.is(Items.FLINT_AND_STEEL) && requestDebugInstantFire(player)) {
             return InteractionResult.SUCCESS;
         }
 
-        if (player.getItemInHand(hand).is(Items.COMPASS) && requestDebugAutoDrive(player)) {
+        if (held.is(Items.COMPASS) && requestDebugAutoDrive(player)) {
             return InteractionResult.SUCCESS;
         }
 
-        if (isConstructionHammer(player.getItemInHand(hand)) && player instanceof ServerPlayer serverPlayer) {
+        if (isConstructionHammer(held) && player instanceof ServerPlayer serverPlayer) {
             openMaintenanceScreen(serverPlayer);
             return InteractionResult.SUCCESS;
         }
@@ -1720,7 +1361,7 @@ public abstract class AbstractSiegeEntity extends LivingEntity
         }
 
         if (!SiegeAccess.allows(player, this, SiegeAccess.Action.USE)) {
-            if (!player.getItemInHand(hand).isEmpty() || player.isShiftKeyDown()) {
+            if (!held.isEmpty() || player.isShiftKeyDown()) {
                 player.displayClientMessage(Component.translatable("message.siegeworks.access.denied"), true);
                 return InteractionResult.FAIL;
             }
@@ -1769,7 +1410,6 @@ public abstract class AbstractSiegeEntity extends LivingEntity
     }
     *///?}
 
-    /** Siege engines are immune to potion effects. */
     @Override
     public boolean canBeAffected(MobEffectInstance effect) {
         return false;
@@ -1780,7 +1420,6 @@ public abstract class AbstractSiegeEntity extends LivingEntity
         return false;
     }
 
-    /** False for an engine that works out its own motion instead of rolling on the ground under gravity. */
     protected boolean usesSiegeMovement() {
         return true;
     }
@@ -1820,8 +1459,7 @@ public abstract class AbstractSiegeEntity extends LivingEntity
 
     @Override
     public List<CollisionGroup> supportContactGroups() {
-        // These machines stand on their vanilla wheel box, not the lowest cube of the elevated
-        // firing mechanism. The footing is contact-only and must never become an invisible wall.
+        // Keep this out of solidCollisionGroups or players hit an invisible wall between the wheels.
         double halfWidth = getBbWidth() * .5D;
         var footing = CollisionGroup.fixed("wheel_footing", new CollisionShape(
                 Vec3.ZERO, List.of(CollisionPart.axisAligned(
@@ -1831,8 +1469,7 @@ public abstract class AbstractSiegeEntity extends LivingEntity
 
     @Override
     public void rotateWithSupport(float yawDelta) {
-        // The tracked aim is also the unfinished frame's heading; changing Entity rotation alone
-        // would be undone by holdOrientation on the next tick.
+        // Unfinished frames read tracked yaw every tick. Rotate that too or they snap back.
         CollidableStructure.super.rotateWithSupport(yawDelta);
         setTrackedYaw(getTrackedYaw() + yawDelta);
         lastRiderYaw += yawDelta;
@@ -1953,54 +1590,20 @@ public abstract class AbstractSiegeEntity extends LivingEntity
         return SiegeProfileCatalogs.ENGINES.forEntity(this.getType()).accuracyMultiplier();
     }
 
-    /**
-     * An engine is as sturdy as it is built: its health is capped by the share of construction work done, at least a
-     * tenth. A finished stage adds its share; damage already taken stays.
-     */
-    // TODO: Make ownership of construction progress and health transitions explicit together with
-    // SiegeConstructionController; the current split requires reading both classes to follow one build lifecycle.
-    private void followConstructionHealth() {
-        float share = isFullyBuilt() ? 1.0F : construction.workShare();
-        if (constructionShare < 0.0F) {
-            constructionShare = share;
-            setHealth(Math.min(getHealth(), getMaxHealth() * share));
-            return;
-        }
-        if (share != constructionShare) {
-            setHealth(Mth.clamp(getHealth() + (share - constructionShare) * getMaxHealth(), 1.0F, getMaxHealth() * share));
-            constructionShare = share;
-        }
-    }
-
-    /** Wood keeps burning until rain or water puts it out. */
-    private void keepBurning() {
-        if (!isOnFire() || fireImmune()) {
-            return;
-        }
-        if (isInWaterRainOrBubble()) {
-            clearFire();
-        } else if (getRemainingFireTicks() < 25) {
-            // Topped up by whole seconds, so the fire still bites once a second.
-            setRemainingFireTicks(getRemainingFireTicks() + 20);
-        }
+    private void holdConstructionHeading() {
+        float yaw = getTrackedYaw();
+        setYRot(yaw);
+        yRotO = yaw;
+        setYHeadRot(yaw);
+        yHeadRotO = yaw;
+        setYBodyRot(yaw);
+        yBodyRotO = yaw;
+        lastRiderYaw = yaw;
     }
 
     @Override
     public boolean mayWork(Player builder) {
         return SiegeAccess.allows(builder, this, SiegeAccess.Action.REPAIR);
-    }
-
-    /** Applies the profile's max health, keeping the current health fraction. */
-    private void followProfileHealth() {
-        SiegeProfileCatalogs.ENGINES.forEntity(getType()).maxHealth().ifPresent(wanted -> {
-            AttributeInstance maxHealth = getAttribute(Attributes.MAX_HEALTH);
-            if (maxHealth == null || Math.abs(maxHealth.getBaseValue() - wanted) < 1.0E-4D) {
-                return;
-            }
-            float share = getMaxHealth() > 0.0F ? getHealth() / getMaxHealth() : 1.0F;
-            maxHealth.setBaseValue(wanted);
-            setHealth(getMaxHealth() * share);
-        });
     }
 
     protected static SiegeBallistics.Flight ballisticFlight(EntityType<?> projectile) {

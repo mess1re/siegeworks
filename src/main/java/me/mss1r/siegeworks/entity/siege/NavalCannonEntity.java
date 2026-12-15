@@ -112,7 +112,7 @@ public final class NavalCannonEntity extends AbstractFieldGunEntity {
 
     public boolean readyForWagon() {
         return isFullyBuilt() && !isPassenger() && !isVehicle() && !isDismantling()
-                && getCooldown() == 0 && !hasLoadingAction();
+                && getCooldown() == 0 && !loading.active();
     }
 
     boolean releaseOnGround(ServerLevel level, Vec3 ground, float yaw) {

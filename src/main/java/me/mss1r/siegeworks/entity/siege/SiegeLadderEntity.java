@@ -9,12 +9,12 @@ import me.mss1r.siegeworks.gameplay.collision.generated.GeneratedCollisionShapes
 import me.mss1r.siegeworks.entity.base.AbstractSiegeEntity;
 import me.mss1r.siegeworks.gameplay.ladder.LadderCarry;
 import me.mss1r.siegeworks.gameplay.ownership.SiegeAccess;
-import me.mss1r.siegeworks.gameplay.ownership.SiegeRelation;
 import me.mss1r.siegeworks.gameplay.audio.SiegeSoundProfile;
 import me.mss1r.siegeworks.gameplay.movement.SyncedFloatInterpolator;
 import me.mss1r.siegeworks.gameplay.movement.ladder.LadderAutomatedTraversal;
 import me.mss1r.siegeworks.gameplay.movement.ladder.LadderBody;
 import me.mss1r.siegeworks.gameplay.movement.ladder.LadderClimberSupport;
+import me.mss1r.siegeworks.gameplay.movement.ladder.LadderSurface;
 import me.mss1r.siegeworks.item.SiegeLadderDeploymentItem;
 import me.mss1r.siegeworks.gameplay.deployment.SiegeDeploymentLimits;
 import me.mss1r.siegeworks.registry.SiegeworksItems;
@@ -99,15 +99,11 @@ public class SiegeLadderEntity extends AbstractSiegeEntity implements GeoEntity,
     private static final int PUT_DOWN_STAND_TICKS = 10;
     private static final double BLOCKBENCH_SECTION_LENGTH = 48.0D / 16.0D;
     private static final double LADDER_HALF_WIDTH = 7.5D / 16.0D;
-    private static final double LADDER_HALF_THICKNESS = 1.5D / 16.0D;
-    private static final double LADDER_WALK_EXTENSION = 4.0D / 16.0D;
-    private static final double LADDER_PLATFORM_Y_OFFSET = 0.04D;
     /** A short ladder is carried this far from vertical: level overhead. */
     private static final float CARRY_LEVEL_DEGREES = 89.0F;
     /** Climbing needs at least this lean; nearer upright the ladder rests on nothing. */
     private static final double MIN_CLIMB_LEAN_DEGREES = 8.0D;
     /** The climber support reads lean as a share of this. */
-    private static final double LEVEL_DEGREES = 89.0D;
     /** How fast whoever stood the ladder up sends its top forward when letting go, in blocks per tick. */
     private static final double LET_GO_PUSH = 0.03D;
     /**
@@ -119,59 +115,19 @@ public class SiegeLadderEntity extends AbstractSiegeEntity implements GeoEntity,
     /** How long a push off the wall goes on at most, and how far past upright it carries the ladder. */
     private static final int SHOVE_TICKS = 60;
     private static final float SHOVE_PAST_UPRIGHT_DEGREES = 8.0F;
-    private static final double FALL_DIRECTION = 1.0D;
 
     private static final SiegeSoundProfile SOUND_PROFILE = SiegeSoundProfile.defaults();
 
     private final AnimatableInstanceCache animatableInstanceCache = GeckoLibUtil.createInstanceCache(this);
-    private final LadderAutomatedTraversal automatedTraversal = new LadderAutomatedTraversal(
-            new LadderAutomatedTraversal.Host() {
-                @Override public SiegeLadderEntity ladder() { return SiegeLadderEntity.this; }
-                @Override public Level level() { return SiegeLadderEntity.this.level(); }
-                @Override public int gameTick() { return tickCount; }
-                @Override public boolean ready() { return isReadyForAutomatedClimb(); }
-                @Override public double ladderLength() { return getLadderLength(); }
-                @Override public double leanAngleRadians() { return climbLeanRadians(); }
-                @Override public Vec3 ladderWorldPoint(double localY) {
-                    return SiegeLadderEntity.this.ladderWorldPoint(0.0D, localY, 0.0D);
-                }
-                @Override public double platformY(double localY) { return ladderPlatformY(localY); }
-                @Override public Vec3 uphillVector() { return getUphillVector(); }
-            });
+    private final LadderSurface surface = new LadderSurface(this);
+    private final LadderAutomatedTraversal automatedTraversal = new LadderAutomatedTraversal(surface);
+    private final LadderClimberSupport climberSupport = new LadderClimberSupport(surface, automatedTraversal);
     @Nullable
     private UUID carrierUuid;
     /** Server only: the carrying player. */
     @Nullable
     private Player carrier;
-    private final LadderClimberSupport climberSupport = new LadderClimberSupport(
-            new LadderClimberSupport.Host() {
-                @Override public SiegeLadderEntity ladder() { return SiegeLadderEntity.this; }
-                @Override public Level level() { return SiegeLadderEntity.this.level(); }
-                @Override public int gameTick() { return tickCount; }
-                @Override public float leanProgress() {
-                    return (float) (Math.toDegrees(climbLeanRadians()) / LEVEL_DEGREES);
-                }
-                @Override public double leanAngleRadians() { return climbLeanRadians(); }
-                @Override public double ladderLength() { return getLadderLength(); }
-                @Override public LadderClimberSupport.LocalPosition localPosition(Vec3 worldPosition) {
-                    LadderLocalPosition local = ladderLocalPosition(worldPosition);
-                    return new LadderClimberSupport.LocalPosition(local.side(), local.forward());
-                }
-                @Override public Vec3 forwardVector() { return SiegeLadderEntity.this.forwardVector(); }
-                @Override public Vec3 rightVector() { return SiegeLadderEntity.this.rightVector(); }
-                @Override public double platformY(double localY) { return ladderPlatformY(localY); }
-                @Override public Vec3 rungPosition(double localY) {
-                    return SiegeLadderEntity.this.ladderWorldPoint(0, localY, LADDER_HALF_THICKNESS);
-                }
-                @Override public float uphillYawDegrees(double angle) {
-                    return ladderUphillYawDegrees(angle);
-                }
-                @Override public boolean automatedClimberActive(UUID entityUuid) {
-                    return automatedTraversal.isActive(entityUuid);
-                }
-                @Override public float randomFloat() { return random.nextFloat(); }
-            });
-    private final LadderBody body = new LadderBody(LADDER_HALF_WIDTH, LADDER_HALF_THICKNESS);
+    private final LadderBody body = new LadderBody(LADDER_HALF_WIDTH, LadderSurface.HALF_THICKNESS);
     private final me.mss1r.siegeworks.gameplay.ladder.LadderPush push = new me.mss1r.siegeworks.gameplay.ladder.LadderPush();
     /** Server only: ticks left of a push off the wall, and which way it pushes the top. */
     private int shoveTicks;
@@ -223,7 +179,7 @@ public class SiegeLadderEntity extends AbstractSiegeEntity implements GeoEntity,
         super.readAdditionalSaveData(tag);
         setSections(tag.contains(TAG_SECTIONS) ? tag.getInt(TAG_SECTIONS) : 1);
         setLeanDegrees(tag.contains(TAG_LEAN_DEGREES) ? tag.getFloat(TAG_LEAN_DEGREES)
-                : tag.getFloat("LeanProgress") * (float) LEVEL_DEGREES);
+                : tag.getFloat("LeanProgress") * (float) LadderSurface.LEVEL_DEGREES);
         setDeployTicks(tag.contains(TAG_DEPLOY_TICKS) ? tag.getInt(TAG_DEPLOY_TICKS) : 0);
         if (tag.hasUUID(TAG_LEGACY_RELOCATION_OWNER)) {
             setOwnerUuid(tag.getUUID(TAG_LEGACY_RELOCATION_OWNER));
@@ -314,7 +270,7 @@ public class SiegeLadderEntity extends AbstractSiegeEntity implements GeoEntity,
         entityData.set(CARRIER_ID, -1);
         carrierUuid = null;
         carrier = null;
-        Vec3 forward = forwardVector();
+        Vec3 forward = surface.forwardVector();
         body.launch(carriedFootMotion.dot(forward), carriedFootMotion.y,
                 carriedTopMotion.dot(forward), carriedTopMotion.y);
         setDeployTicks(DEPLOY_DELAY_TICKS);
@@ -351,7 +307,7 @@ public class SiegeLadderEntity extends AbstractSiegeEntity implements GeoEntity,
             LadderCarry.seen(this);
             return;
         }
-        Vec3 top = ladderWorldPoint(0.0D, getLadderLength(), 0.0D, Math.toRadians(getLeanAngleDegrees()));
+        Vec3 top = surface.topPoint();
         carriedFootMotion = carriedFoot == null ? Vec3.ZERO : pose.foot().subtract(carriedFoot);
         carriedTopMotion = carriedTop == null ? Vec3.ZERO : top.subtract(carriedTop);
         carriedFoot = pose.foot();
@@ -478,7 +434,7 @@ public class SiegeLadderEntity extends AbstractSiegeEntity implements GeoEntity,
         double lean = Math.toRadians(getLeanAngleDegrees());
         double held = holdUpright ? 0.0D : Math.toRadians(tickBraced());
         LadderBody.Pose pose = body.tick(level(), this, position(), holdUpright ? 0.0D : lean,
-                getLadderLength(), forwardVector(), rightVector(), held, tickCount);
+                getLadderLength(), surface.forwardVector(), surface.rightVector(), held, tickCount);
         if (pose == null) {
             return;
         }
@@ -521,89 +477,16 @@ public class SiegeLadderEntity extends AbstractSiegeEntity implements GeoEntity,
         return (1.0D + getSections()) * BLOCKBENCH_SECTION_LENGTH;
     }
 
-    /** True when the top end is lower than the foot: the ladder came down the other way up. */
-    private boolean upsideDown() {
-        return Math.cos(Math.toRadians(getLeanAngleDegrees())) < 0.0D;
-    }
-
-    /**
-     * Where climbing starts: the lower end. For a ladder the right way up that is its foot; upside down, its top.
-     */
     public Vec3 climbFoot() {
-        return upsideDown()
-                ? pointFrom(position(), 0.0D, getLadderLength(), 0.0D, Math.toRadians(getLeanAngleDegrees()))
-                : position();
+        return surface.climbFoot();
     }
 
     /** The point on the ladder's middle line nearest to {@code point}. */
     public Vec3 nearestPoint(Vec3 point) {
         Vec3 foot = position();
-        Vec3 axis = pointFrom(foot, 0.0D, getLadderLength(), 0.0D, Math.toRadians(getLeanAngleDegrees())).subtract(foot);
+        Vec3 axis = surface.topPoint().subtract(foot);
         double along = Mth.clamp(point.subtract(foot).dot(axis) / axis.lengthSqr(), 0.0D, 1.0D);
         return foot.add(axis.scale(along));
-    }
-
-    /** The lean seen from the lower end, within a right angle of vertical. */
-    private double climbLeanRadians() {
-        return Math.toRadians(Mth.wrapDegrees(getLeanAngleDegrees() + (upsideDown() ? 180.0D : 0.0D)));
-    }
-
-    private double ladderPlatformY(double localY) {
-        double angle = climbLeanRadians();
-        double clampedLocalY = Mth.clamp(localY, 0.0D, getLadderLength() + LADDER_WALK_EXTENSION);
-        return climbFoot().y + clampedLocalY * Math.cos(angle)
-                + Math.sin(angle) * LADDER_HALF_THICKNESS
-                + LADDER_PLATFORM_Y_OFFSET;
-    }
-
-    /** A point on the ladder as climbed: {@code localY} up from the lower end. */
-    private Vec3 ladderWorldPoint(double side, double localY, double localZ) {
-        return pointFrom(climbFoot(), side, localY, localZ, climbLeanRadians());
-    }
-
-    private Vec3 ladderWorldPoint(double side, double localY, double localZ, double angle) {
-        return pointFrom(position(), side, localY, localZ, angle);
-    }
-
-    private Vec3 pointFrom(Vec3 origin, double side, double localY, double localZ, double angle) {
-        float yawRadians = (float) Math.toRadians(getVisualRotationYInDegrees());
-        double forwardX = -Math.sin(yawRadians) * FALL_DIRECTION;
-        double forwardZ = Math.cos(yawRadians) * FALL_DIRECTION;
-        double rightX = Math.cos(yawRadians);
-        double rightZ = Math.sin(yawRadians);
-        double horizontalForward = localY * Math.sin(angle) - localZ * Math.cos(angle);
-        double y = origin.y + localY * Math.cos(angle) + localZ * Math.sin(angle);
-        return new Vec3(
-                origin.x + rightX * side + forwardX * horizontalForward,
-                y,
-                origin.z + rightZ * side + forwardZ * horizontalForward);
-    }
-
-    private LadderLocalPosition ladderLocalPosition(Vec3 worldPosition) {
-        float yawRadians = (float) Math.toRadians(getVisualRotationYInDegrees());
-        double forwardX = -Math.sin(yawRadians) * FALL_DIRECTION;
-        double forwardZ = Math.cos(yawRadians) * FALL_DIRECTION;
-        double rightX = Math.cos(yawRadians);
-        double rightZ = Math.sin(yawRadians);
-        Vec3 foot = climbFoot();
-        double dx = worldPosition.x - foot.x;
-        double dz = worldPosition.z - foot.z;
-        return new LadderLocalPosition(dx * rightX + dz * rightZ, dx * forwardX + dz * forwardZ);
-    }
-
-    private Vec3 forwardVector() {
-        float yawRadians = (float) Math.toRadians(getVisualRotationYInDegrees());
-        return new Vec3(-Math.sin(yawRadians) * FALL_DIRECTION, 0.0D, Math.cos(yawRadians) * FALL_DIRECTION).normalize();
-    }
-
-    private Vec3 rightVector() {
-        float yawRadians = (float) Math.toRadians(getVisualRotationYInDegrees());
-        return new Vec3(Math.cos(yawRadians), 0.0D, Math.sin(yawRadians));
-    }
-
-    private float ladderUphillYawDegrees(double angle) {
-        float yaw = getVisualRotationYInDegrees();
-        return Math.sin(angle) < 0.0D ? Mth.wrapDegrees(yaw + 180.0F) : yaw;
     }
 
     @Override
@@ -645,10 +528,10 @@ public class SiegeLadderEntity extends AbstractSiegeEntity implements GeoEntity,
             hitSource = source.getEntity().position();
         }
 
-        double side = hitSource.subtract(position()).dot(forwardVector());
+        double side = hitSource.subtract(position()).dot(surface.forwardVector());
         float direction = side >= 0.0D ? -1.0F : 1.0F;
         // Turning speed in radians per tick, given to the top across the ladder.
-        double turn = Math.toRadians(LEVEL_DEGREES) * (0.004D + Math.min(8.0F, Math.max(0.0F, amount)) * 0.0009D);
+        double turn = Math.toRadians(LadderSurface.LEVEL_DEGREES) * (0.004D + Math.min(8.0F, Math.max(0.0F, amount)) * 0.0009D);
         body.pushTop(Math.toRadians(getLeanAngleDegrees()), direction * turn * getLadderLength());
 
         if (level() instanceof ServerLevel serverLevel) {
@@ -660,7 +543,7 @@ public class SiegeLadderEntity extends AbstractSiegeEntity implements GeoEntity,
     public boolean isReadyForAutomatedClimb() {
         return getDeployTicks() >= DEPLOY_DELAY_TICKS
                 && body.settled()
-                && Math.abs(climbLeanRadians()) >= Math.toRadians(MIN_CLIMB_LEAN_DEGREES);
+                && Math.abs(surface.leanAngleRadians()) >= Math.toRadians(MIN_CLIMB_LEAN_DEGREES);
     }
 
     public boolean canBeRelocated() {
@@ -732,11 +615,6 @@ public class SiegeLadderEntity extends AbstractSiegeEntity implements GeoEntity,
         automatedTraversal.cancel(climber);
     }
 
-    private Vec3 getUphillVector() {
-        double direction = Math.signum(Math.sin(climbLeanRadians()));
-        return forwardVector().scale(direction == 0.0D ? 1.0D : direction);
-    }
-
     @Override
     protected boolean canAddOperator(Entity entity) {
         return false;
@@ -800,12 +678,12 @@ public class SiegeLadderEntity extends AbstractSiegeEntity implements GeoEntity,
 
     /** The middle of the ladder's top end, where a pole braces against it. */
     public Vec3 topPoint() {
-        return ladderWorldPoint(0.0D, getLadderLength(), 0.0D, Math.toRadians(getLeanAngleDegrees()));
+        return surface.topPoint();
     }
 
     /** Horizontal direction from the ladder's foot toward what it leans on. */
     public Vec3 uphillVector() {
-        return getUphillVector();
+        return surface.uphillVector();
     }
 
     /** Everyone on the ladder now: players held on it and those it leads. */
@@ -879,8 +757,4 @@ public class SiegeLadderEntity extends AbstractSiegeEntity implements GeoEntity,
     public Vec3 getPlayerPOV() {
         return Vec3.ZERO;
     }
-
-    private record LadderLocalPosition(double side, double forward) {
-    }
-
 }

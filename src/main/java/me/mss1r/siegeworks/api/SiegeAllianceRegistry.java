@@ -2,7 +2,6 @@ package me.mss1r.siegeworks.api;
 
 import net.minecraft.resources.ResourceLocation;
 
-import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -24,7 +23,7 @@ public final class SiegeAllianceRegistry {
         if (RESOLVER_TYPES.putIfAbsent(id, allied) != null) {
             throw new IllegalArgumentException("A siege alliance resolver is already registered for " + id);
         }
-        resolvers = List.copyOf(new ArrayList<>(RESOLVER_TYPES.values()));
+        resolvers = List.copyOf(RESOLVER_TYPES.values());
     }
 
     public static boolean allied(String firstTeam, String secondTeam) {

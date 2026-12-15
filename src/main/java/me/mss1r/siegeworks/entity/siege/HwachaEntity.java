@@ -231,14 +231,14 @@ public class HwachaEntity extends AbstractSiegeEntity implements GeoEntity, Sieg
         if (getFirstPassenger() != null && getFirstPassenger() != player) {
             return InteractionResult.FAIL;
         }
-        if (continueLoadingAction(player)) {
-            return showLoadingProgress(player);
+        if (loading.continueIfHeldItemMatches(player)) {
+            return loading.showProgress(player);
         }
         if (isFiring()) {
             return InteractionResult.SUCCESS;
         }
         if (getCooldown() > 0) {
-            return showCooldownProgress(player);
+            return loading.showCooldown(player);
         }
 
         ItemStack stack = player.getItemInHand(hand);
@@ -266,11 +266,11 @@ public class HwachaEntity extends AbstractSiegeEntity implements GeoEntity, Sieg
             pendingManualCount = amount;
             pendingManualExplosive = stack.is(SiegeworksItems.JUNG_SINGIJEON.get());
             LoadingRequirement stage = createRocketBatchStage(stack.getItem(), amount);
-            return beginLoadingAction(player, hand, serverLevel, MANUAL_STAGE, stage,
+            return loading.begin(player, hand, serverLevel, MANUAL_STAGE, stage,
                     getRocketBatchTicks(amount));
         }
         if (stack.is(Items.FLINT_AND_STEEL) && getLoadedCount() > 0) {
-            return beginLoadingAction(player, hand, serverLevel, MANUAL_STAGE, createPrimingStage());
+            return loading.begin(player, hand, serverLevel, MANUAL_STAGE, createPrimingStage());
         }
 
         if (getLoadedCount() == 0) {
@@ -289,8 +289,8 @@ public class HwachaEntity extends AbstractSiegeEntity implements GeoEntity, Sieg
     public boolean acceptsMountedItem(Player player, InteractionHand hand) {
         if (getFirstPassenger() != player) return false;
         ItemStack stack = player.getItemInHand(hand);
-        return hasLoadingAction()
-                ? stack.is(getActiveLoadingItem())
+        return loading.active()
+                ? stack.is(loading.activeItem())
                 : isRocketItem(stack.getItem()) || stack.is(Items.FLINT_AND_STEEL);
     }
 
@@ -301,9 +301,9 @@ public class HwachaEntity extends AbstractSiegeEntity implements GeoEntity, Sieg
 
     @Override
     protected void completeLoadingAction(ServerLevel serverLevel, Player player, InteractionHand hand, int stageIndex) {
-        Item activeItem = getActiveLoadingItem();
+        Item activeItem = loading.activeItem();
         if (activeItem == Items.FLINT_AND_STEEL) {
-            if (allowFire(player) && consumeLoadingRequirement(player, hand, createPrimingStage())) {
+            if (allowFire(player) && loading.consume(player, hand, createPrimingStage())) {
                 playIgnitionSound(serverLevel);
                 startVolley(serverLevel, player);
                 notifyFired(player);
@@ -320,7 +320,7 @@ public class HwachaEntity extends AbstractSiegeEntity implements GeoEntity, Sieg
     @Override
     protected void onLoadingActionTick(ServerLevel serverLevel, Player player, InteractionHand hand,
                                        int elapsedTicks, int totalTicks) {
-        if (pendingManualCount <= 0 || !isRocketItem(getActiveLoadingItem())
+        if (pendingManualCount <= 0 || !isRocketItem(loading.activeItem())
                 || !isRocketInsertionTick(elapsedTicks)) {
             return;
         }
@@ -353,7 +353,7 @@ public class HwachaEntity extends AbstractSiegeEntity implements GeoEntity, Sieg
             automatedLoading.reset();
             return SiegeActionResult.DENIED;
         }
-        if (hasLoadingAction() || getCooldown() > 0 || isFiring()) {
+        if (loading.active() || getCooldown() > 0 || isFiring()) {
             return SiegeActionResult.IN_PROGRESS;
         }
 
@@ -395,7 +395,7 @@ public class HwachaEntity extends AbstractSiegeEntity implements GeoEntity, Sieg
 
     private SiegeActionResult advanceAutomatedPriming(LivingEntity operator, Container inventory) {
         LoadingRequirement stage = createPrimingStage();
-        if (!containsItem(inventory, Items.FLINT_AND_STEEL)) {
+        if (inventory.countItem(Items.FLINT_AND_STEEL) == 0) {
             automatedLoading.reset();
             return SiegeActionResult.MISSING_AMMUNITION;
         }
@@ -430,7 +430,7 @@ public class HwachaEntity extends AbstractSiegeEntity implements GeoEntity, Sieg
 
     @Override
     public SiegeOperationState getOperationState() {
-        if (hasLoadingAction() || automatedLoading.isActive()) {
+        if (loading.active() || automatedLoading.isActive()) {
             return SiegeOperationState.LOADING;
         }
         if (isFiring() || getCooldown() > 0) {
@@ -686,12 +686,12 @@ public class HwachaEntity extends AbstractSiegeEntity implements GeoEntity, Sieg
 
         SiegeAmmunitionMode mode = getAutomatedAmmunitionMode();
         if (mode != SiegeAmmunitionMode.EXPLOSIVE) {
-            pendingAutomatedNormal = Math.min(capacity, countItems(inventory, SiegeworksItems.SO_SINGIJEON.get()));
+            pendingAutomatedNormal = Math.min(capacity, inventory.countItem(SiegeworksItems.SO_SINGIJEON.get()));
             capacity -= pendingAutomatedNormal;
         }
         if (capacity > 0 && mode != SiegeAmmunitionMode.STANDARD) {
             pendingAutomatedExplosive = Math.min(capacity,
-                    countItems(inventory, SiegeworksItems.JUNG_SINGIJEON.get()));
+                    inventory.countItem(SiegeworksItems.JUNG_SINGIJEON.get()));
         }
     }
 
@@ -725,7 +725,7 @@ public class HwachaEntity extends AbstractSiegeEntity implements GeoEntity, Sieg
         Item item = explosive
                 ? SiegeworksItems.JUNG_SINGIJEON.get()
                 : SiegeworksItems.SO_SINGIJEON.get();
-        if (!consumeItems(inventory, item, 1)) {
+        if (!consumeOne(inventory, item)) {
             return false;
         }
         if (explosive) {
@@ -760,40 +760,16 @@ public class HwachaEntity extends AbstractSiegeEntity implements GeoEntity, Sieg
         return item == SiegeworksItems.SO_SINGIJEON.get() || item == SiegeworksItems.JUNG_SINGIJEON.get();
     }
 
-    private static int countItems(Container inventory, Item item) {
-        int count = 0;
+    private static boolean consumeOne(Container inventory, Item item) {
         for (int slot = 0; slot < inventory.getContainerSize(); slot++) {
             ItemStack stack = inventory.getItem(slot);
             if (stack.is(item)) {
-                count += stack.getCount();
+                stack.shrink(1);
+                inventory.setChanged();
+                return true;
             }
         }
-        return count;
-    }
-
-    private static boolean containsItem(Container inventory, Item item) {
-        return countItems(inventory, item) > 0;
-    }
-
-    private static boolean consumeItems(Container inventory, Item item, int amount) {
-        if (amount <= 0) {
-            return true;
-        }
-        if (countItems(inventory, item) < amount) {
-            return false;
-        }
-        int remaining = amount;
-        for (int slot = 0; slot < inventory.getContainerSize() && remaining > 0; slot++) {
-            ItemStack stack = inventory.getItem(slot);
-            if (!stack.is(item)) {
-                continue;
-            }
-            int consumed = Math.min(remaining, stack.getCount());
-            stack.shrink(consumed);
-            remaining -= consumed;
-        }
-        inventory.setChanged();
-        return true;
+        return false;
     }
 
     private static boolean damageItem(Container inventory, Item item, LivingEntity operator) {

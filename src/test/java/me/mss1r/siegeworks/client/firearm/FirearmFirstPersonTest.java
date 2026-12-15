@@ -26,7 +26,7 @@ class FirearmFirstPersonTest {
         FirearmMesh.INSTANCE.onResourceManagerReload(resources);
     }
 
-    @Test void idleWeaponsClearTheCameraAndStayBesideTheSightLine() throws Exception {
+    @Test void idleCameraClearance() throws Exception {
         for (String gun : new String[]{"arquebus", "hand_cannon"}) {
             try (var placements = new InputStreamReader(getClass().getResourceAsStream(
                     "/assets/siegeworks/firearm/first_person/" + gun + ".json"), StandardCharsets.UTF_8);
@@ -68,7 +68,7 @@ class FirearmFirstPersonTest {
         }
     }
 
-    @Test void loadingSleevesContinueOutsideTheViewInsteadOfShowingShoulderCaps() throws Exception {
+    @Test void sleeveClipping() throws Exception {
         for (String gun : new String[]{"arquebus", "hand_cannon"}) {
             try (var placementReader = new InputStreamReader(getClass().getResourceAsStream(
                     "/assets/siegeworks/firearm/first_person/" + gun + ".json"), StandardCharsets.UTF_8);
@@ -103,7 +103,7 @@ class FirearmFirstPersonTest {
         }
     }
 
-    @Test void cameraPlacementPreservesToolDistancesAndScaleThroughoutLoading() throws Exception {
+    @Test void loadingTransformScale() throws Exception {
         for (String gun : new String[]{"arquebus", "hand_cannon"}) {
             try (var reader = new InputStreamReader(getClass().getResourceAsStream(
                     "/assets/siegeworks/firearm/animations/" + gun + ".json"), StandardCharsets.UTF_8)) {

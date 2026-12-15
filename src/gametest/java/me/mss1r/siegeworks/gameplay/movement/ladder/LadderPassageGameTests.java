@@ -6,10 +6,8 @@ import me.mss1r.siegeworks.registry.SiegeworksEntities;
 import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
-import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
-import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.SlabBlock;
 import net.minecraft.world.level.block.state.properties.SlabType;
@@ -26,7 +24,7 @@ import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 @PrefixGameTestTemplate(false)
 public final class LadderPassageGameTests {
     @GameTest(template = "empty")
-    public static void anExitMustHaveAClearTransitionNotJustAnEmptyLanding(GameTestHelper helper) {
+    public static void blockedExitPath(GameTestHelper helper) {
         Fixture fixture = fixture(helper);
         for (int x = 4; x <= 12; x++) for (int z = 12; z <= 18; z++)
             helper.setBlock(new BlockPos(x, 5, z), Blocks.STONE);
@@ -89,23 +87,12 @@ public final class LadderPassageGameTests {
     }
 
     @GameTest(template = "empty", timeoutTicks = 2800, batch = "recruits_ladder_crowd")
-    public static void twentyRecruitsTraverseLadderBothDirections(GameTestHelper helper) {
-        me.mss1r.siegeworks.gametest.SiegeworksGameTests.recruitsTraverseLadderBothDirections(helper, 20);
-    }
-
-    // Separate tracked cases: headless GameTestServer can finish before annotation retries run.
-    @GameTest(template = "empty", timeoutTicks = 2800, batch = "recruits_ladder_crowd_second")
-    public static void twentyRecruitsTraverseAtASecondPlacement(GameTestHelper helper) {
-        me.mss1r.siegeworks.gametest.SiegeworksGameTests.recruitsTraverseLadderBothDirections(helper, 20);
-    }
-
-    @GameTest(template = "empty", timeoutTicks = 2800, batch = "recruits_ladder_crowd_third")
-    public static void twentyRecruitsTraverseAtAThirdPlacement(GameTestHelper helper) {
+    public static void ladderCrowdRoundTrip(GameTestHelper helper) {
         me.mss1r.siegeworks.gametest.SiegeworksGameTests.recruitsTraverseLadderBothDirections(helper, 20);
     }
 
     @GameTest(template = "empty")
-    public static void aTurnedSolidDoesNotCollideAsItsLargerWorldBoundingBox(GameTestHelper helper) {
+    public static void rotatedColliderClearance(GameTestHelper helper) {
         Vec3[] corners = new Vec3[8];
         for (int i = 0; i < 8; i++) {
             double x = (i & 1) == 0 ? -1 : 1, z = (i & 4) == 0 ? -1 : 1;
@@ -129,7 +116,7 @@ public final class LadderPassageGameTests {
         helper.succeed();
     }
     @GameTest(template = "empty")
-    public static void landingUsesTheActualSlabHeightAndFullBody(GameTestHelper helper) {
+    public static void slabLanding(GameTestHelper helper) {
         LivingEntity mob = mob(helper, new Vec3(5, 4, 5));
         helper.setBlock(new BlockPos(8, 1, 8), Blocks.STONE_SLAB.defaultBlockState().setValue(SlabBlock.TYPE, SlabType.BOTTOM));
         Vec3 at = helper.absoluteVec(new Vec3(8.5, 2, 8.5));
@@ -143,7 +130,7 @@ public final class LadderPassageGameTests {
     }
 
     @GameTest(template = "empty")
-    public static void directStagingWalkRequiresContinuousFloorAndHeadroom(GameTestHelper helper) {
+    public static void stagingPathClearance(GameTestHelper helper) {
         fixture(helper);
         LivingEntity mob = mob(helper, new Vec3(6.5, 2, 5));
         Vec3 start = mob.position(), end = helper.absoluteVec(new Vec3(6.5, 2, 10));
@@ -158,7 +145,7 @@ public final class LadderPassageGameTests {
     }
 
     @GameTest(template = "empty")
-    public static void aBlockedEntranceCannotPullAMobThroughAWall(GameTestHelper helper) {
+    public static void blockedEntrance(GameTestHelper helper) {
         Fixture fixture = fixture(helper);
         for (int x = 6; x <= 10; x++) for (int y = 2; y <= 5; y++) helper.setBlock(new BlockPos(x, y, 7), Blocks.STONE);
         LivingEntity mob = mob(helper, new Vec3(8, 2, 6.65));
@@ -175,7 +162,7 @@ public final class LadderPassageGameTests {
     }
 
     @GameTest(template = "empty")
-    public static void aWallTallerThanTheLadderNeverBecomesAnExit(GameTestHelper helper) {
+    public static void wallAboveLadder(GameTestHelper helper) {
         Fixture fixture = fixture(helper);
         for (int x = 6; x <= 10; x++) for (int y = 2; y <= 12; y++) helper.setBlock(new BlockPos(x, y, 11), Blocks.STONE);
         LivingEntity mob = mob(helper, new Vec3(8, 2, 6.75));
@@ -192,7 +179,7 @@ public final class LadderPassageGameTests {
     }
 
     @GameTest(template = "empty")
-    public static void aMissingUpperLandingIsNotReportedAsASuccessfulExit(GameTestHelper helper) {
+    public static void missingUpperLanding(GameTestHelper helper) {
         Fixture fixture = fixture(helper);
         LivingEntity mob = mob(helper, new Vec3(8, 2, 6.75));
         helper.assertTrue(!fixture.route.routeAvailable(mob), "A missing landing was offered as an automated route");
@@ -206,7 +193,7 @@ public final class LadderPassageGameTests {
     }
 
     @GameTest(template = "empty", timeoutTicks = 700)
-    public static void aClosedUpperPassageReturnsTheWholeStreamSafely(GameTestHelper helper) {
+    public static void closedPassageReturn(GameTestHelper helper) {
         Fixture fixture = fixture(helper);
         for (int x = 4; x <= 12; x++) for (int z = 12; z <= 17; z++) helper.setBlock(new BlockPos(x, 5, z), Blocks.STONE);
         LivingEntity[] climbers = {mob(helper, new Vec3(8, 2, 6.75)), mob(helper, new Vec3(7.1, 2, 6.75))};
@@ -241,7 +228,7 @@ public final class LadderPassageGameTests {
     }
 
     @GameTest(template = "empty", timeoutTicks = 20)
-    public static void movementControlExpiresWithoutChangingSavedMobFlags(GameTestHelper helper) {
+    public static void mobFlagsAfterControlExpires(GameTestHelper helper) {
         Fixture fixture = fixture(helper);
         LivingEntity mob = mob(helper, new Vec3(8, 2, 6.75));
         fixture.route.advance(mob, true);
@@ -267,9 +254,7 @@ public final class LadderPassageGameTests {
         for (int x = 2; x < 14; x++) for (int z = 2; z < 14; z++) helper.setBlock(new BlockPos(x, 1, z), Blocks.STONE);
         SiegeLadderEntity ladder = SiegeworksEntities.SIEGE_LADDER_ENTITY.get().create(helper.getLevel());
         ladder.setPos(helper.absoluteVec(new Vec3(8, 2, 8)));
-        LadderAutomatedTraversal route = new LadderAutomatedTraversal(new LadderAutomatedTraversal.Host() {
-            @Override public Entity ladder() { return ladder; }
-            @Override public Level level() { return helper.getLevel(); }
+        LadderAutomatedTraversal route = new LadderAutomatedTraversal(new LadderSurface(ladder) {
             @Override public int gameTick() { return (int) helper.getLevel().getGameTime(); }
             @Override public boolean ready() { return true; }
             @Override public double ladderLength() { return 6; }

@@ -46,7 +46,7 @@ public final class UpdateNoticeGameTests {
     }
 
     @GameTest(template = "empty")
-    public static void currentOfflineAndDevelopmentBuildsStayQuiet(GameTestHelper helper) {
+    public static void silentUpdateCases(GameTestHelper helper) {
         for (var status : new VersionChecker.Status[] {VersionChecker.Status.UP_TO_DATE,
                 VersionChecker.Status.AHEAD, VersionChecker.Status.BETA, VersionChecker.Status.FAILED}) {
             var notice = new SiegeUpdateNotice();

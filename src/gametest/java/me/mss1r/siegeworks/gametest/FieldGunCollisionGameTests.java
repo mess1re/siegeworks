@@ -47,7 +47,7 @@ public final class FieldGunCollisionGameTests {
     }
 
     @GameTest(template = "empty")
-    public static void groundDeploymentUsesCollisionSurfaceAndRequiresClearance(GameTestHelper helper) {
+    public static void deploymentClearance(GameTestHelper helper) {
         var level = helper.getLevel();
         BlockPos fence = helper.absolutePos(new BlockPos(6, 2, 6));
         level.setBlockAndUpdate(fence, Blocks.OAK_FENCE.defaultBlockState());
@@ -73,7 +73,7 @@ public final class FieldGunCollisionGameTests {
     }
 
     @GameTest(template = "empty")
-    public static void deployingNavalCannonKeepsNeutralElevationOnFirstTick(GameTestHelper helper) {
+    public static void initialNavalPitch(GameTestHelper helper) {
         var level = helper.getLevel();
         BlockPos floor = helper.absolutePos(new BlockPos(6, 1, 6));
         level.setBlockAndUpdate(floor, Blocks.STONE.defaultBlockState());
@@ -263,7 +263,7 @@ public final class FieldGunCollisionGameTests {
     }
 
     @GameTest(template = "empty")
-    public static void wagonKeepsItemSlotsAndDoesNotOpenRampsWhileLoaded(GameTestHelper helper) {
+    public static void loadedWagonRampLock(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
         BlockPos origin = helper.absolutePos(new BlockPos(6, 2, 11));
         for (int lateral = -2; lateral <= 2; lateral++) {
@@ -303,7 +303,7 @@ public final class FieldGunCollisionGameTests {
     }
 
     @GameTest(template = "empty")
-    public static void wagonAndNavalCannonWheelRimsHaveNoCollision(GameTestHelper helper) {
+    public static void decorativeWheelRims(GameTestHelper helper) {
         var wagon = SiegeworksEntities.CARGO_WAGON_ENTITY.get().create(helper.getLevel());
         var cannon = SiegeworksEntities.NAVAL_CANNON_ENTITY.get().create(helper.getLevel());
         for (int side : new int[]{-1, 1}) {
@@ -326,7 +326,7 @@ public final class FieldGunCollisionGameTests {
     }
 
     @GameTest(template = "empty")
-    public static void fieldGunsUseCarriagesAndCannonsWithoutWheels(GameTestHelper helper) {
+    public static void fieldGunCollisionParts(GameTestHelper helper) {
         SerpentineEntity serpentine = createSerpentine(helper);
         CulverinEntity culverin = createCulverin(helper);
 
@@ -344,7 +344,7 @@ public final class FieldGunCollisionGameTests {
     }
 
     @GameTest(template = "empty")
-    public static void fieldGunAimRaisesCannonAroundAuthoredPivot(GameTestHelper helper) {
+    public static void barrelPitchPivot(GameTestHelper helper) {
         assertAimRaisesCannon(helper, createSerpentine(helper));
         assertAimRaisesCannon(helper, createCulverin(helper));
         helper.succeed();
@@ -374,7 +374,7 @@ public final class FieldGunCollisionGameTests {
     }
 
     @GameTest(template = "empty", timeoutTicks = 400)
-    public static void towedFieldGunStopsWhereItsHorseMeetsAWall(GameTestHelper helper) {
+    public static void horseWallStop(GameTestHelper helper) {
         CulverinEntity gun = hitchedCulverin(helper, 0.0F);
         Horse horse = (Horse) gun.getTowingMounts().get(0);
         int wallZ = helper.absolutePos(BlockPos.ZERO).getZ() + 16;
@@ -399,7 +399,7 @@ public final class FieldGunCollisionGameTests {
     }
 
     @GameTest(template = "empty", timeoutTicks = 200)
-    public static void towedFieldGunCannotDriveItsHorseThroughAWallItTouches(GameTestHelper helper) {
+    public static void horseAgainstWall(GameTestHelper helper) {
         CulverinEntity gun = hitchedCulverin(helper, 0.0F);
         Horse horse = (Horse) gun.getTowingMounts().get(0);
         double[] front = {Double.NaN};
@@ -420,7 +420,7 @@ public final class FieldGunCollisionGameTests {
     }
 
     @GameTest(template = "empty", timeoutTicks = 260)
-    public static void towedFieldGunTurnsNoHorseIntoAWall(GameTestHelper helper) {
+    public static void horseClearanceOnTurns(GameTestHelper helper) {
         CulverinEntity gun = hitchedCulverin(helper, -25.0F);
         Horse horse = (Horse) gun.getTowingMounts().get(0);
         wall(helper, 15, 15);
@@ -517,7 +517,7 @@ public final class FieldGunCollisionGameTests {
     }
 
     @GameTest(template = "empty", timeoutTicks = 50)
-    public static void hitchedHorseFallsOntoLowerGroundInsteadOfSnapping(GameTestHelper helper) {
+    public static void horseDescent(GameTestHelper helper) {
         var gun = hitchedCulverin(helper, 0);
         var horse = gun.getTowingMounts().get(0);
         // A horse has just left a raised step while the wheels remain on the lower floor.
@@ -534,7 +534,7 @@ public final class FieldGunCollisionGameTests {
     }
 
     @GameTest(template = "empty")
-    public static void repeatedPassengerUpdatesCannotSnapAHorseDownAfterAStep(GameTestHelper helper) {
+    public static void oneDescentPerTick(GameTestHelper helper) {
         var gun = hitchedCulverin(helper, 0);
         var horse = gun.getTowingMounts().get(0);
         Vec3 seat = gun.position().add(SiegePassengerPhysics.rotatedSeatOffset(gun, horse));

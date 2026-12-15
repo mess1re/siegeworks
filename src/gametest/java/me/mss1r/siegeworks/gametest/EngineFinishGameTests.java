@@ -3,7 +3,6 @@ package me.mss1r.siegeworks.gametest;
 import me.mss1r.siegeworks.Siegeworks;
 import me.mss1r.siegeworks.config.SiegeworksServerConfig;
 import me.mss1r.siegeworks.entity.base.AbstractSiegeEntity;
-import me.mss1r.siegeworks.gameplay.upgrade.EngineFinishController;
 import me.mss1r.siegeworks.registry.SiegeworksEntities;
 import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTest;
@@ -29,7 +28,7 @@ import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 @PrefixGameTestTemplate(false)
 public final class EngineFinishGameTests {
     @GameTest(template = "empty")
-    public static void weatheringTakesItsShareOfHealthButNeverTheEngine(GameTestHelper helper) {
+    public static void nonlethalWeathering(GameTestHelper helper) {
         AbstractSiegeEntity full = engine(helper, SiegeworksEntities.CULVERIN_ENTITY.get(), new BlockPos(2, 1, 2));
         float max = full.getMaxHealth();
         full.finish().weather();
@@ -65,7 +64,7 @@ public final class EngineFinishGameTests {
     }
 
     @GameTest(template = "empty")
-    public static void honeycombWaxesBitByBitAndWaxKeepsTheWeatherOut(GameTestHelper helper) {
+    public static void partialWaxAndWeathering(GameTestHelper helper) {
         AbstractSiegeEntity hwacha = engine(helper, SiegeworksEntities.HWACHA_ENTITY.get(), new BlockPos(2, 1, 2));
         int required = hwacha.finish().waxRequired();
         helper.assertTrue(required > 1, "The hwacha takes no wax");
@@ -105,7 +104,7 @@ public final class EngineFinishGameTests {
     }
 
     @GameTest(template = "empty")
-    public static void onlyAFullEnoughRepairMakesAWeatheredEngineFresh(GameTestHelper helper) {
+    public static void repairThreshold(GameTestHelper helper) {
         AbstractSiegeEntity engine = engine(helper, SiegeworksEntities.ARCBALLISTA_ENTITY.get(), new BlockPos(2, 1, 2));
         engine.finish().weather();
         float share = (float) (engine.getMaxHealth() * SiegeworksServerConfig.getWeatheringHealthLoss());

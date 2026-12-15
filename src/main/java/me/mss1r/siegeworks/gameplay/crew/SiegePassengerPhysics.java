@@ -15,7 +15,6 @@ import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.phys.shapes.VoxelShape;
 
 public final class SiegePassengerPhysics {
-    /** How far a hitched animal's feet may sink into or float above the ground. */
     private static final double FOOTING_INSET = 1.0E-3D;
     private record Descent(long tick, double startY, double velocity) {}
     private static final Map<Entity, Descent> DESCENTS = new MapMaker().weakKeys().makeMap();
@@ -140,21 +139,27 @@ public final class SiegePassengerPhysics {
         return new Vec3(offsetX, offset.y, offsetZ);
     }
 
-    /**
-     * Ground position for a hitched animal's seat: the ground below, up to the engine's step height up or down, so it
-     * climbs a step before the engine reaches it. Against anything higher, or without headroom, it stays at seat height
-     * and engine movement keeps it clear.
-     */
     public static Vec3 mountFooting(AbstractSiegeEntity siege, Entity mount, Vec3 seat) {
-        double halfWidth = mount.getBbWidth() * 0.5D;
-        double step = siege.geometryStepHeight();
-        AABB region = new AABB(seat.x - halfWidth, seat.y, seat.z - halfWidth,
-                seat.x + halfWidth, seat.y + mount.getBbHeight(), seat.z + halfWidth)
-                .deflate(FOOTING_INSET, 0.0D, FOOTING_INSET).inflate(0.0D, step, 0.0D);
+        AABB region = standingBox(mount, seat).inflate(0, siege.geometryStepHeight(), 0);
+        // The entity can still be far away on the first tick after boarding.
+        double rise = Math.min(mount.getY() - seat.y - siege.geometryStepHeight(), mount.getBbHeight());
+        if (rise > 0) region = region.expandTowards(0, rise, 0);
         return mountFooting(siege, mount, seat, mountBlockParts(mount, region));
     }
 
-    /** One block query per movement probe; the resulting parts must not be cached across ticks. */
+    public static List<AABB> mountBlockParts(AbstractSiegeEntity siege, Entity mount, Vec3 seat, Vec3 travel) {
+        AABB region = standingBox(mount, seat).expandTowards(travel)
+                .inflate(0.0D, siege.geometryStepHeight(), 0.0D)
+                .minmax(mount.getBoundingBox());
+        return mountBlockParts(mount, region);
+    }
+
+    private static AABB standingBox(Entity mount, Vec3 seat) {
+        double halfWidth = mount.getBbWidth() * 0.5D;
+        return new AABB(seat.x - halfWidth, seat.y, seat.z - halfWidth,
+                seat.x + halfWidth, seat.y + mount.getBbHeight(), seat.z + halfWidth);
+    }
+
     public static List<AABB> mountBlockParts(Entity mount, AABB region) {
         List<AABB> parts = new ArrayList<>();
         for (VoxelShape shape : mount.level().getBlockCollisions(mount, region)) parts.addAll(shape.toAabbs());
@@ -163,17 +168,17 @@ public final class SiegePassengerPhysics {
 
     public static Vec3 mountFooting(AbstractSiegeEntity siege, Entity mount, Vec3 seat, List<AABB> blockParts) {
         double step = siege.geometryStepHeight();
-        double halfWidth = mount.getBbWidth() * 0.5D;
-        AABB standing = new AABB(seat.x - halfWidth, seat.y, seat.z - halfWidth,
-                seat.x + halfWidth, seat.y + mount.getBbHeight(), seat.z + halfWidth);
-        // Shrink the support footprint, but keep the full body for the headroom check.
-        // Applying the inset twice can allow a step into an upper block at a narrow edge.
+        AABB standing = standingBox(mount, seat);
+        // The cart can roll off a ledge while the horse is still standing on it.
+        // Keep that floor in reach even after the hitch drops more than a step.
+        double maxFloor = Math.max(seat.y + step, mount.getY()) + FOOTING_INSET;
+        // Apply the inset once. A second inset misses headroom at the edge of a block.
         AABB footprint = standing.deflate(FOOTING_INSET, 0.0D, FOOTING_INSET);
         double highest = Double.NEGATIVE_INFINITY;
         for (AABB part : blockParts) {
             if (part.maxX > footprint.minX && part.minX < footprint.maxX
                     && part.maxZ > footprint.minZ && part.minZ < footprint.maxZ
-                    && part.maxY <= seat.y + step + FOOTING_INSET && part.maxY >= seat.y - step) {
+                    && part.maxY <= maxFloor && part.maxY >= seat.y - step) {
                 highest = Math.max(highest, part.maxY);
             }
         }

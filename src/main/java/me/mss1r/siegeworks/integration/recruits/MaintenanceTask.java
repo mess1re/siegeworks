@@ -2,6 +2,7 @@ package me.mss1r.siegeworks.integration.recruits;
 
 import com.talhanation.recruits.entities.SiegeEngineerEntity;
 import me.mss1r.siegeworks.entity.base.AbstractSiegeEntity;
+import me.mss1r.siegeworks.platform.SiegePlatform;
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.level.ServerLevel;
@@ -12,7 +13,7 @@ import net.minecraft.world.phys.Vec3;
 
 import java.util.UUID;
 
-final class RecruitsMaintenanceController {
+final class MaintenanceTask {
     private static final String TARGET_TAG = "SiegeworksMaintenanceTarget";
     private static final String TARGET_POS_TAG = "SiegeworksMaintenanceTargetPos";
     private static final String ACTION_TAG = "SiegeworksMaintenanceAction";
@@ -21,47 +22,38 @@ final class RecruitsMaintenanceController {
     private static final int REPAIR_HITS = 8;
     private static final int WORK_INTERVAL_TICKS = 8;
 
-    private RecruitsMaintenanceController() {
+    private MaintenanceTask() {
     }
 
     static boolean worksOn(SiegeEngineerEntity engineer, net.minecraft.world.entity.Entity siege) {
-        CompoundTag data = me.mss1r.siegeworks.platform.SiegePlatform.persistentData(engineer);
+        CompoundTag data = SiegePlatform.persistentData(engineer);
         return data.hasUUID(TARGET_TAG) && data.getUUID(TARGET_TAG).equals(siege.getUUID());
     }
 
     static boolean hasTask(SiegeEngineerEntity engineer) {
-        return me.mss1r.siegeworks.platform.SiegePlatform.persistentData(engineer).hasUUID(TARGET_TAG);
+        return SiegePlatform.persistentData(engineer).hasUUID(TARGET_TAG);
     }
 
-    static boolean assign(SiegeEngineerEntity engineer, AbstractSiegeEntity siege, Action action) {
+    static boolean assign(SiegeEngineerEntity engineer, AbstractSiegeEntity siege, Action action, boolean dryRun) {
         if (siege.isRemoved() || action == Action.REPAIR && !siege.needsMaintenanceRepair()
                 || action == Action.DISMANTLE && !siege.canStartAutomatedDismantling(engineer)) {
             return false;
         }
 
-        CompoundTag data = me.mss1r.siegeworks.platform.SiegePlatform.persistentData(engineer);
+        if (dryRun) return true;
+
+        CompoundTag data = SiegePlatform.persistentData(engineer);
         data.putUUID(TARGET_TAG, siege.getUUID());
         data.putLong(TARGET_POS_TAG, siege.blockPosition().asLong());
         data.putInt(ACTION_TAG, action.ordinal());
         data.putInt(PROGRESS_TAG, 0);
 
-        if (engineer.siegeController != null) {
-            engineer.siegeController.reset();
-            engineer.siegeController = null;
-        }
-        if (engineer.isPassenger()) {
-            engineer.stopRiding();
-            engineer.dismount = 180;
-        }
-        engineer.shouldMount(false, null);
-        RecruitsTaskOrders.beginTask(engineer);
-        engineer.setTarget(null);
-        RecruitsWalkOrders.stop(engineer);
+        RecruitWork.beginTask(engineer);
         return true;
     }
 
     static boolean tick(SiegeEngineerEntity engineer) {
-        CompoundTag data = me.mss1r.siegeworks.platform.SiegePlatform.persistentData(engineer);
+        CompoundTag data = SiegePlatform.persistentData(engineer);
         if (!data.hasUUID(TARGET_TAG)) {
             return false;
         }
@@ -103,7 +95,7 @@ final class RecruitsMaintenanceController {
         }
 
         RecruitsWalkOrders.stop(engineer);
-        if (!RecruitsConstructionController.equipConstructionHammer(engineer)) {
+        if (!RecruitWork.equipHammer(engineer)) {
             return true;
         }
 
@@ -172,7 +164,7 @@ final class RecruitsMaintenanceController {
     }
 
     private static void clear(SiegeEngineerEntity engineer, boolean cancelDismantling) {
-        CompoundTag data = me.mss1r.siegeworks.platform.SiegePlatform.persistentData(engineer);
+        CompoundTag data = SiegePlatform.persistentData(engineer);
         UUID targetId = data.hasUUID(TARGET_TAG) ? data.getUUID(TARGET_TAG) : null;
         if (cancelDismantling && targetId != null && engineer.level() instanceof ServerLevel serverLevel
                 && serverLevel.getEntity(targetId) instanceof AbstractSiegeEntity siege) {
@@ -182,8 +174,7 @@ final class RecruitsMaintenanceController {
         data.remove(TARGET_POS_TAG);
         data.remove(ACTION_TAG);
         data.remove(PROGRESS_TAG);
-        RecruitsWalkOrders.stop(engineer);
-        RecruitsTaskOrders.endTask(engineer);
+        RecruitWork.endTask(engineer);
     }
 
     static boolean cancelTask(SiegeEngineerEntity engineer) {

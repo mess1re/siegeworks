@@ -81,7 +81,7 @@ public final class PhysicalImpactGameTests {
     }
 
     @GameTest(template = "empty")
-    public static void physicalDamageDoesNotApplyVanillaArmorAgain(GameTestHelper helper) {
+    public static void noDoubleArmor(GameTestHelper helper) {
         var target = EntityType.ZOMBIE.create(helper.getLevel());
         target.getAttribute(Attributes.ARMOR).setBaseValue(20);
         var source = ProjectileCombat.source(helper.getLevel(), ProjectileCombat.PHYSICAL_PROJECTILE, null, null);
@@ -93,7 +93,7 @@ public final class PhysicalImpactGameTests {
     }
 
     @GameTest(template = "empty")
-    public static void anInertDirectHitDoesNotCreateSphericalDamage(GameTestHelper helper) {
+    public static void directHitRadius(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
         var target = EntityType.COW.create(level);
         var neighbor = EntityType.COW.create(level);
@@ -112,7 +112,7 @@ public final class PhysicalImpactGameTests {
     }
 
     @GameTest(template = "empty")
-    public static void armorIsAContactPanelAndStillTransmitsABluntHit(GameTestHelper helper) {
+    public static void bluntTransfer(GameTestHelper helper) {
         var target = EntityType.ZOMBIE.create(helper.getLevel());
         target.getAttribute(Attributes.ARMOR).setBaseValue(0);
         Vec3 at = target.position().add(0, target.getBbHeight() * 0.6, -target.getBbWidth() / 2);
@@ -127,7 +127,7 @@ public final class PhysicalImpactGameTests {
     }
 
     @GameTest(template = "empty", timeoutTicks = 160)
-    public static void fragmentFlightDoesNotSpawnAnEntityPerFragment(GameTestHelper helper) {
+    public static void fragmentEntityCount(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
         Vec3 at = Vec3.atCenterOf(helper.absolutePos(new BlockPos(3, 3, 3)));
         AABB area = new AABB(at, at).inflate(5);
@@ -176,7 +176,7 @@ public final class PhysicalImpactGameTests {
     }
 
     @GameTest(template = "empty", batch = "physical_fragment_terrain")
-    public static void fineFragmentsLeaveTerrainAndCrackProgressUnchanged(GameTestHelper helper) {
+    public static void fragmentTerrainIsolation(GameTestHelper helper) {
         var level = helper.getLevel();
         BlockPos floor = helper.absolutePos(new BlockPos(6, 8, 6));
         BlockPos min = floor.offset(-4, -2, -4);
@@ -212,7 +212,7 @@ public final class PhysicalImpactGameTests {
     }
 
     @GameTest(template = "empty")
-    public static void masslessBlockShapesDoNotCreatePhysicalEjecta(GameTestHelper helper) {
+    public static void masslessShapes(GameTestHelper helper) {
         var level = helper.getLevel();
         var pos = helper.absolutePos(new BlockPos(3, 5, 3));
         level.setBlock(pos, Blocks.DANDELION.defaultBlockState(), 2);
@@ -228,7 +228,7 @@ public final class PhysicalImpactGameTests {
     }
 
     @GameTest(template = "empty")
-    public static void secondaryEffectsKeepTheOriginalAttackerAndFriendlyFirePolicy(GameTestHelper helper) {
+    public static void secondaryHitAttribution(GameTestHelper helper) {
         var level = helper.getLevel();
         var original = EntityType.ARMOR_STAND.create(level);
         var replacement = EntityType.ARMOR_STAND.create(level);
@@ -256,7 +256,7 @@ public final class PhysicalImpactGameTests {
     }
 
     @GameTest(template = "empty", batch = "physical_fragment_cover")
-    public static void coverInterceptsTheSameCloudThatHitsAnExposedTarget(GameTestHelper helper) {
+    public static void fragmentCover(GameTestHelper helper) {
         var level = helper.getLevel();
         Vec3 at = Vec3.atCenterOf(helper.absolutePos(new BlockPos(3, 4, 2)));
         var target = EntityType.COW.create(level);
@@ -285,7 +285,7 @@ public final class PhysicalImpactGameTests {
     }
 
     @GameTest(template = "empty")
-    public static void secondaryHitsDoNotDependOnTheVanillaDamageWindow(GameTestHelper helper) {
+    public static void secondaryHitCooldown(GameTestHelper helper) {
         var target = EntityType.COW.create(helper.getLevel());
         var source = ProjectileCombat.source(helper.getLevel(), ProjectileCombat.PHYSICAL_PROJECTILE, null, null);
         float before = target.getHealth();

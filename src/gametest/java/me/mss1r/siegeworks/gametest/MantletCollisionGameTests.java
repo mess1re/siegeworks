@@ -44,7 +44,7 @@ public final class MantletCollisionGameTests {
     }
 
     @GameTest(template = "empty")
-    public static void siegeProjectileHitsMantletGeometryBeforeTargetBehindIt(GameTestHelper helper) {
+    public static void mantletInterceptsHit(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
         MantletEntity mantlet = createMantlet(helper);
         ArmorStand target = EntityType.ARMOR_STAND.create(level);

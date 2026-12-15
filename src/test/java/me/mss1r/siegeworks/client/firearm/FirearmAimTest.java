@@ -21,7 +21,7 @@ class FirearmAimTest {
         FirearmMesh.INSTANCE.onResourceManagerReload(resources);
     }
 
-    @Test void firingHandCannonKeepsTheStockInTheMainHand() throws Exception {
+    @Test void firingGrip() throws Exception {
         try (var reader = new InputStreamReader(getClass().getResourceAsStream(
                 "/assets/siegeworks/firearm/animations/hand_cannon.json"), java.nio.charset.StandardCharsets.UTF_8)) {
             var clips = JsonParser.parseReader(reader).getAsJsonObject();
@@ -59,7 +59,7 @@ class FirearmAimTest {
         }
     }
 
-    @Test void aimedPalmsStayOnTheirContactsThroughElevationAndRecoil() throws Exception {
+    @Test void palmContactDuringRecoil() throws Exception {
         for (String gun : new String[]{"hand_cannon", "arquebus"}) {
             var stance = stance(gun);
             com.google.gson.JsonObject mesh;
@@ -137,7 +137,7 @@ class FirearmAimTest {
     private static Vector3f point(JsonArray a) {
         return new Vector3f(a.get(0).getAsFloat(),a.get(1).getAsFloat(),a.get(2).getAsFloat());
     }
-    @Test void barrelFollowsLookWhenHeadAndBodyHaveDifferentYaw() throws Exception {
+    @Test void independentHeadYaw() throws Exception {
         for (String gun : new String[]{"hand_cannon", "arquebus"}) {
             try (var reader = new InputStreamReader(getClass().getResourceAsStream(
                     "/assets/siegeworks/firearm/animations/"+gun+".json"), java.nio.charset.StandardCharsets.UTF_8)) {

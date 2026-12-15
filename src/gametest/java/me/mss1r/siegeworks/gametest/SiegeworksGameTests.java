@@ -130,7 +130,7 @@ public final class SiegeworksGameTests {
     }
 
     @GameTest(template = "empty", timeoutTicks = 20)
-    public static void gameplayProfilesAreLoadedAsCompleteCatalogs(GameTestHelper helper) {
+    public static void profileCoverage(GameTestHelper helper) {
         helper.assertTrue(SiegeProfileCatalogs.ENGINES.snapshot().size() == 12,
                 "Expected the complete siege-engine profile catalog");
         helper.assertTrue(SiegeProfileCatalogs.PROJECTILES.snapshot().size() == 13,
@@ -156,7 +156,7 @@ public final class SiegeworksGameTests {
     }
 
     @GameTest(template = "empty", timeoutTicks = 20)
-    public static void structuralDamageDoesNotLeakIntoReplacementBlocks(GameTestHelper helper) {
+    public static void blockReplacementClearsDamage(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
         BlockPos relativePos = new BlockPos(2, 1, 2);
         BlockPos absolutePos = helper.absolutePos(relativePos);
@@ -182,7 +182,7 @@ public final class SiegeworksGameTests {
     }
 
     @GameTest(template = "empty", timeoutTicks = 20)
-    public static void cyclicMachineOwnershipHasNoPlayerAttribution(GameTestHelper helper) {
+    public static void cyclicOwnerLookup(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
         ArcballistaEntity first = SiegeworksEntities.ARCBALLISTA_ENTITY.get().create(level);
         ArcballistaEntity second = SiegeworksEntities.ARCBALLISTA_ENTITY.get().create(level);
@@ -201,7 +201,7 @@ public final class SiegeworksGameTests {
     }
 
     @GameTest(template = "empty", timeoutTicks = 20)
-    public static void operatingAnOwnedEngineDoesNotTransferOwnership(GameTestHelper helper) {
+    public static void operatorKeepsOwner(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
         ArcballistaEntity ballista = SiegeworksEntities.ARCBALLISTA_ENTITY.get().create(level);
         helper.assertTrue(ballista != null, "Failed to create ownership test ballista");
@@ -258,7 +258,7 @@ public final class SiegeworksGameTests {
     }
 
     @GameTest(template = "empty", timeoutTicks = 600)
-    public static void seatedCaptureRestartsWhenHurtAndThenTakesTheEngine(GameTestHelper helper) {
+    public static void damageRestartsCapture(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
         ArcballistaEntity ballista = SiegeworksEntities.ARCBALLISTA_ENTITY.get().create(level);
         helper.assertTrue(ballista != null, "Failed to create capture test ballista");
@@ -295,7 +295,7 @@ public final class SiegeworksGameTests {
     }
 
     @GameTest(template = "empty", timeoutTicks = 20)
-    public static void captureNeedsAnEmptyEngineAndAnOnlineDefender(GameTestHelper helper) {
+    public static void capturePrerequisites(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
         ArcballistaEntity ballista = SiegeworksEntities.ARCBALLISTA_ENTITY.get().create(level);
         helper.assertTrue(ballista != null, "Failed to create capture refusal ballista");
@@ -327,7 +327,7 @@ public final class SiegeworksGameTests {
     }
 
     @GameTest(template = "empty", timeoutTicks = 20)
-    public static void engineIsReleasedOnlyWhenItsWholeSideStoppedPlaying(GameTestHelper helper) {
+    public static void offlineTeamRelease(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
         long now = System.currentTimeMillis();
         long day = java.util.concurrent.TimeUnit.DAYS.toMillis(1);
@@ -383,7 +383,7 @@ public final class SiegeworksGameTests {
     }
 
     @GameTest(template = "empty", timeoutTicks = 20)
-    public static void engineOwnershipPersistsAndMigratesLegacySaves(GameTestHelper helper) {
+    public static void legacyOwnerMigration(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
         UUID owner = UUID.randomUUID();
         ArcballistaEntity original = SiegeworksEntities.ARCBALLISTA_ENTITY.get().create(level);
@@ -669,7 +669,7 @@ public final class SiegeworksGameTests {
     }
 
     @GameTest(template = "empty", timeoutTicks = 40)
-    public static void hwachaStoresMixedAmmunitionAndParksSafely(GameTestHelper helper) {
+    public static void mixedHwachaLoad(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
         HwachaEntity hwacha = SiegeworksEntities.HWACHA_ENTITY.get().create(level);
         helper.assertTrue(hwacha != null, "Failed to create Hwacha test entity");
@@ -701,7 +701,7 @@ public final class SiegeworksGameTests {
     }
 
     @GameTest(template = "empty", timeoutTicks = 40)
-    public static void fieldGunsRespectCarriageElevationAndDepression(GameTestHelper helper) {
+    public static void fieldGunPitchLimits(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
         SerpentineEntity serpentine = SiegeworksEntities.SERPENTINE_ENTITY.get().create(level);
         CulverinEntity culverin = SiegeworksEntities.CULVERIN_ENTITY.get().create(level);
@@ -732,7 +732,7 @@ public final class SiegeworksGameTests {
     }
 
     @GameTest(template = "empty", timeoutTicks = 40)
-    public static void mountedOperatorsCanIgniteGunpowderWeapons(GameTestHelper helper) {
+    public static void mountedIgnition(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
         SerpentineEntity cannon = SiegeworksEntities.SERPENTINE_ENTITY.get().create(level);
         MonsMegEntity monsMeg = SiegeworksEntities.MONS_MEG_ENTITY.get().create(level);
@@ -774,7 +774,7 @@ public final class SiegeworksGameTests {
     }
 
     @GameTest(template = "empty", timeoutTicks = 40, batch = "manual_loading")
-    public static void changingHeldAmmunitionCancelsAndRestartsHwachaLoading(GameTestHelper helper) {
+    public static void hwachaAmmoSwap(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
         HwachaEntity hwacha = SiegeworksEntities.HWACHA_ENTITY.get().create(level);
         var loader = SiegeGameTestPlayers.create(level);
@@ -812,7 +812,7 @@ public final class SiegeworksGameTests {
     }
 
     @GameTest(template = "empty", timeoutTicks = 20, batch = "manual_loading")
-    public static void singijeonConstructionDoesNotReadUninitializedSynchedData(GameTestHelper helper) {
+    public static void singijeonDataInit(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
         ArmorStand shooter = new ArmorStand(EntityType.ARMOR_STAND, level);
         SingijeonProjectile projectile = new SingijeonProjectile(
@@ -853,7 +853,7 @@ public final class SiegeworksGameTests {
     }
 
     @GameTest(template = "empty", timeoutTicks = 40)
-    public static void scattershotAmmunitionIsAcceptedByItsSiegeWeapons(GameTestHelper helper) {
+    public static void scattershotCompatibility(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
         helper.assertTrue(SiegeworksItems.CANNON_BALL.get().getDefaultInstance().getMaxStackSize() == 8,
                 "Cannonballs no longer stack to eight");
@@ -904,7 +904,7 @@ public final class SiegeworksGameTests {
     }
 
     @GameTest(template = "empty")
-    public static void scattershotVolleyUsesIndependentSmallProjectiles(GameTestHelper helper) {
+    public static void separateScattershotPellets(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
         ArmorStand shooter = EntityType.ARMOR_STAND.create(level);
         helper.assertTrue(shooter != null, "Failed to create scattershot test shooter");
@@ -948,7 +948,7 @@ public final class SiegeworksGameTests {
     }
 
     @GameTest(template = "empty")
-    public static void partialFieldGunScattershotPersistsAndCanBeRammed(GameTestHelper helper) {
+    public static void partialScattershotReload(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
         SerpentineEntity original = SiegeworksEntities.SERPENTINE_ENTITY.get().create(level);
         SerpentineEntity restored = SiegeworksEntities.SERPENTINE_ENTITY.get().create(level);
@@ -1037,7 +1037,7 @@ public final class SiegeworksGameTests {
     }
 
     @GameTest(template = "empty", timeoutTicks = 40)
-    public static void towerCrossbowDismountKeepsStableTransform(GameTestHelper helper) {
+    public static void crossbowDismountPose(GameTestHelper helper) {
         buildFloor(helper);
         ServerLevel level = helper.getLevel();
         TowerCrossbowEntity towerCrossbow = SiegeworksEntities.TOWER_CROSSBOW_ENTITY.get().create(level);
@@ -1108,7 +1108,7 @@ public final class SiegeworksGameTests {
     }
 
     @GameTest(template = "empty", timeoutTicks = 40)
-    public static void elevatedTowerCrossbowOperatorUnlocksDeeperDepression(GameTestHelper helper) {
+    public static void elevatedCrossbowPitch(GameTestHelper helper) {
         buildFloor(helper);
         ServerLevel level = helper.getLevel();
         TowerCrossbowEntity towerCrossbow = SiegeworksEntities.TOWER_CROSSBOW_ENTITY.get().create(level);
@@ -1314,7 +1314,7 @@ public final class SiegeworksGameTests {
     }
 
     @GameTest(template = "empty", timeoutTicks = 40)
-    public static void penetratingHitsContinueAndStoppedHitsAttach(GameTestHelper helper) {
+    public static void penetrationAndAttachment(GameTestHelper helper) {
         buildFloor(helper);
         ServerLevel level = helper.getLevel();
         TowerCrossbowEntity towerCrossbow = SiegeworksEntities.TOWER_CROSSBOW_ENTITY.get().create(level);
@@ -1395,7 +1395,7 @@ public final class SiegeworksGameTests {
     }
 
     @GameTest(template = "empty", timeoutTicks = 40)
-    public static void towerLeatherCoveringCompletesBottomBeforeTopAndPersists(GameTestHelper helper) {
+    public static void towerCoveringSaveOrder(GameTestHelper helper) {
         buildFloor(helper);
         ServerLevel level = helper.getLevel();
         SiegeTowerEntity tower = SiegeworksEntities.SIEGE_TOWER_ENTITY.get().create(level);
@@ -1562,14 +1562,14 @@ public final class SiegeworksGameTests {
     }
 
     @GameTest(template = "empty", timeoutTicks = 100, batch = "axiomata_construction")
-    public static void externalWorkerCompletesCannonConstruction(GameTestHelper helper) {
+    public static void workerBuildsCannon(GameTestHelper helper) {
         assertExternalWorkerCompletesConstruction(
                 helper, "siegeworks:serpentine", SerpentineEntity.class, "serpentine");
         helper.succeed();
     }
 
     @GameTest(template = "empty", timeoutTicks = 100, batch = "axiomata_construction")
-    public static void externalWorkerCompletesHwachaConstruction(GameTestHelper helper) {
+    public static void workerBuildsHwacha(GameTestHelper helper) {
         assertExternalWorkerCompletesConstruction(
                 helper, "siegeworks:hwacha", HwachaEntity.class, "hwacha");
         helper.succeed();
@@ -1622,7 +1622,7 @@ public final class SiegeworksGameTests {
     }
 
     @GameTest(template = "empty", timeoutTicks = 900)
-    public static void automatedDismantlingReturnsResourcesToContainer(GameTestHelper helper) {
+    public static void dismantleIntoContainer(GameTestHelper helper) {
         buildFloor(helper);
         ServerLevel level = helper.getLevel();
         MantletEntity mantlet = SiegeworksEntities.MANTLET_ENTITY.get().create(level);
@@ -2058,7 +2058,7 @@ public final class SiegeworksGameTests {
     }
 
     @GameTest(template = "empty", timeoutTicks = 260)
-    public static void towedTowerRollsToAStopWhenItsDriverGetsOff(GameTestHelper helper) {
+    public static void towerCoastsAfterDismount(GameTestHelper helper) {
         buildFloor(helper);
         ServerLevel level = helper.getLevel();
         SiegeTowerEntity tower = SiegeworksEntities.SIEGE_TOWER_ENTITY.get().create(level);
@@ -2094,7 +2094,7 @@ public final class SiegeworksGameTests {
     }
 
     @GameTest(template = "empty", timeoutTicks = 40)
-    public static void towedTowerHandsTheReinsOnlyToAPlayerAtTheHorse(GameTestHelper helper) {
+    public static void towerReinsAccess(GameTestHelper helper) {
         buildFloor(helper);
         ServerLevel level = helper.getLevel();
         SiegeTowerEntity tower = SiegeworksEntities.SIEGE_TOWER_ENTITY.get().create(level);
@@ -2124,7 +2124,7 @@ public final class SiegeworksGameTests {
     }
 
     @GameTest(template = "empty", timeoutTicks = 80)
-    public static void towerUsesModelCollisionWithoutBoundingBoxPush(GameTestHelper helper) {
+    public static void towerModelCollision(GameTestHelper helper) {
         buildFloor(helper);
         ServerLevel level = helper.getLevel();
         SiegeTowerEntity tower = SiegeworksEntities.SIEGE_TOWER_ENTITY.get().create(level);
@@ -2623,7 +2623,7 @@ public final class SiegeworksGameTests {
     }
 
     @GameTest(template = "empty")
-    public static void ammunitionPreferenceControlsAutomatedLoading(GameTestHelper helper) {
+    public static void autoAmmoPreference(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
         HwachaEntity hwacha = SiegeworksEntities.HWACHA_ENTITY.get().create(level);
         HwachaEntity restoredHwacha = SiegeworksEntities.HWACHA_ENTITY.get().create(level);
@@ -2758,7 +2758,7 @@ public final class SiegeworksGameTests {
     }
 
     @GameTest(template = "empty", timeoutTicks = 700, batch = "recruits_tower_stay")
-    public static void recruitsStayAboardWhenTheBridgeReachesNothing(GameTestHelper helper) {
+    public static void missingBridgeLanding(GameTestHelper helper) {
         GameTestQuiet.keep(helper);
         if (!Platform.isModLoaded("recruits")) {
             helper.succeed();
@@ -2820,12 +2820,12 @@ public final class SiegeworksGameTests {
     }
 
     @GameTest(template = "empty", timeoutTicks = 500, batch = "recruits_tower_leave_screen")
-    public static void recruitsLeaveATowerWithoutAnEngineerFromTheCommandScreen(GameTestHelper helper) {
+    public static void driverlessTowerExitFromScreen(GameTestHelper helper) {
         recruitsLeaveATowerWithoutAnEngineer(helper, false);
     }
 
     @GameTest(template = "empty", timeoutTicks = 500, batch = "recruits_tower_leave_map")
-    public static void recruitsLeaveATowerWithoutAnEngineerFromTheMap(GameTestHelper helper) {
+    public static void driverlessTowerExitFromMap(GameTestHelper helper) {
         GameTestQuiet.keep(helper);
         recruitsLeaveATowerWithoutAnEngineer(helper, true);
     }
@@ -2892,12 +2892,12 @@ public final class SiegeworksGameTests {
     }
 
     @GameTest(template = "empty", timeoutTicks = 600, batch = "recruits_tower_no_driver_down")
-    public static void recruitsUnloadWithoutADriverOverABridgeAlreadyDown(GameTestHelper helper) {
+    public static void driverlessExitWithBridgeDown(GameTestHelper helper) {
         recruitsUnloadWithoutADriver(helper, true);
     }
 
     @GameTest(template = "empty", timeoutTicks = 600, batch = "recruits_tower_no_driver_up")
-    public static void recruitsStayInWithoutADriverWhileTheBridgeIsUp(GameTestHelper helper) {
+    public static void driverlessClosedBridge(GameTestHelper helper) {
         GameTestQuiet.keep(helper);
         recruitsUnloadWithoutADriver(helper, false);
     }
@@ -2959,7 +2959,7 @@ public final class SiegeworksGameTests {
     }
 
     @GameTest(template = "empty", timeoutTicks = 460, batch = "recruits_tower_states")
-    public static void towerCommandStatesFollowWhatTheOrdersCanDo(GameTestHelper helper) {
+    public static void towerCommandAvailability(GameTestHelper helper) {
         GameTestQuiet.keep(helper);
         if (!Platform.isModLoaded("recruits")) {
             helper.succeed();

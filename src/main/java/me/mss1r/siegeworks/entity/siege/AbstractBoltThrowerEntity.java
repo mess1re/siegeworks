@@ -338,8 +338,8 @@ public abstract class AbstractBoltThrowerEntity extends AbstractSiegeEntity impl
     @Override
     public InteractionResult handleSiegeInteraction(Player player, InteractionHand hand, ServerLevel serverLevel) {
         if (getFirstPassenger() != null && getFirstPassenger() != player) return InteractionResult.FAIL;
-        if (continueLoadingAction(player)) return showLoadingProgress(player);
-        if (getCooldown() > 0) return showCooldownProgress(player);
+        if (loading.continueIfHeldItemMatches(player)) return loading.showProgress(player);
+        if (getCooldown() > 0) return loading.showCooldown(player);
 
         ItemStack stack = player.getItemInHand(hand);
         if (stack.isEmpty() && !player.isShiftKeyDown() && player.getVehicle() != this && canAddPassenger(player)) {
@@ -360,12 +360,12 @@ public abstract class AbstractBoltThrowerEntity extends AbstractSiegeEntity impl
                 return InteractionResult.SUCCESS;
             }
 
-            if (!canBeginLoadingRequirement(player, hand, stage)) return InteractionResult.SUCCESS;
-            return beginLoadingAction(player, hand, serverLevel, 0, stage);
+            if (!loading.canBegin(player, hand, stage)) return InteractionResult.SUCCESS;
+            return loading.begin(player, hand, serverLevel, 0, stage);
         }
 
         if (!isWindingComplete()) {
-            return showWindingProgress(player);
+            return loading.showWinding(player);
         }
 
         if (stack.isEmpty() || stack.is(getBoltItem())) {
@@ -378,8 +378,8 @@ public abstract class AbstractBoltThrowerEntity extends AbstractSiegeEntity impl
 
     @Override
     public boolean acceptsMountedItem(Player player, InteractionHand hand) {
-        return (!hasAmmoLoaded() || hasLoadingAction())
-                && acceptsMountedLoadingItem(player, hand, getLoadStages());
+        return (!hasAmmoLoaded() || loading.active())
+                && loading.acceptsMountedItem(player, hand, getLoadStages());
     }
 
     @Override
@@ -392,18 +392,18 @@ public abstract class AbstractBoltThrowerEntity extends AbstractSiegeEntity impl
             return;
         }
 
-        if (hasLoadingAction()) {
-            showLoadingProgress(player);
+        if (loading.active()) {
+            loading.showProgress(player);
             return;
         }
 
         if (getCooldown() > 0) {
-            showCooldownProgress(player);
+            loading.showCooldown(player);
             return;
         }
 
         if (!isWindingComplete()) {
-            showWindingProgress(player);
+            loading.showWinding(player);
             return;
         }
 
@@ -424,7 +424,7 @@ public abstract class AbstractBoltThrowerEntity extends AbstractSiegeEntity impl
             resetAutomatedLoading();
             return SiegeActionResult.DENIED;
         }
-        if (hasLoadingAction() || getCooldown() > 0 || !isWindingComplete()) {
+        if (loading.active() || getCooldown() > 0 || !isWindingComplete()) {
             return SiegeActionResult.IN_PROGRESS;
         }
         if (hasAmmoLoaded()) {
@@ -524,14 +524,14 @@ public abstract class AbstractBoltThrowerEntity extends AbstractSiegeEntity impl
 
     @Override
     protected void onWindingComplete(ServerLevel serverLevel) {
-        playSoundToNearbyPlayers(serverLevel, SiegeworksSounds.BALLISTA_LOCK.get(),
+        audio.playNearby(serverLevel, SiegeworksSounds.BALLISTA_LOCK.get(),
                 getSoundProfile().reload().range(), 1.0F);
     }
 
     @Override
     protected void completeLoadingAction(ServerLevel serverLevel, Player player, InteractionHand hand, int stageIndex) {
         LoadingRequirement stage = getLoadStages()[0];
-        if (!consumeLoadingRequirement(player, hand, stage)) return;
+        if (!loading.consume(player, hand, stage)) return;
 
         ResourceLocation ammoId = BuiltInRegistries.ITEM.getKey(getBoltItem());
         setAmmoLoaded(ammoId.toString());

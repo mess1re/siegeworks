@@ -52,7 +52,7 @@ public final class BatteringRamCollisionGameTests {
     }
 
     @GameTest(template = "empty")
-    public static void ramCollisionUsesAuthoredCubesWithoutWheelsOrRopes(GameTestHelper helper) {
+    public static void ramFrameCollision(GameTestHelper helper) {
         BatteringRamEntity ram = createRam(helper);
         List<String> groupNames = ram.collisionGroups().stream().map(CollisionGroup::name).toList();
 

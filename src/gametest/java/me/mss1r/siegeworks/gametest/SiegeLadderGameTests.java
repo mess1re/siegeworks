@@ -42,12 +42,12 @@ public final class SiegeLadderGameTests {
     }
 
     @GameTest(template = "empty", timeoutTicks = 900, batch = "ladder_sleep")
-    public static void aSleepingLadderOnlyWakesWhenItsSupportChanges(GameTestHelper helper) {
+    public static void supportWakeup(GameTestHelper helper) {
         sleepingLadderOnlyWakesWhenItsSupportChanges(helper, false);
     }
 
     @GameTest(template = "empty", timeoutTicks = 900, batch = "ladder_sleep")
-    public static void aSleepingLedgeLadderOnlyWakesWhenItsSupportChanges(GameTestHelper helper) {
+    public static void ledgeSupportWakeup(GameTestHelper helper) {
         sleepingLadderOnlyWakesWhenItsSupportChanges(helper, true);
     }
 
@@ -111,7 +111,7 @@ public final class SiegeLadderGameTests {
     }
 
     @GameTest(template = "empty", timeoutTicks = 20)
-    public static void anUpsideDownLadderStagesAtItsActualLowerEnd(GameTestHelper helper) {
+    public static void invertedLadderEntry(GameTestHelper helper) {
         SiegeLadderEntity ladder = SiegeworksEntities.SIEGE_LADDER_ENTITY.get().create(helper.getLevel());
         ladder.setSections(1);
         ladder.setPos(helper.absoluteVec(new Vec3(8, 10, 8)));
@@ -167,7 +167,7 @@ public final class SiegeLadderGameTests {
 
     /** Standing on a pillar, a ladder does not stop level over the drop: it goes on over, its top to the ground. */
     @GameTest(template = "empty", timeoutTicks = 200)
-    public static void aLadderTippingOffAPillarComesDownToTheGround(GameTestHelper helper) {
+    public static void fallFromPillar(GameTestHelper helper) {
         ground(helper);
         for (int y = 2; y <= 6; y++) {
             helper.setBlock(new BlockPos(8, y, 8), Blocks.STONE);

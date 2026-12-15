@@ -11,7 +11,7 @@ import net.minecraft.world.phys.Vec3;
 
 public final class AimRegressionGameTests {
     @GameTest(template = "empty", timeoutTicks = 35)
-    public static void everyArtilleryOperatorUsesRateLimitedElevationTargets(GameTestHelper helper) {
+    public static void elevationRateLimits(GameTestHelper helper) {
         for (int x = 0; x < 40; x++) for (int z = 0; z < 40; z++)
             helper.setBlock(new BlockPos(x, 1, z), Blocks.STONE);
         AbstractSiegeEntity[] engines = {
@@ -61,7 +61,7 @@ public final class AimRegressionGameTests {
     }
 
     @GameTest(template = "empty")
-    public static void remoteAndMechanicalElevationRetainsTickInterpolation(GameTestHelper helper) {
+    public static void remotePitchInterpolation(GameTestHelper helper) {
         for (AbstractSiegeEntity siege : new AbstractSiegeEntity[] {
                 SiegeworksEntities.CULVERIN_ENTITY.get().create(helper.getLevel()),
                 SiegeworksEntities.TOWER_CROSSBOW_ENTITY.get().create(helper.getLevel())}) {
@@ -84,7 +84,7 @@ public final class AimRegressionGameTests {
     }
 
     @GameTest(template = "empty")
-    public static void renderedElevationDoesNotCacheAnOldTargetAtTheSamePartialTick(GameTestHelper helper) {
+    public static void retargetWithinFrame(GameTestHelper helper) {
         var siege = SiegeworksEntities.CULVERIN_ENTITY.get().create(helper.getLevel());
         siege.setTrackedPitch(0);
         siege.updateRenderedAim(0);
@@ -100,7 +100,7 @@ public final class AimRegressionGameTests {
     }
 
     @GameTest(template = "empty")
-    public static void viewLimitPreservesPreviousFrameWhileVehicleTurns(GameTestHelper helper) {
+    public static void viewDuringChassisTurn(GameTestHelper helper) {
         var siege = SiegeworksEntities.MANTLET_ENTITY.get().create(helper.getLevel());
         var rider = SiegeGameTestPlayers.createRideable(helper.getLevel());
         siege.applyYaw(100);
@@ -162,7 +162,7 @@ public final class AimRegressionGameTests {
     }
 
     @GameTest(template = "empty", timeoutTicks = 160)
-    public static void mountedCrossbowRespectsGroundAtUpwardLimitOnCalcite(GameTestHelper helper) {
+    public static void crossbowGroundLimitOnCalcite(GameTestHelper helper) {
         for (int x = 2; x <= 18; x++) {
             for (int z = 2; z <= 18; z++) {
                 helper.setBlock(new BlockPos(x, 1, z), Blocks.CALCITE);

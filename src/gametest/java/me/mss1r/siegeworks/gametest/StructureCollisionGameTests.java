@@ -44,7 +44,7 @@ public final class StructureCollisionGameTests {
     }
 
     @GameTest(template = "empty", timeoutTicks = 40)
-    public static void movingBridgeDoesNotPushFromStaticTowerWalls(GameTestHelper helper) {
+    public static void bridgeAndStaticWalls(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
         SiegeTowerEntity tower = SiegeworksEntities.SIEGE_TOWER_ENTITY.get().create(level);
         ArmorStand wallProbe = EntityType.ARMOR_STAND.create(level);
@@ -131,7 +131,7 @@ public final class StructureCollisionGameTests {
     }
 
     @GameTest(template = "empty")
-    public static void rotatedTowerWallsBlockPlayerSizedMovement(GameTestHelper helper) {
+    public static void rotatedWallClearance(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
         SiegeTowerEntity tower = SiegeworksEntities.SIEGE_TOWER_ENTITY.get().create(level);
         helper.assertTrue(tower != null, "Failed to create the rotated tower wall test entity");
@@ -149,7 +149,7 @@ public final class StructureCollisionGameTests {
     }
 
     @GameTest(template = "empty")
-    public static void towerFloorAndWallResolveAsOneContactManifold(GameTestHelper helper) {
+    public static void floorWallContact(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
         SiegeTowerEntity tower = SiegeworksEntities.SIEGE_TOWER_ENTITY.get().create(level);
         helper.assertTrue(tower != null, "Failed to create the tower floor and wall test entity");

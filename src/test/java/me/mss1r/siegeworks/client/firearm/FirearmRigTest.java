@@ -14,7 +14,7 @@ import java.nio.charset.StandardCharsets;
 import static org.junit.jupiter.api.Assertions.*;
 
 class FirearmRigTest {
-    @Test void ramrodSoundsAndEpicTimingFollowEveryAuthoredPush() throws Exception {
+    @Test void ramrodCueTiming() throws Exception {
         for (String gun : new String[]{"hand_cannon", "arquebus"}) {
             var clip = clips(gun).getAsJsonObject("RAM");
             var frames = clip.getAsJsonArray("frames");
@@ -60,7 +60,7 @@ class FirearmRigTest {
         }
     }
 
-    @Test void bothWeaponsUseTheSameGroundedOneHandedCarry() throws Exception {
+    @Test void sharedCarryPose() throws Exception {
         var hand = clips("hand_cannon").getAsJsonObject("CARRY").getAsJsonArray("frames").get(0).getAsJsonObject();
         var arquebus = clips("arquebus").getAsJsonObject("CARRY").getAsJsonArray("frames").get(0).getAsJsonObject();
         for (String part : new String[]{"right_arm", "left_arm", "torso", "head", "right_leg", "left_leg"}) {
@@ -89,7 +89,7 @@ class FirearmRigTest {
                 part.get(5).getAsFloat(), part.get(6).getAsFloat()).normalize();
     }
 
-    @Test void handCannonDoesNotChangeHandsWhenStartingTheShot() throws Exception {
+    @Test void handCannonGripTransition() throws Exception {
         var clips = clips("hand_cannon");
         var aim = clips.getAsJsonObject("AIM").getAsJsonArray("frames").get(0).getAsJsonObject();
         var fire = clips.getAsJsonObject("FIRE").getAsJsonArray("frames").get(0).getAsJsonObject();
@@ -113,7 +113,7 @@ class FirearmRigTest {
         }
     }
 
-    @Test void ramrodClearsTheForearmThroughoutBothClips() throws Exception {
+    @Test void ramrodForearmClearance() throws Exception {
         for (String gun : new String[]{"arquebus", "hand_cannon"}) {
             var clip = clips(gun).getAsJsonObject("RAM");
             int index = 0;

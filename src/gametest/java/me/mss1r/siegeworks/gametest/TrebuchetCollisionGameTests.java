@@ -63,7 +63,7 @@ public final class TrebuchetCollisionGameTests {
     }
 
     @GameTest(template = "empty")
-    public static void trebuchetMovementHullContainsItsRigidFrame(GameTestHelper helper) {
+    public static void frameBounds(GameTestHelper helper) {
         TrebuchetEntity trebuchet = createTrebuchet(helper);
         AABB hull = trebuchet.getBoundingBox();
         AABB body = GeneratedCollisionShapes.TREBUCHET_BODY.enclosingBounds();
@@ -78,7 +78,7 @@ public final class TrebuchetCollisionGameTests {
     }
 
     @GameTest(template = "empty")
-    public static void projectileHitsTrebuchetOutsideLegacyEntityBox(GameTestHelper helper) {
+    public static void extendedProjectileHit(GameTestHelper helper) {
         TrebuchetEntity trebuchet = createTrebuchet(helper);
         TrebuchetProjectile projectile = SiegeworksEntities.TREBUCHET_PROJECTILE.get().create(helper.getLevel());
         helper.assertTrue(projectile != null, "Failed to create trebuchet projectile probe");
@@ -104,7 +104,7 @@ public final class TrebuchetCollisionGameTests {
     }
 
     @GameTest(template = "empty")
-    public static void interactionRayFindsTrebuchetOutsideLegacyEntityBox(GameTestHelper helper) {
+    public static void extendedInteractionRay(GameTestHelper helper) {
         TrebuchetEntity trebuchet = createTrebuchet(helper);
         TrebuchetProjectile viewer = SiegeworksEntities.TREBUCHET_PROJECTILE.get().create(helper.getLevel());
         helper.assertTrue(viewer != null, "Failed to create interaction viewer");
@@ -158,7 +158,7 @@ public final class TrebuchetCollisionGameTests {
     }
 
     @GameTest(template = "empty")
-    public static void trebuchetShotMovesCollisionAndReleasesAtAuthoredTick(GameTestHelper helper) {
+    public static void releaseTickAndCollision(GameTestHelper helper) {
         TrebuchetEntity trebuchet = createTrebuchet(helper);
         ServerLevel level = helper.getLevel();
         level.addFreshEntity(trebuchet);

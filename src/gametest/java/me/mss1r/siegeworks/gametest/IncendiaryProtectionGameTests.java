@@ -58,7 +58,7 @@ public final class IncendiaryProtectionGameTests {
     }
 
     @GameTest(template = "empty")
-    public static void protectionDefaultsOnlyApplyToFreshSettings(GameTestHelper helper) {
+    public static void freshProtectionDefaults(GameTestHelper helper) {
         var config = CommentedConfig.inMemory();
         var spec = SiegeworksServerConfig.SPEC.unwrap();
         spec.correct(config);
@@ -74,7 +74,7 @@ public final class IncendiaryProtectionGameTests {
     }
 
     @GameTest(template = "empty")
-    public static void fireRespectsTerrainRulesAndBothClaimEvents(GameTestHelper helper) {
+    public static void fireClaimVeto(GameTestHelper helper) {
         var before = SiegeworksServerConfig.getBlockDamage();
         var pos = helper.absolutePos(new BlockPos(2, 3, 2));
         var breaker = SiegeGameTestPlayers.create(helper.getLevel());
@@ -101,11 +101,11 @@ public final class IncendiaryProtectionGameTests {
 
     @GameTest(template = "empty")
     public static void kineticImpactsStillRespectProtection(GameTestHelper helper) {
-        SiegeTerrainRuleGameTests.siegeWeaponsBreakBlocksOnlyWhereTheTerrainRuleAllows(helper);
+        SiegeTerrainRuleGameTests.terrainPermission(helper);
     }
 
     @GameTest(template = "empty", batch = "debris_placement")
-    public static void debrisLandingRespectsClaimsEvenAfterSaving(GameTestHelper helper) {
+    public static void savedDebrisClaimCheck(GameTestHelper helper) {
         var before = SiegeworksServerConfig.getBlockDamage();
         var pos = helper.absolutePos(new BlockPos(2, 3, 2));
         var breaker = SiegeGameTestPlayers.create(helper.getLevel());

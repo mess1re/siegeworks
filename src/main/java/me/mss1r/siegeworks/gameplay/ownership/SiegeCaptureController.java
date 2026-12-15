@@ -144,9 +144,7 @@ public final class SiegeCaptureController {
         }
     }
 
-    /**
-     * Found by seat rather than operator status, since the locked controls don't give the capturer operator status.
-     */
+    // Controls stay locked during capture, so the seated player is not an operator yet.
     @Nullable
     private LivingEntity hostileCrew() {
         for (Entity passenger : siege.getPassengers()) {

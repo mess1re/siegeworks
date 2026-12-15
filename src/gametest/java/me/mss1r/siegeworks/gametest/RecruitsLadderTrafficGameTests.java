@@ -19,34 +19,34 @@ import java.util.Optional;
 /** Real owned troops and their ordinary goals, including the approach outside the staging radius. */
 public final class RecruitsLadderTrafficGameTests {
     @GameTest(template = "empty", timeoutTicks = 1400, batch = "ladder_owned_traffic")
-    public static void followersKeepTheApproachAndClimbATallLadder(GameTestHelper helper) {
+    public static void followerApproach(GameTestHelper helper) {
         traffic(helper, 1, false);
     }
 
     @GameTest(template = "empty", timeoutTicks = 1400, batch = "ladder_owned_traffic")
-    public static void formationOrdersKeepTheApproachAndClimbATallLadder(GameTestHelper helper) {
+    public static void formationApproach(GameTestHelper helper) {
         traffic(helper, 3, false);
     }
 
     @GameTest(template = "empty", timeoutTicks = 1400, batch = "ladder_owned_traffic")
-    public static void repeatedMoveOrdersDoNotThrowTroopsOutOfTheQueue(GameTestHelper helper) {
+    public static void repeatedOrdersKeepQueue(GameTestHelper helper) {
         traffic(helper, 0, false);
     }
 
     @GameTest(template = "empty", timeoutTicks = 1400, batch = "ladder_owned_traffic")
-    public static void troopsClimbOntoAThinPlatformWithoutStallingOnTheLadder(GameTestHelper helper) {
+    public static void thinPlatformExit(GameTestHelper helper) {
         traffic(helper, 0, true);
     }
 
     /** Everyone sent to the very spot where the ladder lets off: the line still flows instead of hanging on top. */
     @GameTest(template = "empty", timeoutTicks = 1400, batch = "ladder_owned_traffic")
-    public static void troopsSentToTheLandingItselfDoNotHangOnTheLadder(GameTestHelper helper) {
+    public static void landingAsDestination(GameTestHelper helper) {
         traffic(helper, 0, false, true);
     }
 
     /** Troops told to hold their ground stay there, though an enemy stands on the wall the ladder leads to. */
     @GameTest(template = "empty", timeoutTicks = 500, batch = "ladder_owned_traffic")
-    public static void troopsHoldingTheirGroundDoNotClimbAfterAnEnemyOnTheWall(GameTestHelper helper) {
+    public static void holdGroundAtWall(GameTestHelper helper) {
         GameTestQuiet.keep(helper);
         for (int x = 0; x < 32; x++) for (int z = 0; z < 32; z++)
             helper.setBlock(new BlockPos(x, 0, z), Blocks.STONE);

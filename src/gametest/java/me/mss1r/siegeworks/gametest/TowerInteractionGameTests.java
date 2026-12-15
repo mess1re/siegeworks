@@ -54,7 +54,7 @@ public final class TowerInteractionGameTests {
     }
 
     @GameTest(template = "empty", timeoutTicks = 40)
-    public static void thirdFloorTowerClickControlsTheRampWithoutASeat(GameTestHelper helper) {
+    public static void thirdFloorRampControl(GameTestHelper helper) {
         TestTower test = createTowerAndPlayer(helper, new Vec3(0.0D, THIRD_FLOOR_Y, 0.0D));
         Vec3 unrelatedThirdFloorHit = new Vec3(0.0D, THIRD_FLOOR_Y, -54.0D / 16.0D);
         Vec3 relativeHit = test.tower.collisionTransform().toWorld(unrelatedThirdFloorHit)
@@ -68,7 +68,7 @@ public final class TowerInteractionGameTests {
     }
 
     @GameTest(template = "empty", timeoutTicks = 40)
-    public static void flyingPlayerBesideThirdFloorCannotControlTheRamp(GameTestHelper helper) {
+    public static void airborneRampAccess(GameTestHelper helper) {
         TestTower test = createTowerAndPlayer(helper, new Vec3(6.0D, THIRD_FLOOR_Y, 0.0D));
         test.player.getAbilities().flying = true;
 
@@ -84,7 +84,7 @@ public final class TowerInteractionGameTests {
     }
 
     @GameTest(template = "empty", timeoutTicks = 40)
-    public static void shiftThirdFloorClickCyclesBridgePresetWithoutBoarding(GameTestHelper helper) {
+    public static void sneakingCyclesRampPreset(GameTestHelper helper) {
         TestTower test = createTowerAndPlayer(helper, new Vec3(0.0D, THIRD_FLOOR_Y, 0.0D));
         int initialPreset = test.tower.getBridgePreset();
         test.player.setShiftKeyDown(true);

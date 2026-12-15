@@ -7,7 +7,6 @@ import me.mss1r.siegeworks.gameplay.advancement.SiegeAdvancement;
 import me.mss1r.siegeworks.gameplay.ballistics.ProjectileImpacts;
 import me.mss1r.siegeworks.gameplay.ballistics.ProjectileImpactEffects;
 import me.mss1r.axiomata.ballistics.ProjectileSweep;
-import me.mss1r.siegeworks.gameplay.ballistics.BoltPinningController;
 import me.mss1r.siegeworks.entity.base.SiegeProjectile;
 import me.mss1r.siegeworks.entity.base.AbstractSiegeEntity;
 import me.mss1r.axiomata.ballistics.profile.ProjectilePhysicsProfile;
@@ -119,14 +118,7 @@ public abstract class AbstractBoltProjectile extends SiegeProjectile {
             SynchedEntityData.defineId(AbstractBoltProjectile.class, EntityDataSerializers.INT);
     private ItemStack attachedShield;
 
-    private final BoltPinningController pinning = new BoltPinningController(new BoltPinningController.Host() {
-        @Override public Entity projectile() { return AbstractBoltProjectile.this; }
-        @Override public double pinSearchDistance() { return getPinSearchDistance(); }
-        @Override public int pinDurationTicks() { return getPinDurationTicks(); }
-        @Override public void attach(LivingEntity target, Vec3 impact, Vec3 direction) {
-            attachBoltToTarget(target, impact, direction);
-        }
-    });
+    private final BoltPin pinning = new BoltPin(this);
 
     protected AbstractBoltProjectile(EntityType<? extends AbstractBoltProjectile> entityType, Level level) {
         super(entityType, level);
@@ -467,7 +459,9 @@ public abstract class AbstractBoltProjectile extends SiegeProjectile {
             discard();
             return;
         }
-        if (pinning.tryPin(serverLevel, target, impact, direction)) {
+        Vec3 pinnedImpact = pinning.tryPin(serverLevel, target, impact, direction);
+        if (pinnedImpact != null) {
+            attachBoltToTarget(target, pinnedImpact, direction);
             serverLevel.playSound(null, impact.x, impact.y, impact.z,
                     SoundEvents.ANVIL_LAND, SoundSource.PLAYERS, 0.55F, 1.45F);
             serverLevel.sendParticles(ParticleTypes.CRIT,

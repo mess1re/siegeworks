@@ -7,8 +7,6 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.MoverType;
-import net.minecraft.world.level.Level;
-import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 
 import java.util.ArrayDeque;
@@ -33,12 +31,11 @@ public final class LadderAutomatedTraversal {
     private static final int CLIMBER_TIMEOUT_TICKS = 40;
     private static final double STAGING_ARRIVAL_DISTANCE_SQR = 0.64D;
     private static final int BLOCKED_TIMEOUT_TICKS = 200;
-    private static final double WALK_EXTENSION = 4.0D / 16.0D;
     private static final double GUIDED_BACK_OFFSET = 3.0D / 16.0D;
     private static final double CLIMB_POSE_MIN_VERTICAL_FACTOR = 0.60D;
     private static final double[] SIDE_OFFSETS = {0.0D, -0.9D, 0.9D, -1.8D, 1.8D};
 
-    private final Host host;
+    private final LadderSurface surface;
     private final Map<UUID, Climber> climbers = new LinkedHashMap<>();
     private final Deque<UUID> queue = new ArrayDeque<>();
     private final Set<UUID> activeClimbers = new LinkedHashSet<>();
@@ -46,8 +43,8 @@ public final class LadderAutomatedTraversal {
     private int topExitTick = Integer.MIN_VALUE;
     private Vec3 cachedTopExit;
 
-    public LadderAutomatedTraversal(Host host) {
-        this.host = host;
+    public LadderAutomatedTraversal(LadderSurface surface) {
+        this.surface = surface;
     }
 
     public int activeClimberCount() {
@@ -59,9 +56,9 @@ public final class LadderAutomatedTraversal {
     }
 
     public boolean routeAvailable(LivingEntity climber) {
-        Vec3 lower = ladderPoint(0, climber), upper = ladderPoint(host.ladderLength() + WALK_EXTENSION, climber);
+        Vec3 lower = ladderPoint(0, climber), upper = ladderPoint(surface.ladderLength() + LadderSurface.WALK_EXTENSION, climber);
         Vec3 bottom = LadderTraversalCollision.standing(climber, bottomApproach(), bottomApproach().y - 1.5D);
-        Vec3 top = findTopLanding(host.ladderWorldPoint(host.ladderLength() + WALK_EXTENSION), 0, climber, false);
+        Vec3 top = findTopLanding(surface.ladderWorldPoint(surface.ladderLength() + LadderSurface.WALK_EXTENSION), 0, climber, false);
         return bottom != null && top != null && LadderTraversalCollision.passage(climber, lower, upper)
                 && transitionClear(climber, bottom, lower) && transitionClear(climber, upper, top);
     }
@@ -80,15 +77,15 @@ public final class LadderAutomatedTraversal {
 
     public String describe(UUID uuid) {
         Climber state = climbers.get(uuid);
-        Entity entity = host.level() instanceof ServerLevel serverLevel ? serverLevel.getEntity(uuid) : null;
+        Entity entity = surface.ladder().level() instanceof ServerLevel serverLevel ? serverLevel.getEntity(uuid) : null;
         Vec3 waiting = state == null ? null : waitingCandidate(state.upward, state.stagingIndex);
         Vec3 standing = state == null ? null : waitingPosition(state.upward, state.stagingIndex);
         return state == null ? "not registered" : state.phase + " along=" + state.ladderProgress
                 + " exit=" + state.exit + " leg=" + state.transitionLeg + " blocked=" + state.blockedSince
                 + " returning=" + state.returning + " slot=" + state.stagingIndex
-                + " waitingAt=" + standing + " ownerAlive=" + host.ladder().isAlive()
+                + " waitingAt=" + standing + " ownerAlive=" + surface.ladder().isAlive()
                 + " direct=" + state.directWalk + " ordered=" + state.orderedPosition
-                + " " + LadderTraversalCollision.describeStanding(host.ladder(), waiting, .6, 1.8)
+                + " " + LadderTraversalCollision.describeStanding(surface.ladder(), waiting, .6, 1.8)
                 + (entity instanceof Mob mob ? " speed=" + mob.getSpeed() + " ai=" + !mob.isNoAi()
                 + " ground=" + mob.onGround() + " velocity=" + mob.getDeltaMovement()
                 + " walkable=" + LadderTraversalCollision.walkable(mob, mob.position(), standing == null ? waiting : standing)
@@ -98,19 +95,19 @@ public final class LadderAutomatedTraversal {
     }
 
     public Vec3 bottomApproach() {
-        return host.ladderWorldPoint(0).subtract(host.uphillVector().scale(APPROACH_OFFSET))
+        return surface.ladderWorldPoint(0).subtract(surface.uphillVector().scale(APPROACH_OFFSET))
                 .add(0.0D, 0.05D, 0.0D);
     }
 
     public Vec3 topExit() {
-        if (topExitTick == host.gameTick() && cachedTopExit != null) return cachedTopExit;
-        double localY = host.ladderLength() + WALK_EXTENSION;
-        Vec3 top = host.ladderWorldPoint(localY);
+        if (topExitTick == surface.gameTick() && cachedTopExit != null) return cachedTopExit;
+        double localY = surface.ladderLength() + LadderSurface.WALK_EXTENSION;
+        Vec3 top = surface.ladderWorldPoint(localY);
         Vec3 landing = findTopLanding(top, 0, null, false);
         cachedTopExit = landing == null
-                ? top.add(host.uphillVector().scale(EXIT_OFFSET)).add(0.0D, 0.05D, 0.0D)
+                ? top.add(surface.uphillVector().scale(EXIT_OFFSET)).add(0.0D, 0.05D, 0.0D)
                 : landing;
-        topExitTick = host.gameTick();
+        topExitTick = surface.gameTick();
         return cachedTopExit;
     }
 
@@ -136,11 +133,11 @@ public final class LadderAutomatedTraversal {
             return ClimbResult.FAILED;
         }
         state.ready = state.phase != Phase.WAITING || hasArrived(climber, state);
-        state.lastRequestTick = host.gameTick();
+        state.lastRequestTick = surface.gameTick();
         promote();
 
         if (!activeClimbers.contains(uuid)) {
-            LadderTraversalControl.queue(climber, host.ladder());
+            LadderTraversalControl.queue(climber, surface.ladder());
             moveWaitingClimber(climber, state);
             return ClimbResult.WAITING;
         }
@@ -178,10 +175,10 @@ public final class LadderAutomatedTraversal {
         Iterator<Map.Entry<UUID, Climber>> iterator = climbers.entrySet().iterator();
         while (iterator.hasNext()) {
             Map.Entry<UUID, Climber> entry = iterator.next();
-            Entity entity = host.level() instanceof ServerLevel serverLevel
+            Entity entity = surface.ladder().level() instanceof ServerLevel serverLevel
                     ? serverLevel.getEntity(entry.getKey()) : null;
             if (!(entity instanceof LivingEntity living) || !living.isAlive()
-                    || host.gameTick() - entry.getValue().lastRequestTick > CLIMBER_TIMEOUT_TICKS) {
+                    || surface.gameTick() - entry.getValue().lastRequestTick > CLIMBER_TIMEOUT_TICKS) {
                 iterator.remove();
                 queue.remove(entry.getKey());
                 activeClimbers.remove(entry.getKey());
@@ -192,7 +189,7 @@ public final class LadderAutomatedTraversal {
     }
 
     private boolean canUse(LivingEntity climber) {
-        return host.ready() && climber.isAlive() && climber.level() == host.level();
+        return surface.ready() && climber.isAlive() && climber.level() == surface.ladder().level();
     }
 
     private Climber getOrCreate(LivingEntity climber, boolean upward) {
@@ -207,17 +204,17 @@ public final class LadderAutomatedTraversal {
             Set<Integer> taken = new java.util.HashSet<>();
             for (UUID queued : queue) taken.add(climbers.get(queued).stagingIndex);
             while (taken.contains(slot)) slot++;
-            state = new Climber(upward, sequence++, slot, host.gameTick());
+            state = new Climber(upward, sequence++, slot, surface.gameTick());
             climbers.put(uuid, state);
             queue.addLast(uuid);
             reindexQueue();
         }
-        state.lastRequestTick = host.gameTick();
+        state.lastRequestTick = surface.gameTick();
         return state;
     }
 
     private ClimbResult advanceActive(LivingEntity climber, Climber state) {
-        double end = host.ladderLength() + WALK_EXTENSION;
+        double end = surface.ladderLength() + LadderSurface.WALK_EXTENSION;
         if (state.phase == Phase.ENTERING || state.phase == Phase.REJOINING) {
             Vec3 ladderEntry = ladderPoint(state.ladderProgress, climber);
             if (transition(climber, state, ladderEntry)) {
@@ -280,18 +277,18 @@ public final class LadderAutomatedTraversal {
     }
 
     private Vec3 ladderPoint(double localY, LivingEntity climber) {
-        Vec3 point = host.ladderWorldPoint(localY);
-        double angle = host.leanAngleRadians();
+        Vec3 point = surface.ladderWorldPoint(localY);
+        double angle = surface.leanAngleRadians();
         Vec3 backOffset = Math.abs(Math.cos(angle)) >= CLIMB_POSE_MIN_VERTICAL_FACTOR
-                ? host.uphillVector().scale(Math.max(GUIDED_BACK_OFFSET, climber.getBbWidth() * .5D + .12D))
+                ? surface.uphillVector().scale(Math.max(GUIDED_BACK_OFFSET, climber.getBbWidth() * .5D + .12D))
                 : Vec3.ZERO;
-        return new Vec3(point.x - backOffset.x, host.platformY(localY), point.z - backOffset.z);
+        return new Vec3(point.x - backOffset.x, surface.platformY(localY), point.z - backOffset.z);
     }
 
     private Vec3 findExit(LivingEntity climber, Climber state) {
         if (state.returning != state.upward) {
-            double end = host.ladderLength() + WALK_EXTENSION;
-            Vec3 top = host.ladderWorldPoint(end);
+            double end = surface.ladderLength() + LadderSurface.WALK_EXTENSION;
+            Vec3 top = surface.ladderWorldPoint(end);
             Vec3 landing = findTopLanding(top, state.sequence, climber, true);
             return landing;
         }
@@ -300,7 +297,7 @@ public final class LadderAutomatedTraversal {
 
     private Vec3 findTopLanding(Vec3 top, int preferredSlot, LivingEntity climber,
                                 boolean requireAvailable) {
-        Vec3 uphill = host.uphillVector();
+        Vec3 uphill = surface.uphillVector();
         Vec3 right = new Vec3(-uphill.z, 0.0D, uphill.x);
         for (int offset = 0; offset < SIDE_OFFSETS.length; offset++) {
             double side = SIDE_OFFSETS[Math.floorMod(preferredSlot + offset, SIDE_OFFSETS.length)];
@@ -312,7 +309,7 @@ public final class LadderAutomatedTraversal {
                 // Release at the first full-body landing, not four metres into the wall walk.
                 // The recruit's ordinary order takes over from here; the exit must keep flowing.
                 if (safe != null && (climber == null || transitionClear(climber,
-                        ladderPoint(host.ladderLength() + WALK_EXTENSION, climber), safe))
+                        ladderPoint(surface.ladderLength() + LadderSurface.WALK_EXTENSION, climber), safe))
                         && (!requireAvailable || landingAvailable(safe, climber))) return safe;
             }
         }
@@ -321,7 +318,7 @@ public final class LadderAutomatedTraversal {
 
     private Vec3 findBottomLanding(int preferredSlot, LivingEntity climber) {
         Vec3 base = bottomApproach();
-        Vec3 uphill = host.uphillVector();
+        Vec3 uphill = surface.uphillVector();
         Vec3 right = new Vec3(-uphill.z, 0.0D, uphill.x);
         for (int row = 0; row < 3; row++) {
             for (int offset = 0; offset < SIDE_OFFSETS.length; offset++) {
@@ -341,7 +338,7 @@ public final class LadderAutomatedTraversal {
     }
 
     private Vec3 findSafeStandingPosition(Vec3 candidate, double minimumExitY) {
-        return LadderTraversalCollision.standing(host.ladder(), candidate, minimumExitY, .6D, 1.8D);
+        return LadderTraversalCollision.standing(surface.ladder(), candidate, minimumExitY, .6D, 1.8D);
     }
 
     /**
@@ -376,9 +373,9 @@ public final class LadderAutomatedTraversal {
             return;
         }
         if (state.directTarget == null || state.directTarget.distanceToSqr(waitingPosition) > .01D
-                || host.gameTick() >= state.nextDirectCheck) {
+                || surface.gameTick() >= state.nextDirectCheck) {
             state.directTarget = waitingPosition;
-            state.nextDirectCheck = host.gameTick() + 20;
+            state.nextDirectCheck = surface.gameTick() + 20;
             state.directWalk = climber.distanceToSqr(waitingPosition) <= 8.0D * 8.0D
                     && LadderTraversalCollision.walkable(climber, climber.position(), waitingPosition);
         }
@@ -404,7 +401,7 @@ public final class LadderAutomatedTraversal {
     }
 
     private Vec3 waitingCandidate(boolean upward, int queueIndex) {
-        Vec3 uphill = host.uphillVector();
+        Vec3 uphill = surface.uphillVector();
         Vec3 right = new Vec3(-uphill.z, 0.0D, uphill.x);
         int lane = queueIndex % SIDE_OFFSETS.length;
         int row = queueIndex / SIDE_OFFSETS.length;
@@ -430,7 +427,7 @@ public final class LadderAutomatedTraversal {
     }
 
     private void hold(LivingEntity climber) {
-        LadderTraversalControl.hold(climber, host.ladder());
+        LadderTraversalControl.hold(climber, surface.ladder());
         if (climber instanceof Mob mob) {
             mob.getNavigation().stop();
         }
@@ -457,8 +454,8 @@ public final class LadderAutomatedTraversal {
     }
 
     private ClimbResult blockedResult(LivingEntity climber, Climber state) {
-        if (state.blockedSince < 0) state.blockedSince = host.gameTick();
-        if (host.gameTick() - state.blockedSince < BLOCKED_TIMEOUT_TICKS) return ClimbResult.IN_PROGRESS;
+        if (state.blockedSince < 0) state.blockedSince = surface.gameTick();
+        if (surface.gameTick() - state.blockedSince < BLOCKED_TIMEOUT_TICKS) return ClimbResult.IN_PROGRESS;
         if (!state.returning) {
             // An impassable exit reverses the stream, not just its leader. Otherwise the
             // returning leader would meet its own followers head-on on a one-person ladder.
@@ -471,7 +468,7 @@ public final class LadderAutomatedTraversal {
                 active.exit = null;
                 active.transitionLeg = 0;
                 active.blockedSince = -1;
-                if (host.level() instanceof ServerLevel level && level.getEntity(id) instanceof LivingEntity living)
+                if (surface.ladder().level() instanceof ServerLevel level && level.getEntity(id) instanceof LivingEntity living)
                     active.transitionStart = living.position();
             }
         }
@@ -486,7 +483,7 @@ public final class LadderAutomatedTraversal {
             while (iterator.hasNext()) {
                 UUID uuid = iterator.next();
                 Climber state = climbers.get(uuid);
-                Entity entity = host.level() instanceof ServerLevel serverLevel
+                Entity entity = surface.ladder().level() instanceof ServerLevel serverLevel
                         ? serverLevel.getEntity(uuid) : null;
                 if (state == null || !(entity instanceof LivingEntity living) || !living.isAlive()) {
                     iterator.remove();
@@ -502,7 +499,7 @@ public final class LadderAutomatedTraversal {
                 iterator.remove();
                 activeClimbers.add(uuid);
                 state.phase = Phase.ENTERING;
-                state.ladderProgress = state.upward ? 0 : host.ladderLength() + WALK_EXTENSION;
+                state.ladderProgress = state.upward ? 0 : surface.ladderLength() + LadderSurface.WALK_EXTENSION;
                 state.transitionStart = living.position();
                 state.transitionLeg = 0;
                 promotedAny = true;
@@ -537,7 +534,7 @@ public final class LadderAutomatedTraversal {
     }
 
     private boolean canEnter(Climber candidate, LivingEntity living) {
-        double end = host.ladderLength() + WALK_EXTENSION;
+        double end = surface.ladderLength() + LadderSurface.WALK_EXTENSION;
         for (UUID uuid : activeClimbers) {
             Climber active = climbers.get(uuid);
             if (active == null) {
@@ -558,42 +555,22 @@ public final class LadderAutomatedTraversal {
     }
 
     private double bodyGap(LivingEntity candidate, UUID otherId) {
-        Entity other = host.level() instanceof ServerLevel level ? level.getEntity(otherId) : null;
+        Entity other = surface.ladder().level() instanceof ServerLevel level ? level.getEntity(otherId) : null;
         double height = Math.max(candidate.getBbHeight(), other == null ? 0 : other.getBbHeight());
         double width = Math.max(candidate.getBbWidth(), other == null ? 0 : other.getBbWidth());
-        double angle = host.leanAngleRadians();
+        double angle = surface.leanAngleRadians();
         return Math.max(CLIMBER_GAP, Math.min(height / Math.max(.001, Math.abs(Math.cos(angle))),
                 width / Math.max(.001, Math.abs(Math.sin(angle)))) + .15D);
     }
 
     private void finish(UUID uuid) {
-        if (host.level() instanceof ServerLevel level) {
+        if (surface.ladder().level() instanceof ServerLevel level) {
             Entity entity = level.getEntity(uuid);
             if (entity != null) LadderTraversalControl.release(entity);
         }
         climbers.remove(uuid);
         activeClimbers.remove(uuid);
         promote();
-    }
-
-    public interface Host {
-        Entity ladder();
-
-        Level level();
-
-        int gameTick();
-
-        boolean ready();
-
-        double ladderLength();
-
-        double leanAngleRadians();
-
-        Vec3 ladderWorldPoint(double localY);
-
-        double platformY(double localY);
-
-        Vec3 uphillVector();
     }
 
     private enum Phase {

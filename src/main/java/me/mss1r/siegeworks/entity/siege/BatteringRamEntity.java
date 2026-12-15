@@ -138,7 +138,7 @@ public class BatteringRamEntity extends AbstractSiegeEntity implements GeoEntity
 
     @Override
     protected void playAttackSound(ServerLevel serverLevel) {
-        playSoundToNearbyPlayers(serverLevel, getAttackSound(), getSoundProfile().attack().range(),
+        audio.playNearby(serverLevel, getAttackSound(), getSoundProfile().attack().range(),
                 1.8F, 0.92F, 0.04F);
     }
 
@@ -207,7 +207,7 @@ public class BatteringRamEntity extends AbstractSiegeEntity implements GeoEntity
         }
 
         if (getPassengers().isEmpty() && !canBeginAttack() && player.isShiftKeyDown()) {
-            return showCooldownProgress(player);
+            return loading.showCooldown(player);
         }
 
         return InteractionResult.PASS;
@@ -262,7 +262,7 @@ public class BatteringRamEntity extends AbstractSiegeEntity implements GeoEntity
         animationTick++;
         setAttackAnimationTick(animationTick >= ATTACK_ANIMATION_TICKS ? -1 : animationTick);
         if (animationTick == RAM_RELEASE_SOUND_TICK) {
-            playSoundToNearbyPlayers(serverLevel, SiegeworksSounds.RAM_RELEASE.get(), 24.0D, 1.0F);
+            audio.playNearby(serverLevel, SiegeworksSounds.RAM_RELEASE.get(), 24.0D, 1.0F);
         }
         if (animationTick >= ATTACK_IMPACT_TICK && !hasAttackHappened()) {
             performAttack(serverLevel);

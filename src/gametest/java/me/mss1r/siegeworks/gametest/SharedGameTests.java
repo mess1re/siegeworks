@@ -19,7 +19,6 @@ public final class SharedGameTests {
             new Suite(FirearmGameTests.class, "siegeworks_firearms"),
             new Suite(CastingGameTests.class, "siegeworks_stone_ammunition"),
             new Suite(StoneAmmunitionGameTests.class, "siegeworks_stone_ammunition"),
-            new Suite(SiegeImpactBalanceGameTests.class, "siegeworks_impact_balance"),
             new Suite(BoltBalanceGameTests.class, BoltBalanceGameTests.NAMESPACE),
             new Suite(ShotFlightGameTests.class, "siegeworks"),
             new Suite(PhysicalImpactGameTests.class, PhysicalImpactGameTests.NAMESPACE),

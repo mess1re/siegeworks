@@ -320,7 +320,6 @@ val portableScenarios = objects.sourceDirectorySet("portableScenarios", "Shared 
     include("**/StructureCollisionGameTests.java")
     include("**/TrebuchetCollisionGameTests.java")
     include("**/SiegeGameTestPlayers.java")
-    include("**/SiegeImpactBalanceGameTests.java")
     include("**/BoltBalanceGameTests.java")
     include("**/ShotFlightGameTests.java")
     include("**/PhysicalImpactGameTests.java")

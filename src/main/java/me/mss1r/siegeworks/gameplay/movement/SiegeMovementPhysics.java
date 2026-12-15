@@ -51,7 +51,6 @@ public final class SiegeMovementPhysics {
         }
     }
 
-    /** Whether turning would swing a hitched animal into a wall. */
     private static boolean mountsStrike(AbstractSiegeEntity siege, Vec3 shift) {
         for (AbstractHorse mount : siege.getTowingMounts()) {
             AABB standing = mount.getBoundingBox().deflate(MOUNT_CLEARANCE);
@@ -64,11 +63,8 @@ public final class SiegeMovementPhysics {
         return false;
     }
 
-    /**
-     * Stops a towed engine where its hitched animals hit a wall. Animals ride the engine, so its own collision ignores
-     * them. Each animal is placed on the ground and may only move where it fits or out of a block it's stuck in;
-     * against a wall the team slides along it.
-     */
+    // Vanilla moves the vehicle without checking its passengers. Try sliding along either wall
+    // if there's no room for the whole team to move diagonally.
     static Vec3 clampForMounts(AbstractSiegeEntity siege, Vec3 travel) {
         Vec3 flat = new Vec3(travel.x, 0.0D, travel.z);
         for (AbstractHorse mount : siege.getTowingMounts()) {
@@ -93,7 +89,6 @@ public final class SiegeMovementPhysics {
         return new Vec3(flat.x, travel.y, flat.z);
     }
 
-    /** Fraction of a step an animal can take before colliding. */
     private static double furthestShare(MountCollisionProbe probe, Vec3 seat, double startingIntrusion, Vec3 way, double rise) {
         if (way.horizontalDistanceSqr() < 1.0E-12D) {
             return 0.0D;
@@ -114,12 +109,11 @@ public final class SiegeMovementPhysics {
         return low;
     }
 
-    /** Seat position of a hitched animal for the engine's current pose, offset by the given shift. */
     private static Vec3 mountSeat(AbstractSiegeEntity siege, Entity mount, Vec3 shift) {
         return siege.position().add(shift).add(SiegePassengerPhysics.rotatedSeatOffset(siege, mount));
     }
 
-    /** A snapshot for one animal's turn or translation, including all binary-search and sliding probes. */
+    // Reuse the block scan for the whole search. The next move needs a fresh scan.
     private static final class MountCollisionProbe {
         private final AbstractSiegeEntity siege;
         private final Entity mount;
@@ -128,12 +122,7 @@ public final class SiegeMovementPhysics {
         private MountCollisionProbe(AbstractSiegeEntity siege, Entity mount, Vec3 seat, Vec3 travel) {
             this.siege = siege;
             this.mount = mount;
-            double halfWidth = mount.getBbWidth() * 0.5D;
-            AABB region = new AABB(seat.x - halfWidth, seat.y, seat.z - halfWidth,
-                    seat.x + halfWidth, seat.y + mount.getBbHeight(), seat.z + halfWidth)
-                    .expandTowards(travel).inflate(0.0D, siege.geometryStepHeight(), 0.0D)
-                    .minmax(mount.getBoundingBox());
-            blocks = SiegePassengerPhysics.mountBlockParts(mount, region);
+            blocks = SiegePassengerPhysics.mountBlockParts(siege, mount, seat, travel);
         }
 
         private AABB boxAt(Vec3 seat) {
@@ -163,76 +152,75 @@ public final class SiegeMovementPhysics {
                 pose.x() + shift.x, pose.y(), pose.z() + shift.z, pose.yawDegrees());
     }
 
-    public static void updateSiegeVelocity(AbstractSiegeEntity abstractSiegeEntity) {
-        Entity passenger = abstractSiegeEntity.getMovementControllerPassenger();
+    public static void updateSiegeVelocity(AbstractSiegeEntity siege) {
+        Entity passenger = siege.getMovementControllerPassenger();
         Entity operator = null;
         Player controller = null;
 
         if (passenger != null) {
-            if (passenger instanceof Player player && abstractSiegeEntity.shouldPassengerControlMovement(passenger)) {
+            if (passenger instanceof Player player && siege.shouldPassengerControlMovement(passenger)) {
                 operator = player;
                 controller = player;
             } else if (passenger.getFirstPassenger() != null && passenger.getFirstPassenger() instanceof Player passengerRider
-                    && abstractSiegeEntity.shouldPassengerControlMovement(passenger)) {
+                    && siege.shouldPassengerControlMovement(passenger)) {
                 operator = passenger;
                 controller = passengerRider;
             } else if (passenger instanceof LivingEntity
-                    && abstractSiegeEntity.shouldPassengerControlMovement(passenger)) {
+                    && siege.shouldPassengerControlMovement(passenger)) {
                 operator = passenger;
             }
         }
 
         float forwardInput = 0.0F;
         float steeringInput = 0.0F;
-        boolean debugAutoDriving = operator == null && abstractSiegeEntity.isDebugAutoDriving();
+        boolean debugAutoDriving = operator == null && siege.isDebugAutoDriving();
         if (operator != null) {
             if (controller != null) {
-                forwardInput = resolveForwardInput(abstractSiegeEntity, controller);
-                steeringInput = resolveSteeringInput(abstractSiegeEntity, controller);
+                forwardInput = resolveForwardInput(siege, controller);
+                steeringInput = resolveSteeringInput(siege, controller);
             } else {
-                forwardInput = abstractSiegeEntity.getMovementInputForward();
-                steeringInput = abstractSiegeEntity.getMovementInputSteering();
+                forwardInput = siege.getMovementInputForward();
+                steeringInput = siege.getMovementInputSteering();
             }
         } else if (debugAutoDriving) {
             forwardInput = 1.0F;
         } else {
-            abstractSiegeEntity.setMovementInput(0.0F, 0.0F);
+            siege.setMovementInput(0.0F, 0.0F);
         }
 
         double maximumSpeed = 0.0D;
         if (debugAutoDriving) {
-            maximumSpeed = abstractSiegeEntity.getDebugAutoDriveVelocity();
+            maximumSpeed = siege.getDebugAutoDriveVelocity();
         } else if (operator != null) {
-            maximumSpeed = abstractSiegeEntity.getVelocity(operator);
+            maximumSpeed = siege.getVelocity(operator);
         }
         double targetSpeed = maximumSpeed * forwardInput;
         if (targetSpeed < 0.0D) {
-            targetSpeed *= abstractSiegeEntity.getReverseSpeedMultiplier();
+            targetSpeed *= siege.getReverseSpeedMultiplier();
         }
 
-        double currentSpeed = abstractSiegeEntity.getCurrentDriveSpeed();
-        CargoWagonEntity drawnWagon = abstractSiegeEntity instanceof CargoWagonEntity wagon && wagon.isTowed() ? wagon : null;
+        double currentSpeed = siege.getCurrentDriveSpeed();
+        CargoWagonEntity drawnWagon = siege instanceof CargoWagonEntity wagon && wagon.isTowed() ? wagon : null;
         boolean braking = drawnWagon != null && targetSpeed * currentSpeed < 0;
         if (braking) targetSpeed = 0;
-        double speedStep = abstractSiegeEntity.getDriveDeceleration(operator);
+        double speedStep = siege.getDriveDeceleration(operator);
         if (braking) speedStep *= 2;
         if (Math.abs(forwardInput) > 0.01F && !braking) {
             if (debugAutoDriving) {
-                speedStep = abstractSiegeEntity.getDebugAutoDriveAcceleration();
+                speedStep = siege.getDebugAutoDriveAcceleration();
             } else if (operator != null) {
-                speedStep = abstractSiegeEntity.getDriveAcceleration(operator);
+                speedStep = siege.getDriveAcceleration(operator);
             }
         }
-        // Slowing down doesn't need a draft team: the engine always coasts to a stop.
         boolean slowing = Math.abs(targetSpeed) < Math.abs(currentSpeed) || targetSpeed * currentSpeed < 0.0D;
         if (slowing && drawnWagon == null) {
-            speedStep = Math.max(speedStep, abstractSiegeEntity.getRollingDeceleration());
+            speedStep = Math.max(speedStep, siege.getRollingDeceleration());
         }
         currentSpeed = approach(currentSpeed, targetSpeed, speedStep);
         if (Math.abs(currentSpeed) < 1.0E-5D) {
             currentSpeed = 0.0D;
         }
-        abstractSiegeEntity.setCurrentDriveSpeed(currentSpeed);
+        siege.setCurrentDriveSpeed(currentSpeed);
 
         if (drawnWagon != null) {
             moveDrawnWagon(drawnWagon, currentSpeed, steeringInput, operator);
@@ -240,18 +228,18 @@ public final class SiegeMovementPhysics {
         }
 
         boolean moving = Math.abs(currentSpeed) > 1.0E-5D;
-        boolean pivoting = !moving && abstractSiegeEntity.canPivotInPlace(operator);
+        boolean pivoting = !moving && siege.canPivotInPlace(operator);
         float steeringSpeed = 0.0F;
         if (operator != null && moving) {
             steeringSpeed = scaleSteeringForTravel(
-                    abstractSiegeEntity.getSteeringSpeedDegrees(operator), currentSpeed,
-                    maximumSpeed, abstractSiegeEntity.getReverseSpeedMultiplier());
+                    siege.getSteeringSpeedDegrees(operator), currentSpeed,
+                    maximumSpeed, siege.getReverseSpeedMultiplier());
         } else if (operator != null && pivoting) {
-            steeringSpeed = abstractSiegeEntity.getPivotSteeringSpeedDegrees(operator);
+            steeringSpeed = siege.getPivotSteeringSpeedDegrees(operator);
         }
-        abstractSiegeEntity.setCurrentSteeringSpeed(steeringSpeed);
+        siege.setCurrentSteeringSpeed(steeringSpeed);
 
-        if (abstractSiegeEntity instanceof AbstractFieldGunEntity gun && gun.isTowed()) {
+        if (siege instanceof AbstractFieldGunEntity gun && gun.isTowed()) {
             Vec3 before = gun.position();
             Vec3 heading = calculateMovementVector(1, gun.getVisualRotationYInDegrees());
             moveAlongHeading(gun, heading.scale(currentSpeed));
@@ -262,37 +250,36 @@ public final class SiegeMovementPhysics {
             }
             return;
         }
-        OptionalDouble driverYaw = controller != null ? abstractSiegeEntity.freshDriverYaw() : OptionalDouble.empty();
+        OptionalDouble driverYaw = controller != null ? siege.freshDriverYaw() : OptionalDouble.empty();
         if (driverYaw.isPresent() && (moving || pivoting) && steeringSpeed > 0.0F) {
             // Turn toward the client's reported yaw at steering speed, with extra margin to catch up after a late
             // packet.
-            float yawDelta = Mth.wrapDegrees((float) driverYaw.getAsDouble() - abstractSiegeEntity.getYRot());
+            float yawDelta = Mth.wrapDegrees((float) driverYaw.getAsDouble() - siege.getYRot());
             float limit = steeringSpeed * DRIVER_YAW_CATCH_UP;
             if (Math.abs(yawDelta) > 1.0E-3F) {
-                turnAboutPivot(abstractSiegeEntity, Mth.clamp(yawDelta, -limit, limit), false);
+                turnAboutPivot(siege, Mth.clamp(yawDelta, -limit, limit), false);
             }
         } else if (Math.abs(steeringInput) > 0.01F && (moving || pivoting) && operator != null) {
             float travelDirection = moving && currentSpeed < 0.0D ? -1.0F : 1.0F;
             float yawDelta = -steeringInput * steeringSpeed * travelDirection;
-            turnAboutPivot(abstractSiegeEntity, yawDelta, false);
+            turnAboutPivot(siege, yawDelta, false);
         }
 
-        moveAlongHeading(abstractSiegeEntity, calculateMovementVector(currentSpeed, abstractSiegeEntity.getVisualRotationYInDegrees()));
+        moveAlongHeading(siege, calculateMovementVector(currentSpeed, siege.getVisualRotationYInDegrees()));
     }
 
-    private static void moveAlongHeading(AbstractSiegeEntity abstractSiegeEntity, Vec3 horizontalVelocity) {
-        Vec3 velocity = abstractSiegeEntity.getDeltaMovement();
+    private static void moveAlongHeading(AbstractSiegeEntity siege, Vec3 horizontalVelocity) {
+        Vec3 velocity = siege.getDeltaMovement();
 
-        // A cached onGround flag is not support: after leaving a ledge it remains
-        // true until a downward move asks the collision solver again.
+        // onGround stays true after rolling off a ledge until we try moving down.
         double verticalVelocity = velocity.y - 0.08D;
 
         Vec3 newVelocity = new Vec3(horizontalVelocity.x, verticalVelocity, horizontalVelocity.z);
-        Vec3 travel = clampForMounts(abstractSiegeEntity,
-                SiegeTerrainCollision.clampMovement(abstractSiegeEntity, newVelocity));
+        Vec3 travel = clampForMounts(siege,
+                SiegeTerrainCollision.clampMovement(siege, newVelocity));
 
-        abstractSiegeEntity.setDeltaMovement(travel);
-        abstractSiegeEntity.move(MoverType.SELF, travel);
+        siege.setDeltaMovement(travel);
+        siege.move(MoverType.SELF, travel);
     }
 
     private static void moveDrawnWagon(CargoWagonEntity wagon, double horseStep, float reins, Entity driver) {
@@ -354,66 +341,57 @@ public final class SiegeMovementPhysics {
         return (float) (Math.max(0.0F, maximumTurnDegrees) * speedFraction);
     }
 
-    /** Ticks after steering stops before the client's engine yaw is eased toward the server's. */
     private static final int STEERING_SETTLE_TICKS = 10;
-    /**
-     * Fraction of the remaining yaw difference closed per tick after that: a degree or two over half a second, without
-     * a jolt.
-     */
     private static final float STEERING_CORRECTION_SHARE = 0.15F;
     private static final float LEAST_STEERING_CORRECTION = 0.05F;
-    /** How much faster than steering the server may turn to catch up with a late yaw. */
     private static final float DRIVER_YAW_CATCH_UP = 1.5F;
-    /** How far into a hitched animal's box the ground may reach. */
     private static final double MOUNT_CLEARANCE = 1.0E-3D;
-    /** Bisection steps used to find how far a team can move before an animal hits a wall. */
     private static final int MOUNT_SEARCH_STEPS = 10;
 
-    public static void updateClientSteering(AbstractSiegeEntity abstractSiegeEntity) {
-        float steeringInput = abstractSiegeEntity.getMovementInputSteering();
-        double currentSpeed = abstractSiegeEntity.getCurrentDriveSpeed();
-        float steeringSpeed = abstractSiegeEntity.getCurrentSteeringSpeed();
-        Entity operator = abstractSiegeEntity.getMovementControllerPassenger();
+    public static void updateClientSteering(AbstractSiegeEntity siege) {
+        float steeringInput = siege.getMovementInputSteering();
+        double currentSpeed = siege.getCurrentDriveSpeed();
+        float steeringSpeed = siege.getCurrentSteeringSpeed();
+        Entity operator = siege.getMovementControllerPassenger();
 
         boolean moving = Math.abs(currentSpeed) > 1.0E-5D;
-        boolean pivoting = !moving && abstractSiegeEntity.canPivotInPlace(operator);
+        boolean pivoting = !moving && siege.canPivotInPlace(operator);
         if (Math.abs(steeringInput) > 0.01F && (moving || pivoting) && steeringSpeed > 0.0F) {
             float travelDirection = moving && currentSpeed < 0.0D ? -1.0F : 1.0F;
             float yawDelta = -steeringInput * steeringSpeed * travelDirection;
-            turnAboutPivot(abstractSiegeEntity, yawDelta, true);
-            abstractSiegeEntity.setClientSteeringIdleTicks(0);
+            turnAboutPivot(siege, yawDelta, true);
+            siege.setClientSteeringIdleTicks(0);
             return;
         }
 
-        // The server applies the same steering a round trip later; correcting toward it before it catches up would
-        // swing the engine back.
-        int idle = abstractSiegeEntity.getClientSteeringIdleTicks() + 1;
-        abstractSiegeEntity.setClientSteeringIdleTicks(idle);
+        // Give the server time to echo the last turn or the client steers back.
+        int idle = siege.getClientSteeringIdleTicks() + 1;
+        siege.setClientSteeringIdleTicks(idle);
         if (idle <= STEERING_SETTLE_TICKS) {
             return;
         }
-        float yawDelta = Mth.wrapDegrees(abstractSiegeEntity.getTrackedYaw() - abstractSiegeEntity.getYRot());
+        float yawDelta = Mth.wrapDegrees(siege.getTrackedYaw() - siege.getYRot());
         if (Math.abs(yawDelta) < LEAST_STEERING_CORRECTION) {
             return;
         }
         // Rotate about the steering pivot, or the engine slides sideways on its wheels.
-        turnAboutPivot(abstractSiegeEntity, yawDelta * STEERING_CORRECTION_SHARE, true);
+        turnAboutPivot(siege, yawDelta * STEERING_CORRECTION_SHARE, true);
     }
 
-    private static float resolveForwardInput(AbstractSiegeEntity abstractSiegeEntity, Player player) {
+    private static float resolveForwardInput(AbstractSiegeEntity siege, Player player) {
         float vanillaInput = Mth.clamp(player.zza, -1.0F, 1.0F);
         if (Math.abs(vanillaInput) > 0.01F) {
             return vanillaInput;
         }
-        return abstractSiegeEntity.getMovementInputForward();
+        return siege.getMovementInputForward();
     }
 
-    private static float resolveSteeringInput(AbstractSiegeEntity abstractSiegeEntity, Player player) {
+    private static float resolveSteeringInput(AbstractSiegeEntity siege, Player player) {
         float vanillaInput = Mth.clamp(player.xxa, -1.0F, 1.0F);
         if (Math.abs(vanillaInput) > 0.01F) {
             return vanillaInput;
         }
-        return abstractSiegeEntity.getMovementInputSteering();
+        return siege.getMovementInputSteering();
     }
 
     private static double approach(double current, double target, double step) {
@@ -429,18 +407,5 @@ public final class SiegeMovementPhysics {
         double x = -Math.sin(yawRad) * forward;
         double z = Math.cos(yawRad) * forward;
         return new Vec3(x, 0, z);
-    }
-
-    public static void updateWheelRotation(AbstractSiegeEntity abstractSiegeEntity) {
-        abstractSiegeEntity.updateDifferentialWheelRotation();
-        double directionalDistance = abstractSiegeEntity.level().isClientSide
-                ? abstractSiegeEntity.updateDriveAnimationAndGetForwardDistance()
-                : abstractSiegeEntity.updateVisualTravelAndGetForwardDistance();
-        abstractSiegeEntity.wheelRotation += (float) (-directionalDistance * 72);
-        abstractSiegeEntity.wheelRotation %= 360f;
-
-        if (abstractSiegeEntity.wheelRotation < 0) {
-            abstractSiegeEntity.wheelRotation += 360f;
-        }
     }
 }

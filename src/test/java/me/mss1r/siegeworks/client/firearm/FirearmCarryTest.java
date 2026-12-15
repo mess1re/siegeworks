@@ -7,7 +7,7 @@ import java.util.Map;
 import static org.junit.jupiter.api.Assertions.*;
 
 class FirearmCarryTest {
-    @Test void switchingWeaponsNeverBlendsTheirDifferentScales() {
+    @Test void scaleOnWeaponSwap() {
         net.minecraft.SharedConstants.tryDetectVersion();
         net.minecraft.server.Bootstrap.bootStrap();
         var playback = new FirearmAnimation.Playback();
@@ -23,7 +23,7 @@ class FirearmCarryTest {
         assertTrue(playback.previous.isEmpty(), "resuming after another item must not replay an old pose");
     }
 
-    @Test void walkingKeepsBothToolsRigidlyAttachedToTheirHands() {
+    @Test void walkingGrip() {
         var source = Map.of("right_arm", part(-5,22,0,1), "left_arm", part(5,22,0,1),
                 "weapon", part(-6,13,2,.7F), "ramrod", part(6,13,-6,1));
         for (float phase = 0; phase < 6.3F; phase += .2F) {

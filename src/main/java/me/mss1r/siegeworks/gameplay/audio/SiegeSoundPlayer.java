@@ -1,6 +1,7 @@
 package me.mss1r.siegeworks.gameplay.audio;
 
 import me.mss1r.siegeworks.entity.base.AbstractSiegeEntity;
+import me.mss1r.siegeworks.registry.SiegeworksSounds;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.protocol.game.ClientboundSoundPacket;
 import net.minecraft.network.protocol.game.ClientboundStopSoundPacket;
@@ -12,7 +13,7 @@ import net.minecraft.world.phys.Vec3;
 
 import java.util.Random;
 
-public final class SiegeAudioController {
+public final class SiegeSoundPlayer {
     private static final double MOVEMENT_EPSILON = 1.0E-3D;
     private static final double FULL_VOLUME_RADIUS = 8.0D;
 
@@ -24,8 +25,18 @@ public final class SiegeAudioController {
     private int movementTicks;
     private int stationaryTicks;
 
-    public SiegeAudioController(AbstractSiegeEntity siege) {
+    public SiegeSoundPlayer(AbstractSiegeEntity siege) {
         this.siege = siege;
+    }
+
+    public void playDamage(ServerLevel serverLevel, boolean destroyed) {
+        if (destroyed) {
+            playNearby(serverLevel, SiegeworksSounds.SIEGE_ENGINE_DAMAGE.get(),
+                    45.0D, 1.45F, 0.78F, 0.05F);
+            return;
+        }
+        playNearby(serverLevel, SiegeworksSounds.SIEGE_ENGINE_DAMAGE.get(),
+                26.0D, 0.42F, 1.06F, 0.08F);
     }
 
     public void tickMovement(ServerLevel level, int maximumIntervalTicks) {

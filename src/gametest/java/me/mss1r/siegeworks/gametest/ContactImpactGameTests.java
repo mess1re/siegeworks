@@ -28,7 +28,7 @@ import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 @PrefixGameTestTemplate(false)
 public final class ContactImpactGameTests {
     @GameTest(template = "empty")
-    public static void neighbouringBlocksShareRatherThanMultiplyEnergy(GameTestHelper helper) {
+    public static void sharedContactEnergy(GameTestHelper helper) {
         var level = helper.getLevel();
         BlockPos center = helper.absolutePos(new BlockPos(8, 8, 8));
         BlockState stone = Blocks.STONE.defaultBlockState();
@@ -48,7 +48,7 @@ public final class ContactImpactGameTests {
     }
 
     @GameTest(template = "empty")
-    public static void emptyContactCannotDamageNearbyOrDisconnectedBlocks(GameTestHelper helper) {
+    public static void emptyContact(GameTestHelper helper) {
         var level = helper.getLevel();
         BlockPos center = helper.absolutePos(new BlockPos(8, 8, 8));
         BlockPos beside = center.offset(1, 0, 0);
@@ -79,8 +79,10 @@ public final class ContactImpactGameTests {
         helper.assertTrue(StructuralDamageSystem.progress(level, woodPos, wood)
                         > StructuralDamageSystem.progress(level, stonePos, stone),
                 "Wood resisted a blunt strike better than stone");
-        helper.assertTrue(Math.abs(BatteringRamEntity.strikeSpeed() - 3.375D) < 0.01D,
-                "Swing speed is not measured from the animation in metres per second");
+        // Last linear segment of the ram bone in battering_ram.animation.json.
+        double animationSpeed = (7.0 / 16.0) / (3.5 - 3.3333);
+        helper.assertTrue(Math.abs(BatteringRamEntity.strikeSpeed() - animationSpeed) < 0.01D,
+                "Ram speed differs from its animation: " + BatteringRamEntity.strikeSpeed());
         helper.succeed();
     }
 
@@ -108,7 +110,7 @@ public final class ContactImpactGameTests {
     }
 
     @GameTest(template = "empty")
-    public static void wheelRecoilDoesNotReplaceTheTravelRotation(GameTestHelper helper) {
+    public static void recoilKeepsWheelRotation(GameTestHelper helper) {
         var level = helper.getLevel();
         var ram = SiegeworksEntities.BATTERING_RAM_ENTITY.get().create(level);
         ram.setPos(Vec3.atCenterOf(helper.absolutePos(new BlockPos(8, 8, 8))));

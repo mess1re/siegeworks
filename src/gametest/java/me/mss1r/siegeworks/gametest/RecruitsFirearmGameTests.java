@@ -3,7 +3,6 @@ package me.mss1r.siegeworks.gametest;
 import com.talhanation.recruits.entities.RecruitEntity;
 import com.talhanation.recruits.entities.AbstractRecruitEntity;
 import com.talhanation.recruits.entities.ai.RecruitMeleeAttackGoal;
-import me.mss1r.siegeworks.gameplay.firearm.FirearmActions;
 import me.mss1r.siegeworks.gameplay.firearm.FirearmLoad;
 import me.mss1r.siegeworks.gameplay.firearm.FirearmStack;
 import me.mss1r.siegeworks.integration.recruits.RecruitsFirearmGoal;
@@ -71,7 +70,7 @@ public final class RecruitsFirearmGameTests {
     }
 
     @GameTest(template = "empty", timeoutTicks = 115)
-    public static void moveOrderCancelsLoadingWithoutLosingOrDuplicatingSupplies(GameTestHelper helper) {
+    public static void movementCancelsLoading(GameTestHelper helper) {
         TestRecruit recruit = recruit(helper, new BlockPos(2, 2, 2), UUID.randomUUID());
         ItemStack weapon = new ItemStack(SiegeworksItems.HAND_CANNON.get());
         ItemStack shield = new ItemStack(Items.SHIELD);
@@ -166,7 +165,7 @@ public final class RecruitsFirearmGameTests {
     }
 
     @GameTest(template = "empty", timeoutTicks = 30)
-    public static void savedLoadingSwapRestoresExistingStacksAfterReload(GameTestHelper helper) {
+    public static void savedLoadoutRestoration(GameTestHelper helper) {
         TestRecruit recruit = recruit(helper, new BlockPos(2, 2, 2), UUID.randomUUID());
         recruit.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(SiegeworksItems.HAND_CANNON.get()));
         recruit.setItemInHand(InteractionHand.OFF_HAND, new ItemStack(Items.SHIELD));

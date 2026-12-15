@@ -27,7 +27,7 @@ class ProjectileFlightSoundControllerTest {
         verifyNoInteractions(level);
     }
 
-    @Test void unloadedProjectileIsRetiredWithoutRepeatedLookups() {
+    @Test void unloadStopsTracking() {
         var level = mock(ClientLevel.class);
         var client = mock(Minecraft.class);
         client.level = level;
@@ -45,7 +45,7 @@ class ProjectileFlightSoundControllerTest {
         verifyNoInteractions(level);
     }
 
-    @Test void worldSwitchAndDisconnectDropOldCandidates() {
+    @Test void worldChangeClearsTracking() {
         var oldLevel = mock(ClientLevel.class);
         var client = mock(Minecraft.class);
         client.level = oldLevel;

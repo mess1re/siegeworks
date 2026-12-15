@@ -34,7 +34,7 @@ public final class UpgradeSaveGameTests {
     public static final String ITEM_MIGRATION_NAMESPACE = Siegeworks.MOD_ID + "_migrations";
 
     @GameTest(template = "empty", templateNamespace = ITEM_MIGRATION_NAMESPACE)
-    public static void renamedSingijeonStacksKeepTheirCountAndData(GameTestHelper helper) {
+    public static void renamedStackData(GameTestHelper helper) {
         Map<String, Item> renamed = Map.of(
                 "singijeon", SiegeworksItems.SO_SINGIJEON.get(),
                 "explosive_singijeon", SiegeworksItems.JUNG_SINGIJEON.get(),
@@ -71,7 +71,7 @@ public final class UpgradeSaveGameTests {
     }
 
     @GameTest(template = "empty", templateNamespace = ITEM_MIGRATION_NAMESPACE)
-    public static void oldSingijeonIdsAreAliasesNotDuplicateItems(GameTestHelper helper) {
+    public static void legacyItemAliases(GameTestHelper helper) {
         Map<String, Item> renamed = Map.of(
                 "singijeon", SiegeworksItems.SO_SINGIJEON.get(),
                 "explosive_singijeon", SiegeworksItems.JUNG_SINGIJEON.get(),
@@ -112,7 +112,7 @@ public final class UpgradeSaveGameTests {
     }
 
     @GameTest(template = "empty", templateNamespace = ITEM_MIGRATION_NAMESPACE)
-    public static void catapultBlueprintsAndSitesReadAsTheOnager(GameTestHelper helper) {
+    public static void legacyCatapultBlueprint(GameTestHelper helper) {
         String old = Siegeworks.MOD_ID + ":catapult";
         String onager = Siegeworks.MOD_ID + ":onager";
         helper.assertTrue(BlueprintDefinitions.canonicalId(old).equals(onager),
@@ -132,7 +132,7 @@ public final class UpgradeSaveGameTests {
     }
 
     @GameTest(template = "empty")
-    public static void beta5DeploymentOwnerDoesNotBecomeTheRecruitOperator(GameTestHelper helper) {
+    public static void legacyDeploymentOwnership(GameTestHelper helper) {
         var ballista = SiegeworksEntities.ARCBALLISTA_ENTITY.get().create(helper.getLevel());
         helper.assertTrue(ballista != null, "No ballista for the upgrade test");
         UUID owner = UUID.randomUUID();
@@ -151,7 +151,7 @@ public final class UpgradeSaveGameTests {
     }
 
     @GameTest(template = "empty")
-    public static void oldEmbeddedBoltKeepsItsStateAndStoredDamage(GameTestHelper helper) {
+    public static void savedBoltState(GameTestHelper helper) {
         var bolt = SiegeworksEntities.TOWER_CROSSBOW_BOLT_PROJECTILE.get().create(helper.getLevel());
         helper.assertTrue(bolt != null, "No bolt for the upgrade test");
         CompoundTag old = new CompoundTag();

@@ -53,7 +53,7 @@ public final class LadderPlayerClimbGameTests {
 
     /** The ladder's top rests on the face of a wall taller than it: the player stays on its upper rungs. */
     @GameTest(template = "empty", timeoutTicks = SETTLE_TICKS + CLIMB_TICKS + 20)
-    public static void aPlayerHoldsOnWhereTheLadderTouchesATallerWall(GameTestHelper helper) {
+    public static void tallWallContact(GameTestHelper helper) {
         climb(helper, 9, 1, 4.5D, (p, wallTop, wallFace, best, fell) -> {
             helper.assertTrue(fell < 0 && p.getY() > best - 1.0D,
                     "The player was let go where the ladder touches the wall: best "
