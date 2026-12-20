@@ -1,18 +1,10 @@
-/**
- * Fails the build when a screen button, a map row or a message names a translation that does not
- * exist in every language file.
- *
- * <p>Keys are plain strings: the compiler is content with a name nobody ever wrote a translation
- * for, and the only thing that noticed was a player reading the raw key off a button. That is a
- * poor last line of defence for something arithmetic can check in a second.
- */
 val checkTranslationKeys by tasks.registering {
     group = "verification"
-    description = "Checks that every translation key the code uses exists in every language."
+    description = "Checks UI and message keys against the English and Russian translations."
 
-    // From the root of the repository: the shared sources live there, while this project is one
-    // version's build directory and holds nothing but what stonecutter generates into it.
-    val sources = fileTree(rootProject.file("src/main/java")) { include("**/*.java") }
+    val sources = fileTree(rootProject.file("src")) {
+        include("main/java/**/*.java", "rts/java/**/*.java")
+    }
     val languages = fileTree(rootProject.file("src/main/resources/assets/${project.property("mod.id")}/lang")) {
         include("*.json")
     }
@@ -26,9 +18,6 @@ val checkTranslationKeys by tasks.registering {
     val id = project.property("mod.id") as String
 
     doLast {
-        if (languageFiles.isEmpty()) {
-            return@doLast
-        }
         val declaredPattern = Regex("\"([^\"\\\\]+)\"\\s*:")
         val declared = languageFiles.associate { file ->
             file.name to declaredPattern.findAll(file.readText())
@@ -63,9 +52,19 @@ val checkTranslationKeys by tasks.registering {
             (key.startsWith("gui.$id.") || key.startsWith("message.$id.") ||
                 key.startsWith("siege.")) && !key.endsWith(".")
         }
-        val missing = ours.flatMap { key ->
-            declared.filterValues { !it.contains(key) }.keys.map { language -> "$key ($language)" }
+        // Community translations can lag behind a release. Minecraft falls back to en_us.
+        val required = setOf("en_us.json", "ru_ru.json")
+        val missing = required.flatMap { language ->
+            val keys = declared[language] ?: throw GradleException("Missing language file: $language")
+            (ours - keys).map { key -> "$key ($language)" }
         }.sorted()
+        for ((language, keys) in declared) {
+            if (language in required) continue
+            val fallback = ours - keys
+            if (fallback.isNotEmpty()) {
+                logger.warn("$language uses English for: ${fallback.sorted().joinToString()}")
+            }
+        }
         if (missing.isNotEmpty()) {
             throw GradleException(
                 "Translation keys with no translation:" + System.lineSeparator() + "  " +
