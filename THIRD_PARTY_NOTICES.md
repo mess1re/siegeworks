@@ -50,7 +50,7 @@ The handheld firearm sounds use these CC0 recordings:
 
 - `Musket Shot.wav` by mlsulli, trimmed and compressed for the shot:
   https://freesound.org/people/mlsulli/sounds/234869/
-- `SAND POUR.wav` by nicoproson, excerpted and faded for pouring powder:
+- `SAND POUR.wav` by nicoproson, excerpted and faded for pouring and priming (firearm_powder, firearm_prime):
   https://freesound.org/people/nicoproson/sounds/627070/
 
 These edits use the publicly available high-quality MP3 previews, converted to
@@ -95,3 +95,14 @@ Studios and is governed by the Minecraft EULA and Usage Guidelines:
 
 - https://www.minecraft.net/eula
 - https://www.minecraft.net/usage-guidelines
+
+## Flask and arquebus sounds (CC0)
+
+- jriches1, [Ram rod slide out](https://freesound.org/people/jriches1/sounds/817931/) (ramrod_draw, trimmed, filtered and slowed)
+- jriches1, [Ram rod slide in](https://freesound.org/people/jriches1/sounds/817930/) (ramrod_stow, trimmed, filtered and slowed)
+- RSSC, https://freesound.org/people/RSSC/sounds/838151/ (flask_open, flask_close)
+- BMacZero, https://freesound.org/people/BMacZero/sounds/96148/ (arquebus_wheel, arquebus_spin)
+- BMacZero, https://freesound.org/people/BMacZero/sounds/96149/ (arquebus_click, lock_lift, lock_lower)
+- SoundsForHim, https://freesound.org/people/SoundsForHim/sounds/412865/ (pan_slide, pan_close, lock_lift, lock_lower, edited and pitched)
+
+Trimmed and converted to mono Ogg Vorbis. https://creativecommons.org/publicdomain/zero/1.0/

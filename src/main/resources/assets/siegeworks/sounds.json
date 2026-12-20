@@ -289,6 +289,96 @@
       "siegeworks:firearm_fire"
     ]
   },
+  "flask_open": {
+    "subtitle": "sounds.siegeworks.flask_open",
+    "sounds": [
+      "siegeworks:flask_open"
+    ]
+  },
+  "flask_close": {
+    "subtitle": "sounds.siegeworks.flask_close",
+    "sounds": [
+      "siegeworks:flask_close"
+    ]
+  },
+  "arquebus_wheel": {
+    "subtitle": "sounds.siegeworks.arquebus_wheel",
+    "sounds": [
+      "siegeworks:arquebus_wheel"
+    ]
+  },
+  "arquebus_spin": {
+    "subtitle": "sounds.siegeworks.arquebus_wheel",
+    "sounds": [
+      "siegeworks:arquebus_spin"
+    ]
+  },
+  "firearm_ball": {
+    "subtitle": "sounds.siegeworks.firearm_ball",
+    "sounds": [
+      "siegeworks:firearm_ball"
+    ]
+  },
+  "pan_close": {
+    "subtitle": "sounds.siegeworks.pan_slide",
+    "sounds": [
+      "siegeworks:pan_close"
+    ]
+  },
+  "pan_slide": {
+    "subtitle": "sounds.siegeworks.pan_slide",
+    "sounds": [
+      "siegeworks:pan_slide"
+    ]
+  },
+  "firearm_prime": {
+    "subtitle": "sounds.siegeworks.firearm_prime",
+    "sounds": [
+      "siegeworks:firearm_prime"
+    ]
+  },
+  "ramrod_draw": {
+    "subtitle": "sounds.siegeworks.ramrod_slide",
+    "sounds": [
+      "siegeworks:ramrod_draw"
+    ]
+  },
+  "ramrod_stow": {
+    "subtitle": "sounds.siegeworks.ramrod_slide",
+    "sounds": [
+      "siegeworks:ramrod_stow"
+    ]
+  },
+  "ramrod_slide": {
+    "subtitle": "sounds.siegeworks.ramrod_slide",
+    "sounds": [
+      "siegeworks:ramrod_slide"
+    ]
+  },
+  "ramrod_tap": {
+    "subtitle": "sounds.siegeworks.ramrod_tap",
+    "sounds": [
+      "siegeworks:ramrod_tap"
+    ]
+  },
+  "lock_lift": {
+    "subtitle": "sounds.siegeworks.arquebus_click",
+    "sounds": [
+      "siegeworks:lock_lift"
+    ]
+  },
+  "lock_lower": {
+    "subtitle": "sounds.siegeworks.arquebus_click",
+    "sounds": [
+      "siegeworks:lock_lower"
+    ]
+  },
+  "arquebus_click": {
+    "subtitle": "sounds.siegeworks.arquebus_click",
+    "sounds": [
+      "siegeworks:arquebus_click"
+    ]
+  },
   "firearm_powder": {
     "subtitle": "sounds.siegeworks.firearm_powder",
     "sounds": [
