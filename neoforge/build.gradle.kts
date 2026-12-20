@@ -124,9 +124,15 @@ dependencies {
     } else {
         modImplementation("com.github.mess1re.axiomata:$mcVersion-neoforge:${project.property("deps.axiomata")}")
     }
-    modCompileOnly("com.github.mess1re.recruits:neoforge-$mcVersion:${project.property("deps.recruits_port")}")
-    if (providers.gradleProperty("enable_recruits_compat_runtime").orNull?.toBoolean() == true) {
-        modRuntimeOnly("com.github.mess1re.recruits:neoforge-$mcVersion:${project.property("deps.recruits_port")}")
+    val recruits = "maven.modrinth:villager-recruits:${project.property("deps.recruits")}"
+    val rts = "com.github.mess1re.recruitsrtscommand:$mcVersion-neoforge:${project.property("deps.rts_command")}"
+    modCompileOnly(recruits)
+    modCompileOnly(rts)
+    if (providers.gradleProperty("enable_recruits_compat_runtime").orNull.toBoolean()) {
+        modRuntimeOnly(recruits)
+        if (providers.gradleProperty("enable_rts_compat_runtime").orNull.toBoolean()) {
+            modRuntimeOnly(rts)
+        }
     }
     common(project(path = commonPath, configuration = "namedElements")) { isTransitive = false }
     shadowBundle(project(path = commonPath, configuration = "transformProductionNeoForge"))
@@ -134,7 +140,10 @@ dependencies {
 }
 
 java {
-    sourceSets.main { java.srcDir(rootProject.file("src/epicfight/java")) }
+    sourceSets.main {
+        java.srcDir(rootProject.file("src/epicfight/java"))
+        java.srcDir(rootProject.file("src/rts/java"))
+    }
     withSourcesJar()
     toolchain.languageVersion.set(JavaLanguageVersion.of(21))
 }
@@ -148,6 +157,7 @@ tasks.named<ProcessResources>("processResources") {
     val props = mapOf(
         "axiomata_version" to project.property("deps.axiomata_mod"),
         "geckolib_version" to project.property("deps.geckolib"),
+        "rts_command_range" to project.property("deps.rts_command_range"),
         "recruits_range" to project.property("deps.recruits_range"),
         "epicfight_range" to project.property("deps.epicfight_range"),
         "mod_id" to modId,
@@ -258,6 +268,7 @@ val commonSets = commonProject.extensions.getByType<SourceSetContainer>()
 val gametest = sets.create("gametest")
 gametest.java.setSrcDirs(commonSets.getByName("gametest").java.srcDirs)
 gametest.java.srcDir(rootProject.file("neoforge/src/gametest/java"))
+gametest.java.srcDir(rootProject.file("src/rts/gametest/java"))
 gametest.resources.setSrcDirs(commonSets.getByName("gametest").resources.srcDirs)
 gametest.compileClasspath += sets.getByName("main").compileClasspath + sets.getByName("main").output
 gametest.runtimeClasspath += sets.getByName("main").runtimeClasspath + sets.getByName("main").output

@@ -15,6 +15,7 @@ import me.mss1r.siegeworks.integration.recruits.RecruitsCompat;
 import me.mss1r.siegeworks.integration.recruits.RecruitsOrderChecks;
 import me.mss1r.siegeworks.platform.MinecraftVersionCompat;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
@@ -123,13 +124,12 @@ final class RtsMapObjects {
     }
 
     private static MapIcon iconFor(AbstractSiegeEntity siege) {
-        ResourceLocation key = net.minecraftforge.registries.ForgeRegistries.ENTITY_TYPES
-                .getKey(siege.getType());
+        ResourceLocation key = BuiltInRegistries.ENTITY_TYPE.getKey(siege.getType());
         if (key == null) return MapIcon.item(fallbackItem(), MACHINE_ICON_SCALE);
 
         ResourceLocation spawner = MinecraftVersionCompat.id(
                 key.getNamespace(), key.getPath() + "_spawner");
-        return net.minecraftforge.registries.ForgeRegistries.ITEMS.containsKey(spawner)
+        return BuiltInRegistries.ITEM.containsKey(spawner)
                 ? MapIcon.item(spawner, MACHINE_ICON_SCALE)
                 : MapIcon.item(fallbackItem(), MACHINE_ICON_SCALE);
     }

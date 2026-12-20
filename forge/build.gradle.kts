@@ -139,13 +139,15 @@ dependencies {
     } else {
         modImplementation("com.github.mess1re.axiomata:$mcVersion-forge:${project.property("deps.axiomata")}")
     }
-    modCompileOnly("maven.modrinth:villager-recruits:${project.property("deps.recruits")}")
-    if (providers.gradleProperty("enable_recruits_compat_runtime").orNull?.toBoolean() == true) {
-        modRuntimeOnly("maven.modrinth:villager-recruits:${project.property("deps.recruits")}")
-    }
-    modCompileOnly("com.github.mess1re:recruitsrtscommand:${project.property("deps.rts_command")}")
-    if (providers.gradleProperty("enable_rts_compat_runtime").orNull?.toBoolean() == true) {
-        modRuntimeOnly("com.github.mess1re:recruitsrtscommand:${project.property("deps.rts_command")}")
+    val recruits = "maven.modrinth:villager-recruits:${project.property("deps.recruits")}"
+    val rts = "com.github.mess1re.recruitsrtscommand:$mcVersion-forge:${project.property("deps.rts_command")}"
+    modCompileOnly(recruits)
+    modCompileOnly(rts)
+    if (providers.gradleProperty("enable_recruits_compat_runtime").orNull.toBoolean()) {
+        modRuntimeOnly(recruits)
+        if (providers.gradleProperty("enable_rts_compat_runtime").orNull.toBoolean()) {
+            modRuntimeOnly(rts)
+        }
     }
     common(project(path = commonPath, configuration = "namedElements")) { isTransitive = false }
     shadowBundle(project(path = commonPath, configuration = "transformProductionForge"))
@@ -153,7 +155,10 @@ dependencies {
 }
 
 java {
-    sourceSets.main { java.srcDir(rootProject.file("src/epicfight/java")) }
+    sourceSets.main {
+        java.srcDir(rootProject.file("src/epicfight/java"))
+        java.srcDir(rootProject.file("src/rts/java"))
+    }
     withSourcesJar()
     toolchain.languageVersion.set(JavaLanguageVersion.of(17))
 }
@@ -279,6 +284,7 @@ val commonSets = commonProject.extensions.getByType<SourceSetContainer>()
 val gametest = sets.create("gametest")
 gametest.java.setSrcDirs(commonSets.getByName("gametest").java.srcDirs)
 gametest.java.srcDir(rootProject.file("forge/src/gametest/java"))
+gametest.java.srcDir(rootProject.file("src/rts/gametest/java"))
 gametest.resources.setSrcDirs(commonSets.getByName("gametest").resources.srcDirs)
 gametest.compileClasspath += sets.getByName("main").compileClasspath + sets.getByName("main").output
 gametest.runtimeClasspath += sets.getByName("main").runtimeClasspath + sets.getByName("main").output

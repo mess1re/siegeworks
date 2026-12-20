@@ -8,6 +8,7 @@ import me.mss1r.siegeworks.config.MigratingServerConfigSpec;
 import me.mss1r.siegeworks.event.NativeMantletProtectionEvents;
 import me.mss1r.siegeworks.registry.IdMigrations;
 import me.mss1r.siegeworks.integration.recruits.NativeRecruitsEvents;
+import me.mss1r.siegeworks.integration.rts.RtsCompat;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.fml.ModContainer;
 import net.neoforged.fml.common.Mod;
@@ -26,6 +27,9 @@ public final class SiegeworksBootstrap {
         }
         if (Platform.isModLoaded("recruits")) {
             NativeRecruitsEvents.register(modBus);
+        }
+        if (Platform.isModLoaded("recruitsrtscommand")) {
+            RtsCompat.register();
         }
     }
 

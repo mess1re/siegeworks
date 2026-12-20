@@ -1,10 +1,12 @@
 package me.mss1r.siegeworks.integration.rts;
 
 import com.talhanation.recruits.entities.AbstractRecruitEntity;
+import com.talhanation.recruits.entities.IStrategicFire;
 import me.mss1r.recruitsrtscommand.api.FireZoneShape;
 import me.mss1r.recruitsrtscommand.api.MapOrderListener;
 import me.mss1r.recruitsrtscommand.api.RecruitsRTSCommandApi;
 import me.mss1r.siegeworks.integration.recruits.RecruitsCompat;
+import me.mss1r.siegeworks.item.FirearmItem;
 import net.minecraft.server.level.ServerPlayer;
 
 import java.util.ArrayList;
@@ -18,6 +20,12 @@ final class RtsFireZones {
 
     static void register() {
         RecruitsRTSCommandApi.registerOrderListener(new MapOrderListener() {
+            @Override
+            public AreaFire areaFireFor(AbstractRecruitEntity recruit) {
+                return recruit instanceof IStrategicFire && recruit.getMainHandItem().getItem() instanceof FirearmItem
+                        ? AreaFire.RECRUIT : AreaFire.NONE;
+            }
+
             @Override
             public void areaFireOrdered(ServerPlayer commander, List<UUID> members,
                                         MapOrderListener.MapFireZone zone) {
