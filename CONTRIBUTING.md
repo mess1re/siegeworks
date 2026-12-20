@@ -1,115 +1,88 @@
-# Contributing
+# Contributing to Siegeworks
 
-## Source layout
+Pull requests are welcome. For fixes you tested in-game, include the steps to
+reproduce the bug and the Minecraft version and loader you tested on.
 
-Stonecutter selects Minecraft 1.20.1 or 1.21.1; Architectury connects the shared code to each loader.
+## Code style and project layout
 
-- `src/main` contains shared gameplay, rendering and resources, with Stonecutter conditions for Minecraft API differences.
-- `forge/src/main` contains Forge 1.20.1 entry points and adapters.
-- `neoforge/src/main` contains NeoForge 1.21.1 entry points and adapters.
-- `fabric/src/main` contains Fabric entry points and adapters for both versions.
-- `src/gametest` contains shared runtime scenarios. Loader test entry points and event adapters live in `forge/src/gametest`, `neoforge/src/gametest` and `fabric/src/testmod`.
+Use four spaces and explicit imports. Keep formatting changes local to the code you touch.
 
-Generated sources under `versions/` and each loader's `versions/` directory are build output.
+When changing weapon balance, check the [data definitions](src/main/resources/data/siegeworks/definitions)
+first. For example, the [culverin](src/main/resources/data/siegeworks/definitions/siege_engines/culverin.json)
+sets muzzle velocity and accuracy. The [cannonball](src/main/resources/data/siegeworks/definitions/projectile_physics/cannon_ball.json)
+sets mass, material and armor penetration. Changes to the ball affect every gun that fires it.
 
-Forge-only integrations stay out of targets where their dependencies do not exist.
+## Cross-version changes
 
-## Optional integrations
+Stonecutter keeps 1.21.1 active in Git. Edit the shared files under `src` and keep
+version guards around the Minecraft calls that differ. The commented-out 1.20.1
+branches are still compiled for that target.
 
-Code that references an optional mod belongs in its integration package and must only be initialized after checking that the mod is loaded.
+For loader-specific calls from shared code, check
+[`SiegePlatform`](src/main/java/me/mss1r/siegeworks/platform/SiegePlatform.java)
+first. Each `@ExpectPlatform` method needs a matching `SiegePlatformImpl` method
+on the loaders that compile it.
 
-The NeoForge and Fabric Recruits dependency is the [multiloader port](https://github.com/mess1re/recruits/tree/stonecutter-multiloader)
-at the revision in `stonecutter.properties.toml`, fetched from JitPack as
-`com.github.mess1re.recruits:neoforge-1.21.1:<revision>`. JitPack builds `forge-1.20.1`, `fabric-1.20.1`
-and `fabric-1.21.1` from the same revision too.
+Keep references to optional mods inside their integration packages. A reference in
+a shared method signature can load a missing class before the mod check runs.
 
-This revision is a build/test API baseline, not a runtime fork requirement. Integration checks
-for `modId=recruits`; Recruits is not included in Siegeworks jars. Crew and firing checks use `siegeworks_recruits`; owned troop traffic uses
-`siegeworks_ladder_regression`. Legacy integration checks also use `siegeworks` and `siegeworks_ladder`. These need `-Penable_recruits_compat_runtime=true`.
+## Testing
 
-## Mechanics, configuration and data
+Run `sh gradlew build` with JDK 21 to build all four targets. Gradle uses a Java 17
+toolchain for 1.20.1. To test local Axiomata changes, pass `-Paxiomata.localDir=/path/to/jars`
+to Gradle. Use the directory containing all four Axiomata jars. The shared code
+compiles against the Fabric jar even when you only run Forge or NeoForge.
 
-- Engine and projectile combat values belong in data definitions.
-- Server pacing and policy belong in the server config.
-- Loading order, controls, aiming constraints and animation events remain code when they define the mechanic itself.
-
-Do not duplicate a value in code when it already comes from a data definition or server config.
-
-## Verification
-
-Collision, terrain movement, deployment, ladders, siege-tower ramps and projectile behavior have deterministic tests or GameTests. Changes in those areas should update the relevant coverage rather than rely only on a manual client check.
-
-To exercise owned Recruits following move, follow and formation orders through ladders:
+GameTests run separately from `build`. Use `-PgameTestFilter=class.method` to select
+shared tests by a case-insensitive name fragment.
 
 ```sh
-./gradlew :forge:1.20.1:runGameTestServer :neoforge:1.21.1:runGameTestServer -PgameTestNamespaces=siegeworks_ladder_regression -Penable_recruits_compat_runtime=true
+sh gradlew :forge:1.20.1:runGameTestServer :neoforge:1.21.1:runGameTestServer
+sh gradlew :fabric:1.20.1:runGameTest :fabric:1.21.1:runGameTest -Penable_recruits_compat_runtime=false
 ```
 
-These scenarios use the ordinary AI and check health, supported landings, route ownership, prolonged stalls and preservation of the original orders.
-
-The regression namespace also exercises owned troops following their commander, formation orders, repeated point orders,
-and a fifteen-metre ladder leading to a thin suspended platform. It checks ownership of the distant approach, unexpected
-route loss and prolonged stalls, rather than only eventual arrival. For a live reproduction, use
-`-Pdebug.recruits=true` with `runClient`, or `/siegeworks debug recruits true` in the world. Ladder traces are opt-in and
-limited to one report per troop per second, with route phase, progress, blockage, destination and navigation ownership.
-
-To check the Forge RTS map bridge through its registered order listeners and map-object actions:
+Fabric's standalone GameTest server skips the startup hooks that Recruits needs.
+Use `runLifecycleTest` for crew and ladder tests on Fabric. On Forge and NeoForge,
+pass the same namespaces to `runGameTestServer`.
 
 ```sh
-./gradlew :forge:1.20.1:runGameTestServer -PgameTestNamespaces=siegeworks_rts_regression -Penable_recruits_compat_runtime=true -Penable_rts_compat_runtime=true
+sh gradlew :fabric:1.21.1:runLifecycleTest -PgameTestNamespaces=siegeworks_recruits,siegeworks_ladder_regression
 ```
 
-### Working with unpublished Axiomata changes
+Keep troop traffic and config migration tests in separate runs from projectile tests.
+Troops can intercept shots, and migration fixtures change movement settings.
 
-When SW needs Axiomata changes that are not published yet, build the matching Axiomata checkout
-first and point local SW builds at its collected jars. This override is available on every loader; it neither bundles Axiomata
-nor changes the published dependency pin:
+<details>
+<summary>RTS orders and config migration</summary>
+
+The map tests need both Recruits and RTS Command enabled. The development runs
+include both by default on Forge and NeoForge.
 
 ```sh
-./gradlew :neoforge:1.21.1:buildAndCollect -Paxiomata.localDir=/absolute/path/axiomata/build/libs/0.1.0-beta.9
-./gradlew :forge:1.20.1:buildAndCollect -Paxiomata.localDir=/absolute/path/axiomata/build/libs/0.1.0-beta.9
-./gradlew :fabric:1.20.1:buildAndCollect :fabric:1.21.1:buildAndCollect -Paxiomata.localDir=/absolute/path/axiomata/build/libs/0.1.0-beta.9
+sh gradlew :forge:1.20.1:runGameTestServer :neoforge:1.21.1:runGameTestServer \
+  -PgameTestNamespaces=siegeworks_rts_regression
 ```
 
-Use the same property for `runClient`, native `runGameTestServer` and Fabric `runGameTest`.
-
-Fabric's standalone GameTest server does not run the ordinary server-start lifecycle used by Recruits.
-Run the shared core scenarios there with Recruits disabled; use a normal client or dedicated server
-for Recruits integration checks:
+To test config values before Forge or NeoForge corrects them, use the migration init script.
 
 ```sh
-./gradlew :fabric:1.20.1:runGameTest :fabric:1.21.1:runGameTest -Penable_recruits_compat_runtime=false
+sh gradlew :forge:1.20.1:runGameTestServer :neoforge:1.21.1:runGameTestServer \
+  -I scripts/config-migration-tests.init.gradle \
+  -PgameTestNamespaces=siegeworks_config,siegeworks_config_upgrade \
+  -Penable_recruits_compat_runtime=false -Penable_rts_compat_runtime=false
 ```
 
-The default dependency pin resolves all four Axiomata targets from JitPack; the local override is optional.
+On Fabric, run `runLifecycleTest` without a namespace override for migration tests.
+Add `-Ptest.globalServerConfigs=false` to exercise per-world configs.
 
-Shared scenarios use vanilla GameTest annotations and are registered by `SharedGameTests` through each loader's
-entry point. Fabric compiles those sources directly; no loader rewrites test Java source.
-`-PgameTestFilter=class.method` selects shared tests by a case-insensitive name fragment for isolated reproductions.
-Run core physics, config migration and active troop traffic in separate servers. Migration fixtures deliberately change movement settings, and projectile scenarios must not share a world with troop traffic.
-
-To check migration through the native loaders, including values loaded before config correction:
-
-```sh
-./gradlew :forge:1.20.1:runGameTestServer :neoforge:1.21.1:runGameTestServer -I scripts/config-migration-tests.init.gradle -PgameTestNamespaces=siegeworks_config,siegeworks_config_upgrade -Penable_recruits_compat_runtime=false -Penable_rts_compat_runtime=false
-```
-
-On Fabric, `runLifecycleTest` runs the same scenarios on an ordinary dedicated server and checks the result
-before returning. Its disposable world is under `build/lifecycle-server`. Forge Config API Port defaults to global
-server configs; repeat with `-Ptest.globalServerConfigs=false` to exercise per-world configs:
-
-```sh
-./gradlew :fabric:1.20.1:runLifecycleTest :fabric:1.21.1:runLifecycleTest -Penable_recruits_compat_runtime=false
-./gradlew :fabric:1.20.1:runLifecycleTest :fabric:1.21.1:runLifecycleTest -Penable_recruits_compat_runtime=true -PgameTestNamespaces=siegeworks_recruits,siegeworks_ladder_regression
-```
-
-`remapTestmodJar` produces a separate Fabric test mod for checking the same scenarios against production jars.
-The distributed Siegeworks jars do not contain these tests.
+</details>
 
 ## Assets
 
-Third-party assets need a traceable source and license entry in `THIRD_PARTY_NOTICES.md`.
-
-Engine models live in `src/main/blockbench/models`. After changing one in Blockbench, export the geo file with
-GeckoLib and the construction markup with Axiomata's Build Sections plugin (**File → Export → Construction Markup**)
+Edit engine models in [Blockbench](src/main/blockbench/models). Export the GeckoLib
+model to [geo](src/main/resources/assets/siegeworks/geo). If you change the geometry
+or stage assignments, use **File &rarr; Export &rarr; Construction Markup** with
+[Axiomata's Build Sections plugin](https://github.com/mess1re/axiomata/tree/0.1.0-beta.11/tools/blockbench)
 to `src/main/resources/data/siegeworks/construction/<model>.json`.
+
+For third-party assets, record the source and license in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).

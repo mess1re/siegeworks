@@ -93,9 +93,9 @@ A three-floor tower with internal ladders, a controllable drawbridge and places 
 
 [Villager Recruits](https://modrinth.com/mod/villager-recruits) can build, supply, repair, dismantle and operate siege engines. Siege commands are available in the regular Recruits command menu: select one or more squads, open the siege category and choose a machine type operated by those squads.
 
-The integration supports Forge 1.20.1 and NeoForge 1.21.1 with a compatible Recruits build. The NeoForge integration is developed against the [multiloader port](https://github.com/mess1re/recruits/tree/stonecutter-multiloader).
+Use the official Villager Recruits 1.15.2 release on Forge 1.20.1 and NeoForge 1.21.1. On Fabric, use the [multiloader port](https://github.com/mess1re/recruits/tree/stonecutter-multiloader).
 
-On Forge 1.20.1, [Recruits RTS Command](https://www.curseforge.com/minecraft/mc-mods/recruits-rts-command) adds control from the tactical map, including movement orders and fire zones.
+On Forge and NeoForge, [Recruits RTS Command](https://www.curseforge.com/minecraft/mc-mods/recruits-rts-command) 0.1.0-beta.4 or newer adds movement orders and fire zones to the tactical map.
 
 ## Required dependencies
 

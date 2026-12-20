@@ -2,27 +2,47 @@
 
 ## 0.1.0-beta.12
 
+Requires [Axiomata 0.1.0-beta.11](https://github.com/mess1re/axiomata/releases/tag/0.1.0-beta.11). See [Updating](https://github.com/mess1re/siegeworks/wiki/Updating) for existing worlds and data packs.
+
 ### Added
 
-- Field guns, the naval cannon and Mons Meg use iron for the cannon and wood for the carriage. The ram has separate iron fittings.
-- Data packs can define reusable materials in `definitions/materials` and assign them in `definitions/entity_materials`. Exact entity IDs take precedence over tags. The selected rule can override individual collision groups. Existing inline materials still work.
-- Added `SiegeEvents.PROJECTILE_IMPACT` for resolved hits and `SiegeEvents.RICOCHET` for deflections.
-- Cannonballs and both heavy bolts can ricochet off blocks, machine parts, shields and armor. Embedded shots stay put. Material profiles accept `ricochetSurface` (auto, wood, stone, metal, soft or none). Data packs can change eligible entity types with `siegeworks:ricocheting` and override surfaces with the block tags `siegeworks:ricochet/stone`, `wood`, `metal`, `soft` and `siegeworks:no_ricochet`.
-- Server integrations can decide block damage, resolve sides by player UUID and track placement, firing, capture and destruction.
-- Disable new deployments with `rules.enabledEngines.<id>` or specific blueprints with Axiomata's `construction.disabledBlueprints`.
-- Fresh configs use `RESPECT_PROTECTION` for `rules.terrain.blockDamage`. Existing settings are preserved.
-- Naval cannon and cargo wagon with their own construction blueprints. The wagon carries supplies or a compatible siege engine.
-- Hitch models and towing behavior for wagons and siege engines.
-- Load limits that deal damage to overloaded siege engines.
-- Villager Recruits can load and fire hand cannons and arquebuses using supplies from their inventory.
-- Heavy impacts push nearby creatures, with optional Visceral and Sable ragdoll reactions.
+- French translation by [FireWolff273](https://github.com/FireWolff273) ([#6](https://github.com/mess1re/siegeworks/issues/6)).
+- [Powder flasks and a wheellock spanner](https://github.com/mess1re/siegeworks/wiki/Handheld-Firearms).
+- Ramrod storage on the arquebus.
+- Ricochets for cannonballs and heavy bolts.
+- Load limits and overload damage for siege engines.
+- Villager Recruits can use firearms, refill powder flasks and follow strategic fire orders.
+- RTS map orders on NeoForge 1.21.1. Both Forge and NeoForge now require RTS Command 0.1.0-beta.4 or newer for map orders.
+- Optional dynamic lighting for gunfire, rockets and fuses with LambDynamicLights or Sodium Dynamic Lights.
+- Optional knockdowns from heavy impacts with Visceral or Sable Ragdolls.
+- Client and server options to hide structural cracks through Axiomata ([#5](https://github.com/mess1re/siegeworks/issues/5)).
+- Per-engine deployment switches and a blueprint blacklist.
+- Data pack support for materials on individual machine parts.
+- API for protection, alliances, siege events and projectile impacts ([#8](https://github.com/mess1re/siegeworks/issues/8)).
+
+### Changed
+
+- The arquebus now uses a wheellock instead of a lit match.
+- The Hand Cannon and Arquebus now require a powder flask.
+- Reworked firearm models, loading animations and sounds.
+- Reworked shield blocking and projectile penetration ([#9](https://github.com/mess1re/siegeworks/issues/9)).
+- Reworked muzzle smoke, hwacha volleys, impact dust, debris and ricochet effects.
+- Heavy impacts now push nearby creatures.
+- Reduced the size of the battering ram.
+- Updated draft harnesses and towing.
+- Redesigned the drawing table and the Siege Engineer's Manual.
+- Updated item textures and the drawing table model.
+- New server configs default to `RESPECT_PROTECTION` for block damage.
+- Improved performance when moving and towing siege engines.
 
 ### Fixed
 
-- Fixed a startup crash in the stuck-bolt layer when a model has no root part, as seen with Mahou Tsukai ([#4](https://github.com/mess1re/siegeworks/issues/4)).
-- Fixed the Return command crash and recruit pathfinding with the official NeoForge port.
-- Hitched animals now retain their walking animations with Sable installed.
-- Siegeworks advancements now load correctly on Minecraft 1.21.1.
+- Startup crash with models that lack a root part ([#4](https://github.com/mess1re/siegeworks/issues/4)).
+- Incorrect crafting recipe categories ([#7](https://github.com/mess1re/siegeworks/issues/7)).
+- Return command crash and recruit pathfinding on NeoForge.
+- Recruits getting stuck while boarding, climbing ladders or following march orders.
+- Missing walking animations for hitched animals with Sable installed.
+- Siegeworks advancements failing to load on Minecraft 1.21.1.
 
 ## 0.1.0-beta.11
 
