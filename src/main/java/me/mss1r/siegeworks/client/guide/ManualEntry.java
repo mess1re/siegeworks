@@ -41,10 +41,11 @@ enum ManualEntry {
 
     FIREARM_CRAFT(Chapter.FIREARMS, "firearm_craft"),
     FIREARM_TOOLS(Chapter.FIREARMS, "firearm_tools", "siegeworks:firearm_lock", "siegeworks:firearm_ramrod"),
+    POWDER_FLASK(Chapter.FIREARMS, "powder_flask", "siegeworks:powder_flask_copper"),
     FIREARM_LOAD(Chapter.FIREARMS, "firearm_load"),
     HAND_CANNON(Chapter.FIREARMS, "hand_cannon"),
     ARQUEBUS(Chapter.FIREARMS, "arquebus"),
-    MATCH(Chapter.FIREARMS, "match"),
+    SPANNER(Chapter.FIREARMS, "spanner", "siegeworks:wheellock_spanner"),
 
     TOWING(Chapter.SERVICE, "towing"),
     MAINTENANCE(Chapter.SERVICE, "maintenance"),

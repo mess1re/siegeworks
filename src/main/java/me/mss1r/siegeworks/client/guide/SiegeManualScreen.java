@@ -25,6 +25,7 @@ import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.ClickEvent;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.Util;
 import net.minecraft.util.Mth;
 import net.minecraft.util.FormattedCharSequence;
 import net.minecraft.world.item.ItemStack;
@@ -34,7 +35,6 @@ import org.lwjgl.glfw.GLFW;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Optional;
 
 import static me.mss1r.siegeworks.client.guide.ManualEntry.*;
 
@@ -42,6 +42,7 @@ public final class SiegeManualScreen extends Screen {
     private static final ResourceLocation NAVIGATION = art("gui/siege_manual_navigation.png");
     private static final String WIKI_URL = "https://github.com/mess1re/siegeworks/wiki";
     private static final ResourceLocation CONTROLS = art("gui/siege_manual_controls.png");
+    private static final ResourceLocation TABS = art("gui/siege_manual_tabs.png");
     private static final ResourceLocation PAPER = art("gui/siege_manual.png");
     private static final ResourceLocation CULVERIN_DRAWING = art("blueprint/culverin.png");
     private static final ResourceLocation COLORS = MinecraftVersionCompat.id("siegeworks", "gui/siege_manual.properties");
@@ -55,15 +56,21 @@ public final class SiegeManualScreen extends Screen {
 
     private ManualEntry page = lastPage;
     private Chapter chapter = lastChapter;
+    private Chapter displayedChapter = lastChapter;
+    private Chapter previousChapter = lastChapter;
+    private long ribbonStart;
     private Layout layout;
     private TowerGuidePreview tower;
     private record Place(ManualEntry page, Chapter chapter, int leaf) {}
     private final java.util.ArrayDeque<Place> history = new java.util.ArrayDeque<>();
     private final GuideEngineModels models = new GuideEngineModels();
     private final GuideModelPreview modelPreview = new GuideModelPreview();
-    private final Map<String, Optional<GuideRecipe>> recipes = new HashMap<>();
+    private final List<GuideRecipe> pageRecipes = new java.util.ArrayList<>();
+    private boolean showRecipeNames;
+    private int recipeGap;
     private ItemStack hoveredItem = ItemStack.EMPTY;
     private int leaf = lastLeaf;
+    private boolean doubleIndex;
     private final Map<ManualEntry, List<List<FormattedCharSequence>>> leaves = new java.util.EnumMap<>(ManualEntry.class);
     private final Map<ManualEntry, Integer> entryFolios = new java.util.EnumMap<>(ManualEntry.class);
     private final Map<Chapter, Integer> chapterFolios = new java.util.EnumMap<>(Chapter.class);
@@ -83,8 +90,8 @@ public final class SiegeManualScreen extends Screen {
     @Override
     protected void init() {
         int bookWidth = Math.min(452, width - 12);
-        int bookHeight = Math.min(244, height - 12);
-        layout = new Layout((width - bookWidth) / 2, (height - bookHeight) / 2, bookWidth, bookHeight);
+        int bookHeight = Math.min(244, height - 30);
+        layout = new Layout((width - bookWidth) / 2, (height - bookHeight + 10) / 2, bookWidth, bookHeight);
         GuiPalette palette = GuiPalette.load(minecraft.getResourceManager(), COLORS);
         ink = palette.color("text", 0x48382A);
         heading = palette.color("heading", 0x493223);
@@ -94,6 +101,9 @@ public final class SiegeManualScreen extends Screen {
             var model = models.get(page.modelId(), minecraft.level);
             if (model instanceof TowerGuidePreview preview) tower = preview;
         }
+        pageRecipes.clear();
+        if (page != null && !page.recipes.isEmpty()) layoutRecipes();
+        doubleIndex = page == null && chapter != null && needsFacingPages();
         paginate();
         if (page != null) leaf = Mth.clamp(leaf, 0, leaves.get(page).size() - 1);
         buildNavigation();
@@ -101,6 +111,14 @@ public final class SiegeManualScreen extends Screen {
 
     private void buildNavigation() {
         clearWidgets();
+        if (displayedChapter != chapter) {
+            previousChapter = displayedChapter;
+            displayedChapter = chapter;
+            ribbonStart = Util.getMillis();
+        }
+        for (Chapter target : Chapter.values()) {
+            addRenderableWidget(new ChapterTab(target));
+        }
         if (page == null && chapter == null) {
             for (ContentsLink row : contentsLinks()) {
                 addRenderableWidget(new TextButton(row.x, row.y, layout.column() - 23,
@@ -149,10 +167,11 @@ public final class SiegeManualScreen extends Screen {
         var rows = new java.util.ArrayList<ContentsLink>();
         int leftY = Math.max(layout.y + 22 + textHeight(title, layout.column()) + 12, layout.textTop() + 5);
         int rightY = rightTextTop() + 5;
+        int gap = layout.height < 220 ? 3 : 9;
         for (Chapter group : Chapter.values()) {
             boolean left = group.ordinal() < contentsSplit();
             int height = textHeight(chapterTitle(group), layout.column() - 23) + 3
-                    + textHeight(key("chapter." + group.id + ".summary"), layout.column()) + 9;
+                    + textHeight(key("chapter." + group.id + ".summary"), layout.column()) + gap;
             rows.add(new ContentsLink(group, left ? layout.leftText() : layout.rightText(),
                     left ? leftY : rightY, height));
             if (left) leftY += height;
@@ -308,7 +327,7 @@ public final class SiegeManualScreen extends Screen {
     private void drawFolio(GuiGraphics graphics, int x, int number) {
         String text = Integer.toString(number);
         graphics.drawString(font, text, x + (layout.column() - font.width(text)) / 2,
-                layout.footer() + 4, ink, false);
+                layout.footer() + 1, ink, false);
     }
 
     private void renderContents(GuiGraphics graphics) {
@@ -325,13 +344,17 @@ public final class SiegeManualScreen extends Screen {
         }
     }
 
-    private boolean spreadIndex() {
-        return chapter != null && chapter.entries().size() > 10;
+    private boolean needsFacingPages() {
+        int bottom = layout.y + 32 + textHeight(chapterTitle(chapter), layout.column()) + 10;
+        for (ManualEntry entry : chapter.entries()) {
+            bottom += textHeight(entryLabel(entry), layout.column() - 23) + 2;
+        }
+        return bottom > layout.footer() - 7;
     }
 
     private Component rightHeading() {
         return page != null ? key(page.id) : chapter == null ? key("contents")
-                : spreadIndex() ? key("in_chapter") : chapterTitle(chapter);
+                : doubleIndex ? key("in_chapter") : chapterTitle(chapter);
     }
 
     private int rightTextTop() {
@@ -349,7 +372,7 @@ public final class SiegeManualScreen extends Screen {
     private List<IndexLink> indexLinks() {
         var links = new java.util.ArrayList<IndexLink>();
         var entries = chapter.entries();
-        int split = spreadIndex() ? (entries.size() + 1) / 2 : 0;
+        int split = doubleIndex ? (entries.size() + 1) / 2 : 0;
         int leftY = layout.y + 32 + textHeight(chapterTitle(chapter), layout.column()) + 10;
         int rightY = rightTextTop();
         int leftGap = indexGap(entries.subList(0, split), leftY);
@@ -372,7 +395,7 @@ public final class SiegeManualScreen extends Screen {
     }
 
     private void renderChapter(GuiGraphics graphics) {
-        if (spreadIndex()) return;
+        if (doubleIndex) return;
         int headingBottom = layout.y + 28 + textHeight(chapterTitle(chapter), layout.column());
         drawNote(graphics, chapterTitle(chapter), layout.y + 28);
         int top = headingBottom + 12;
@@ -387,7 +410,7 @@ public final class SiegeManualScreen extends Screen {
     }
 
     private void renderChapterIndex(GuiGraphics graphics) {
-        if (spreadIndex()) {
+        if (doubleIndex) {
             int bottom = drawWrapped(graphics, chapterTitle(chapter), layout.leftText(), layout.y + 32,
                     layout.column(), heading);
             graphics.hLine(layout.leftText(), layout.leftText() + layout.column() - 1, bottom + 3, opaque(line));
@@ -401,7 +424,7 @@ public final class SiegeManualScreen extends Screen {
     }
 
     private void renderPaper(GuiGraphics graphics) {
-        // Stretch the paper between the edges, keeping the corners, spine and bookmark at their native size.
+        // Stretch the paper between the edges, keeping the corners and spine at their native size.
         int middle = layout.width / 2;
         int[] xs = {0, 18, middle - 11, middle + 9, layout.width - 64, layout.width};
         int[] ys = {0, 37, layout.height - 36, layout.height};
@@ -436,21 +459,12 @@ public final class SiegeManualScreen extends Screen {
             }
         } else if (!page.recipes.isEmpty()) {
             int y = top;
-            for (String recipe : page.recipes) {
-                var parsed = recipe(recipe);
-                if (parsed.isPresent()) {
-                    y = drawRecipe(graphics, mouseX, mouseY, y, parsed.get());
+            for (GuideRecipe grid : pageRecipes) {
+                if (showRecipeNames) {
+                    y = drawWrapped(graphics, grid.result().getHoverName(), layout.leftText(), y, layout.column(), heading) + 3;
                 }
-            }
-            if (page == LADDER_CRAFT) {
-                var base = recipe("siegeworks:siege_ladder_spawner");
-                if (base.isPresent()) {
-                    var ingredients = new java.util.ArrayList<>(base.get().ingredients());
-                    ingredients.set(7, new ItemStack(SiegeworksItems.SIEGE_LADDER_SPAWNER.get()));
-                    var longer = SiegeLadderDeploymentItem.withSections(
-                            new ItemStack(SiegeworksItems.SIEGE_LADDER_SPAWNER.get()), 2);
-                    drawRecipe(graphics, mouseX, mouseY, y, new GuideRecipe(ingredients, longer, 3));
-                }
+                drawRecipe(graphics, mouseX, mouseY, y, grid);
+                y += grid.rows() * 18 + recipeGap;
             }
         } else if (page == POT_FILLING) {
             drawRow(graphics, mouseX, mouseY, top, stacks(Items.CHARCOAL, Items.HONEYCOMB, Items.STRING));
@@ -480,8 +494,38 @@ public final class SiegeManualScreen extends Screen {
         }
     }
 
-    private Optional<GuideRecipe> recipe(String id) {
-        return recipes.computeIfAbsent(id, key -> GuideRecipe.read(minecraft.level, ResourceLocation.tryParse(key)));
+    private void layoutRecipes() {
+        for (String id : page.recipes) {
+            GuideRecipe.read(minecraft.level, ResourceLocation.tryParse(id)).ifPresent(pageRecipes::add);
+        }
+        if (page == POWDER_FLASK) {
+            var copper = SiegeworksItems.POWDER_FLASK_COPPER.get();
+            pageRecipes.add(new GuideRecipe(stacks(copper, Items.WHITE_DYE),
+                    new ItemStack(SiegeworksItems.POWDER_FLASK.get()), 1));
+            pageRecipes.add(new GuideRecipe(stacks(copper, Items.BLACK_DYE),
+                    new ItemStack(SiegeworksItems.POWDER_FLASK_DUSK.get()), 1));
+        }
+        if (page == LADDER_CRAFT && !pageRecipes.isEmpty()) {
+            var ingredients = new java.util.ArrayList<>(pageRecipes.get(0).ingredients());
+            if (ingredients.size() >= 8) {
+                ingredients.set(7, new ItemStack(SiegeworksItems.SIEGE_LADDER_SPAWNER.get()));
+                var longer = SiegeLadderDeploymentItem.withSections(
+                        new ItemStack(SiegeworksItems.SIEGE_LADDER_SPAWNER.get()), 2);
+                pageRecipes.add(new GuideRecipe(ingredients, longer, 3));
+            }
+        }
+
+        int space = layout.footer() - 7 - illustrationTop();
+        int names = 0;
+        for (GuideRecipe grid : pageRecipes) {
+            space -= grid.rows() * 18;
+            names += textHeight(grid.result().getHoverName(), layout.column()) + 3;
+        }
+        // On small screens the output tooltip can carry the name. Never cut off a row for it.
+        int gaps = Math.max(0, pageRecipes.size() - 1);
+        showRecipeNames = space >= names + 3 * gaps;
+        if (showRecipeNames) space -= names;
+        recipeGap = gaps == 0 ? 0 : Mth.clamp(space / gaps, 0, 8);
     }
 
     private ItemStack blueprint(String id) {
@@ -545,11 +589,11 @@ public final class SiegeManualScreen extends Screen {
             case POT_FILLING -> stacks(SiegeworksItems.CLAY_POT.get(), Items.CHARCOAL, Items.HONEYCOMB, Items.STRING, Items.FLINT_AND_STEEL);
             case FIREARM_LOAD, HAND_CANNON, ARQUEBUS -> List.of(
                     new ItemStack(page == HAND_CANNON ? SiegeworksItems.HAND_CANNON.get() : SiegeworksItems.ARQUEBUS.get()),
-                    new ItemStack(SiegeworksItems.BLACK_POWDER.get()),
+                    new ItemStack(SiegeworksItems.POWDER_FLASK_COPPER.get()),
                     RoundShotItem.withCaliber(new ItemStack(SiegeworksItems.CANNON_BALL.get()),
                             FirearmActions.caliber((FirearmItem) (page == HAND_CANNON ? SiegeworksItems.HAND_CANNON : SiegeworksItems.ARQUEBUS).get())),
                     new ItemStack(SiegeworksItems.FIREARM_RAMROD.get()));
-            case MATCH -> stacks(Items.STRING, Items.FLINT_AND_STEEL, SiegeworksItems.ARQUEBUS.get());
+            case SPANNER -> stacks(SiegeworksItems.WHEELLOCK_SPANNER.get(), SiegeworksItems.FIREARM_RAMROD.get(), SiegeworksItems.ARQUEBUS.get());
             case TOWING -> stacks(Items.LEAD, Items.SADDLE, Items.SHEARS);
             case WEATHER -> stacks(Items.HONEYCOMB, BlueprintItems.CONSTRUCTION_HAMMER.get());
             case CUSTOMIZATION -> stacks(Items.WHITE_BANNER, Items.SHEARS, Items.COPPER_INGOT);
@@ -586,9 +630,8 @@ public final class SiegeManualScreen extends Screen {
         }
     }
 
-    private int drawRecipe(GuiGraphics graphics, int mouseX, int mouseY, int top, GuideRecipe grid) {
+    private void drawRecipe(GuiGraphics graphics, int mouseX, int mouseY, int y, GuideRecipe grid) {
         int x = layout.leftText() + (layout.column() - 87) / 2;
-        int y = drawWrapped(graphics, grid.result().getHoverName(), layout.leftText(), top, layout.column(), heading) + 3;
         for (int index = 0; index < grid.rows() * 3; index++) {
             ItemStack stack = index < grid.ingredients().size() ? grid.ingredients().get(index) : ItemStack.EMPTY;
             drawSlot(graphics, mouseX, mouseY, stack, x + index % 3 * 18, y + index / 3 * 18);
@@ -596,7 +639,6 @@ public final class SiegeManualScreen extends Screen {
         int outputY = y + (grid.rows() - 1) * 9;
         graphics.drawString(font, "→", x + 57, outputY + 5, link, false);
         drawSlot(graphics, mouseX, mouseY, grid.result(), x + 69, outputY);
-        return y + grid.rows() * 18 + 8;
     }
 
     private void drawRow(GuiGraphics graphics, int mouseX, int mouseY, int y, List<ItemStack> stacks) {
@@ -751,7 +793,80 @@ public final class SiegeManualScreen extends Screen {
         int textTop() { return y + 52; }
         int tools() { return y + height - 69; }
         int footer() { return y + height - 38; }
-        int ribbonX() { return x + width - 46; }
+        int ribbonX() { return x + width - 17; }
+    }
+
+    private final class ChapterTab extends Button {
+        private final Chapter target;
+
+        private long lastFrame;
+        private float lift;
+
+        private ChapterTab(Chapter target) {
+            // The cursor starts over the spine. Only the loose end should trigger a tooltip.
+            super(layout.x + layout.width / 2 - 9, target == chapter ? layout.y + layout.height - 11 : layout.y - 17,
+                    18, 20, chapterTitle(target), button -> goToChapter(target), DEFAULT_NARRATION);
+            this.target = target;
+            if (target != chapter) setX(tabX(chapter));
+            setTooltip(Tooltip.create(getMessage()));
+        }
+
+        private int tabX(Chapter open) {
+            boolean left = open != null && target.ordinal() < open.ordinal();
+            int center = layout.x + layout.width * (left ? 1 : 3) / 4;
+            return center + (target.ordinal() - Chapter.values().length / 2) * 22 - 9;
+        }
+
+        @Override
+        protected void renderWidget(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
+            long now = Util.getMillis();
+            float delta = lastFrame == 0 ? 0 : (now - lastFrame) / 90f;
+            lastFrame = now;
+            lift = Mth.clamp(lift + (isHoveredOrFocused() ? delta : -delta), 0f, 1f);
+
+            long elapsed = now - ribbonStart;
+            // Hide a bookmark between the pages before it changes sides.
+            if (elapsed < 100 && previousChapter != chapter) {
+                float remaining = 1 - elapsed / 100f;
+                if (target == previousChapter) {
+                    drawRibbon(graphics, remaining * (2 - remaining));
+                } else {
+                    boolean moves = target == chapter || tabX(previousChapter) != getX();
+                    drawTab(graphics, tabX(previousChapter), moves ? remaining : 1);
+                }
+            } else if (target == chapter) {
+                float t = Mth.clamp((elapsed - 100) / 190f, 0f, 1f);
+                drawRibbon(graphics, t * (2 - t));
+            } else {
+                boolean moved = target == previousChapter || tabX(previousChapter) != getX();
+                float t = moved ? Mth.clamp((elapsed - 100) / 130f, 0f, 1f) : 1;
+                drawTab(graphics, getX(), t * (2 - t));
+            }
+        }
+
+        private void drawTab(GuiGraphics graphics, int x, float shown) {
+            int u = target.ordinal() * 18;
+            int bottom = layout.y + 3;
+            int height = Math.round((17 + 3 * lift) * shown);
+            if (height == 0) return;
+            graphics.blit(TABS, x, bottom - height, u, 13, 18, Math.min(height, 14), 90, 36);
+            if (height > 14) {
+                graphics.blit(TABS, x, bottom - height + 14, 18, height - 14, u, 27, 18, 1, 90, 36);
+            }
+        }
+
+        private void drawRibbon(GuiGraphics graphics, float shown) {
+            int x = layout.x + layout.width / 2 - 9;
+            int top = layout.y + 5;
+            int length = Math.round((layout.height + 4) * shown);
+            if (length == 0) return;
+            int u = target.ordinal() * 18;
+            if (length > 20) {
+                graphics.blit(TABS, x, top, 18, length - 20, u, 14, 18, 1, 90, 36);
+            }
+            int tail = Math.min(20, length);
+            graphics.blit(TABS, x, top + length - tail, u, 34 - tail, 18, tail, 90, 36);
+        }
     }
 
     private final class TextButton extends Button {
