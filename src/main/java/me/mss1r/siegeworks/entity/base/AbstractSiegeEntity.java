@@ -1222,7 +1222,8 @@ public abstract class AbstractSiegeEntity extends LivingEntity
             return applySiegeDamage(source, amount, serverLevel);
         }
 
-        if (attacker instanceof Player player && isConstructionHammer(player.getMainHandItem())) {
+        if (attacker instanceof Player player && source.getDirectEntity() == player
+                && isConstructionHammer(player.getMainHandItem())) {
             maintenance.handleHammerHit(player, serverLevel);
             return false;
         }

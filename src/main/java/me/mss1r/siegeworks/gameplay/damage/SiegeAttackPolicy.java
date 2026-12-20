@@ -49,8 +49,7 @@ public final class SiegeAttackPolicy {
             return true;
         }
 
-        if ((directAttacker instanceof AbstractArrow || directAttacker instanceof SiegeProjectile)
-                && rules.allowsDamageType("projectile")) {
+        if (directAttacker instanceof AbstractArrow && rules.allowsDamageType("projectile")) {
             return true;
         }
 
@@ -59,7 +58,7 @@ public final class SiegeAttackPolicy {
             return true;
         }
 
-        if (attacker instanceof LivingEntity livingAttacker) {
+        if (directAttacker == attacker && attacker instanceof LivingEntity livingAttacker) {
             ItemStack heldItem = livingAttacker.getMainHandItem();
             if (!heldItem.isEmpty()) {
                 String itemId = BuiltInRegistries.ITEM.getKey(heldItem.getItem()).toString();

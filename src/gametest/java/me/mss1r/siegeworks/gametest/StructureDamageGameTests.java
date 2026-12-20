@@ -1,6 +1,7 @@
 package me.mss1r.siegeworks.gametest;
 
 import me.mss1r.axiomata.ResourceIds;
+import me.mss1r.axiomata.blueprint.registry.BlueprintItems;
 import me.mss1r.axiomata.ballistics.ProjectileCombat;
 import me.mss1r.axiomata.ballistics.ImpactSource;
 import me.mss1r.axiomata.ballistics.ProjectileBlastResolver;
@@ -20,7 +21,9 @@ import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.InteractionHand;
 import net.minecraft.world.damagesource.DamageSource;
+import net.minecraft.world.item.Items;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.animal.Cow;
@@ -40,6 +43,29 @@ public final class StructureDamageGameTests {
             shot.hit(target);
             close(helper, before - target.getHealth(), 110, "A cannon's incoming multiplier was skipped or applied twice");
         } finally { target.discard(); shot.discard(); }
+        helper.succeed();
+    }
+
+    @GameTest(template = "empty")
+    public static void switchToolInFlight(GameTestHelper helper) {
+        var level = helper.getLevel();
+        var player = SiegeGameTestPlayers.createRideable(level);
+        var target = machine(helper);
+        var arrow = EntityType.ARROW.create(level);
+        var shot = new CannonProbe(level);
+        try {
+            var sources = level.damageSources();
+            var hit = sources.thrown(shot, player);
+            var arrowHit = sources.arrow(arrow, player);
+            player.setItemInHand(InteractionHand.MAIN_HAND, Items.IRON_AXE.getDefaultInstance());
+            helper.assertTrue(!target.hurt(arrowHit, 10), "Arrow inherited the axe damage rule");
+            player.setItemInHand(InteractionHand.MAIN_HAND, BlueprintItems.CONSTRUCTION_HAMMER.get().getDefaultInstance());
+            helper.assertTrue(target.hurt(hit, 10), "Projectile triggered maintenance");
+        } finally {
+            target.discard();
+            shot.discard();
+            arrow.discard();
+        }
         helper.succeed();
     }
 
