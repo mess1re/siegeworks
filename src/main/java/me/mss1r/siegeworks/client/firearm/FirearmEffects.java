@@ -1,12 +1,13 @@
 package me.mss1r.siegeworks.client.firearm;
 
+import me.mss1r.axiomata.ballistics.particle.BallisticParticles;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.systems.RenderSystem;
-import me.mss1r.axiomata.ballistics.particle.BallisticParticles;
 import me.mss1r.siegeworks.gameplay.firearm.FirearmActions;
-import me.mss1r.siegeworks.gameplay.firearm.FirearmStack;
 import me.mss1r.siegeworks.item.FirearmItem;
+import me.mss1r.siegeworks.particle.SiegeworksParticles;
 import me.mss1r.siegeworks.platform.MinecraftVersionCompat;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.particle.ParticleEngine;
 import net.minecraft.client.renderer.LightTexture;
@@ -15,7 +16,6 @@ import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.core.particles.ParticleOptions;
 import net.minecraft.core.particles.ParticleTypes;
-import net.minecraft.util.RandomSource;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.phys.Vec3;
 import org.joml.Matrix4f;
@@ -23,10 +23,9 @@ import org.joml.Vector3f;
 
 /** Ignition and shot effects anchored to the rendered weapon. */
 final class FirearmEffects {
-    private record ShotProfile(float flashLength, float smokeSize, double spread, int puffCount) {}
-
-    private static final ShotProfile HAND_CANNON = new ShotProfile(.28F, .42F, .048D, 8);
-    private static final ShotProfile ARQUEBUS = new ShotProfile(.22F, .34F, .033D, 6);
+    private static final ResourceLocation GRAIN = MinecraftVersionCompat.id("minecraft", "textures/block/white_concrete.png");
+    private static final ResourceLocation FLAME = MinecraftVersionCompat.id("minecraft", "textures/particle/flame.png");
+    private static final ResourceLocation WISP = MinecraftVersionCompat.id("minecraft", "textures/particle/generic_3.png");
     private static final java.util.Map<LivingEntity, Long> emittedShots = new java.util.WeakHashMap<>();
     private FirearmEffects() {}
 
@@ -34,20 +33,86 @@ final class FirearmEffects {
         shot(owner, item, weapon);
         var tag = MinecraftVersionCompat.customData(owner.getMainHandItem());
         long actionAge = owner.level().getGameTime() - tag.getLong("FirearmActionStart");
-        boolean burning = item.matchlock() ? FirearmStack.load(owner.getMainHandItem()).matchLit()
-                : owner.isUsingItem() && tag.getString("FirearmAction").equals("FIRE")
+        if (item.wheellock()) {
+            float age = owner.level().getGameTime() - tag.getLong("FirearmShotAt") + partialTick;
+            if (!tag.contains("FirearmShotAt") || age < 0 || age >= 4) return;
+            Vector3f socket = FirearmMesh.INSTANCE.ignitionSocket(item.profile().getPath());
+            if (socket == null) return;
+            for (int i = 0; i < 6; i++) {
+                float t = (age - i * .18F) / 3;
+                if (t < 0 || t >= 1) continue;
+                var point = new Vector3f(socket).add(.9F*t, (1+i%3)*t - t*t, (i-2.5F)*t*.55F);
+                sprite(buffers, FLAME, weapon.last().pose().transformPosition(point.div(16)), .009F, 1-t);
+            }
+            return;
+        }
+        boolean burning = owner.isUsingItem() && tag.getString("FirearmAction").equals("FIRE")
                     && actionAge >= FirearmActions.HAND_CANNON_IGNITION_TICK
                     && actionAge < FirearmActions.HAND_CANNON_SHOT_TICK;
         if (!burning) return;
         Vector3f socket = FirearmMesh.INSTANCE.ignitionSocket(item.profile().getPath());
         if (socket == null) return;
-        Vector3f ignition = weapon.last().pose().transformPosition(socket.div(16));
+        Vector3f ignition = weapon.last().pose().transformPosition(socket.add(0, .22F, 0).div(16));
         float time = owner.tickCount+partialTick;
-        sprite(buffers,"flame",ignition,.013F*(1+.12F*(float)Math.sin(time*1.7F)),1);
+        float flash = Math.max(0, 1 - (actionAge + partialTick - FirearmActions.HAND_CANNON_IGNITION_TICK) / 4F);
+        sprite(buffers, FLAME, ignition, .016F + .017F * flash + .002F * (float) Math.sin(time * 1.7F), 1);
+        if (flash > 0) {
+            float t = 1 - flash;
+            for (int i = -1; i <= 1; i++) {
+                var spark = new Vector3f(ignition).add(.075F * t * i, (.14F - .045F * i) * t - .08F * t * t, 0);
+                sprite(buffers, FLAME, spark, .008F, flash);
+            }
+        }
         for (int i=0;i<2;i++) {
             float age = ((time+i*8)%16)/16;
             Vector3f position = new Vector3f(ignition).add(.008F*(float)Math.sin(time*.13F+i),age*.055F,0);
-            sprite(buffers,"generic_"+(7-(int)(age*7)),position,.008F+age*.012F,(1-age)*.35F);
+            sprite(buffers, WISP, position, .009F + age * .015F, (1 - age) * .44F);
+        }
+    }
+
+    // Draw the two short spills in the same space as the hands. World particles
+    // would stay behind on a moving mount and ignore the first-person camera.
+    static void powder(PoseStack pose, MultiBufferSource buffers, int light, FirearmAnimation.Part flask,
+                       FirearmAnimation.Part weapon, boolean pan, float tick, String model) {
+        boolean handPan = pan && model.equals("hand_cannon");
+        if (flask.scale() < .5F || tick < (handPan ? 16 : 21) || tick > (pan ? 30 : 38)) return;
+        var socket = FirearmMesh.INSTANCE.loadingSocket(model);
+        if (socket == null) return;
+        Vector3f target = pan ? FirearmMesh.INSTANCE.ignitionSocket(model) : new Vector3f(socket.muzzle());
+        if (target == null) return;
+        weapon.rotation().transform(target.mul(weapon.scale())).add(weapon.position());
+        var mouth = flask.rotation().transform(new Vector3f(0, 3.1F * flask.scale(), 0)).add(flask.position());
+        var view = new Matrix4f(RenderSystem.getModelViewMatrix()).mul(pose.last().pose());
+        view.transformPosition(mouth.div(16));
+        view.transformPosition(target.div(16));
+        var inverse = new Matrix4f(RenderSystem.getModelViewMatrix()).invert();
+        var buffer = buffers.getBuffer(RenderType.entityCutoutNoCull(GRAIN));
+        int count = pan ? 8 : 24;
+        int firstTap = pan ? 5 : 14;
+        float fall = pan ? 1.24F : 1.85F;
+        for (int i = 0; i < count; i++) {
+            float start;
+            if (i < firstTap) start = (handPan ? 16.7F : pan ? 21.3F : 22) + i * .36F;
+            else start = (handPan ? 25.2F : pan ? 25.9F : 30.5F) + (i - firstTap) * .44F;
+            float t = (tick - start) / (fall + (i % 3) * .26F);
+            if (t < 0 || t >= 1) continue;
+            float spread = (pan ? .019F : .047F) * t * (1 - t);
+            float x = mouth.x + (target.x - mouth.x) * t + ((i * 3 % 7) - 3) * spread * .32F;
+            float y = mouth.y + (target.y - mouth.y) * t * (.38F + .62F * t);
+            float z = mouth.z + (target.z - mouth.z) * t;
+            float radius = .0032F + (i % 4) * .00068F;
+            int shade = 32 + (i * 17 % 42);
+            for (int v = 0; v < 4; v++) {
+                float dx = v == 0 || v == 3 ? -radius : radius;
+                float dy = v < 2 ? -radius : radius;
+                //? if <1.21 {
+                /*buffer.vertex(inverse,x+dx,y+dy,z).color(shade,shade,shade+4,255).uv(.5F,.5F)
+                        .overlayCoords(OverlayTexture.NO_OVERLAY).uv2(light).normal(0,0,1).endVertex();
+                *///?} else {
+                buffer.addVertex(inverse,x+dx,y+dy,z).setColor(shade,shade,shade+4,255).setUv(.5F,.5F)
+                        .setOverlay(OverlayTexture.NO_OVERLAY).setLight(light).setNormal(0,0,1);
+                //?}
+            }
         }
     }
 
@@ -76,8 +141,9 @@ final class FirearmEffects {
                 modelView.transformPosition(new Vector3f(socket.muzzle()).div(16)))));
         Vec3 forward = vector(viewToWorld.transform(modelView.transformDirection(new Vector3f(0, 0, 1)))).normalize();
         ParticleEngine particles = minecraft.particleEngine;
-        RandomSource random = owner.getRandom();
-        muzzleBlast(particles, random, muzzle, forward, item.matchlock() ? ARQUEBUS : HAND_CANNON);
+        Vec3 plume = forward.scale(SiegeworksParticles.muzzleScale(FirearmActions.caliber(item)));
+        particles.createParticle(BallisticParticles.MUZZLE_PLUME.get(), muzzle.x, muzzle.y, muzzle.z,
+                plume.x, plume.y, plume.z);
 
         Vector3f socketIgnition = FirearmMesh.INSTANCE.ignitionSocket(item.profile().getPath());
         if (socketIgnition != null) {
@@ -85,39 +151,8 @@ final class FirearmEffects {
                     modelView.transformPosition(socketIgnition.div(16)))));
             spawn(particles, ParticleTypes.SMALL_FLAME, ignition, new Vec3(0, .035, 0), .65F, 3);
             spawn(particles, BallisticParticles.SMOKE.get(), ignition,
-                    new Vec3(0, .014, 0), .11F, 16);
+                    new Vec3(0, .014, 0), .48F, 16);
         }
-    }
-
-    private static void muzzleBlast(ParticleEngine particles, RandomSource random, Vec3 muzzle, Vec3 forward,
-                                    ShotProfile profile) {
-        spawn(particles, BallisticParticles.MUZZLE_PLUME.get(), muzzle.add(forward.scale(.045)), forward, 1, 3);
-        for (int i = 0; i < 6; i++) {
-            double depth = (i + 1) / 6.0;
-            Vec3 position = muzzle.add(forward.scale(.025 + profile.flashLength * depth))
-                    .add(scatter(random, profile.spread * depth * .55));
-            Vec3 velocity = forward.scale(.042 + .026 * depth);
-            spawn(particles, i < 3 ? ParticleTypes.FLAME : ParticleTypes.SMALL_FLAME,
-                    position, velocity, .9F - (float) depth * .25F, 2 + random.nextInt(3));
-        }
-
-        for (int i = 0; i < profile.puffCount; i++) {
-            double depth = (i + random.nextDouble()) / profile.puffCount;
-            Vec3 position = muzzle.add(forward.scale(.06 + .17 * depth))
-                    .add(scatter(random, profile.spread * depth));
-            Vec3 velocity = forward.scale(.028 + .077 * depth)
-                    .add(scatter(random, profile.spread * .55)).add(0, .012 + .012 * depth, 0);
-            spawn(particles, BallisticParticles.SMOKE.get(), position, velocity,
-                    profile.smokeSize * (.70F + random.nextFloat() * .42F), 28 + random.nextInt(12));
-            // Solid pressure puffs fill the center while the animated smoke breaks up around it.
-            if (i % 2 == 0) {
-                spawn(particles, ParticleTypes.POOF, position, velocity, profile.smokeSize * 2, 12 + random.nextInt(5));
-            }
-        }
-    }
-
-    private static Vec3 scatter(RandomSource random, double radius) {
-        return new Vec3(random.nextDouble() - .5, random.nextDouble() - .5, random.nextDouble() - .5).scale(2 * radius);
     }
 
     private static Vec3 vector(Vector3f value) {
@@ -133,8 +168,8 @@ final class FirearmEffects {
         }
     }
 
-    private static void sprite(MultiBufferSource buffers, String texture, Vector3f position, float radius, float alpha) {
-        var buffer=buffers.getBuffer(RenderType.entityTranslucent(MinecraftVersionCompat.id("minecraft","textures/particle/"+texture+".png")));
+    private static void sprite(MultiBufferSource buffers, ResourceLocation texture, Vector3f position, float radius, float alpha) {
+        var buffer = buffers.getBuffer(RenderType.entityTranslucent(texture));
         Vector3f viewPosition = RenderSystem.getModelViewMatrix().transformPosition(new Vector3f(position));
         Matrix4f matrix=new Matrix4f(RenderSystem.getModelViewMatrix()).invert().translate(viewPosition);
         for (int i=0;i<4;i++) {

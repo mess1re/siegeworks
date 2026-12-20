@@ -9,7 +9,6 @@ import me.mss1r.siegeworks.registry.SiegeworksEntities;
 import me.mss1r.siegeworks.item.FireArrowItem;
 import me.mss1r.siegeworks.item.SiegeLadderDeploymentItem;
 import me.mss1r.siegeworks.item.SiegeManualItem;
-import me.mss1r.siegeworks.item.SiegeDeploymentItem;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.world.item.BlockItem;
 import me.mss1r.siegeworks.item.IncendiaryPotItem;
@@ -20,6 +19,9 @@ public interface SiegeworksItems {
 
     RegistrySupplier<Item> SIEGE_MANUAL = ITEMS.register("siege_manual", () -> new SiegeManualItem(new Item.Properties().stacksTo(1)));
     RegistrySupplier<Item> BLACK_POWDER = ITEMS.register("black_powder", () -> new Item(new Item.Properties()));
+    RegistrySupplier<Item> POWDER_FLASK_COPPER = ITEMS.register("powder_flask_copper", () -> me.mss1r.siegeworks.platform.SiegePlatform.powderFlask(new Item.Properties()));
+    RegistrySupplier<Item> POWDER_FLASK = ITEMS.register("powder_flask", () -> me.mss1r.siegeworks.platform.SiegePlatform.powderFlask(new Item.Properties()));
+    RegistrySupplier<Item> POWDER_FLASK_DUSK = ITEMS.register("powder_flask_dusk", () -> me.mss1r.siegeworks.platform.SiegePlatform.powderFlask(new Item.Properties()));
     RegistrySupplier<Item> WHEEL = ITEMS.register("wheel", () -> new Item(new Item.Properties()));
     RegistrySupplier<Item> FIREARM_LOCK = ITEMS.register("firearm_lock", () -> new Item(new Item.Properties()));
     RegistrySupplier<Item> HAND_CANNON = ITEMS.register("hand_cannon", () -> me.mss1r.siegeworks.platform.SiegePlatform.firearm("hand_cannon", false));
@@ -60,7 +62,8 @@ public interface SiegeworksItems {
     RegistrySupplier<Item> CLAY_POT = ITEMS.register("clay_pot", () ->
             new IncendiaryPotItem(SiegeworksBlocks.FIRE_PROJECTILE.get(), new Item.Properties().stacksTo(1)));
     RegistrySupplier<Item> RAMROD = ITEMS.register("ramrod", () -> new Item(new Item.Properties().stacksTo(1).durability(256)));
-    RegistrySupplier<Item> FIREARM_RAMROD = ITEMS.register("firearm_ramrod", () -> new Item(new Item.Properties().durability(256)));
+    RegistrySupplier<Item> FIREARM_RAMROD = ITEMS.register("firearm_ramrod", () -> me.mss1r.siegeworks.platform.SiegePlatform.firearmTool(new Item.Properties().durability(256)));
+    RegistrySupplier<Item> WHEELLOCK_SPANNER = ITEMS.register("wheellock_spanner", () -> me.mss1r.siegeworks.platform.SiegePlatform.firearmTool(new Item.Properties().durability(512)));
     /** A pole with a fork at its end, braced against a siege ladder from the wall to push it off. */
     RegistrySupplier<Item> FORKED_POLE = ITEMS.register("forked_pole", () -> new me.mss1r.siegeworks.item.ForkedPoleItem(me.mss1r.siegeworks.item.ForkedPoleItem.properties()));
 

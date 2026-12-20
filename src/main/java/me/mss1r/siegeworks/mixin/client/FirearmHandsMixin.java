@@ -3,7 +3,6 @@ package me.mss1r.siegeworks.mixin.client;
 import com.mojang.blaze3d.vertex.PoseStack;
 import me.mss1r.siegeworks.client.firearm.FirearmAnimation;
 import me.mss1r.siegeworks.gameplay.ladder.LadderCarry;
-import me.mss1r.siegeworks.registry.SiegeworksItems;
 import net.minecraft.client.player.AbstractClientPlayer;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.client.renderer.ItemInHandRenderer;
@@ -27,7 +26,8 @@ public abstract class FirearmHandsMixin {
         if (!(player instanceof LocalPlayer local) || !FirearmAnimation.holds(player)) return;
         if (hand == InteractionHand.MAIN_HAND) {
             if (FirearmAnimation.INSTANCE.renderFirstPerson(local, poses, buffers, light, partialTick)) ci.cancel();
-        } else if (player.isUsingItem() || player.getOffhandItem().is(SiegeworksItems.FIREARM_RAMROD.get())) {
+        } else if (FirearmAnimation.INSTANCE.animatingOffhand(player)
+                || held.is(net.minecraft.world.item.Items.FLINT_AND_STEEL) && !player.getOffhandItem().is(held.getItem())) {
             ci.cancel();
         }
         // Ordinary offhand items retain vanilla display, equip and use animations.

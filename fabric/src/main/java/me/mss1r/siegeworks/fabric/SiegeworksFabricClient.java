@@ -46,6 +46,11 @@ public final class SiegeworksFabricClient implements ClientModInitializer {
         var firearmRenderer = new me.mss1r.siegeworks.client.firearm.FirearmItemRenderer();
         BuiltinItemRendererRegistry.INSTANCE.register(me.mss1r.siegeworks.registry.SiegeworksItems.HAND_CANNON.get(), firearmRenderer::renderByItem);
         BuiltinItemRendererRegistry.INSTANCE.register(me.mss1r.siegeworks.registry.SiegeworksItems.ARQUEBUS.get(), firearmRenderer::renderByItem);
+        BuiltinItemRendererRegistry.INSTANCE.register(me.mss1r.siegeworks.registry.SiegeworksItems.FIREARM_RAMROD.get(), firearmRenderer::renderByItem);
+        BuiltinItemRendererRegistry.INSTANCE.register(me.mss1r.siegeworks.registry.SiegeworksItems.WHEELLOCK_SPANNER.get(), firearmRenderer::renderByItem);
+        BuiltinItemRendererRegistry.INSTANCE.register(me.mss1r.siegeworks.registry.SiegeworksItems.POWDER_FLASK_COPPER.get(), firearmRenderer::renderByItem);
+        BuiltinItemRendererRegistry.INSTANCE.register(me.mss1r.siegeworks.registry.SiegeworksItems.POWDER_FLASK.get(), firearmRenderer::renderByItem);
+        BuiltinItemRendererRegistry.INSTANCE.register(me.mss1r.siegeworks.registry.SiegeworksItems.POWDER_FLASK_DUSK.get(), firearmRenderer::renderByItem);
         var itemRenderer = SiegeDeploymentItemRenderer.create();
         for (var item : BuiltInRegistries.ITEM) {
             if (item instanceof SiegeDeploymentItem && !(item instanceof SiegeLadderDeploymentItem)) {

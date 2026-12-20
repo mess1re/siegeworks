@@ -3,6 +3,7 @@ package me.mss1r.siegeworks.integration.epicfight;
 import yesman.epicfight.api.animation.AnimationClip;
 import yesman.epicfight.api.animation.AnimationManager.AnimationAccessor;
 import yesman.epicfight.api.animation.Pose;
+import yesman.epicfight.api.animation.LivingMotions;
 import yesman.epicfight.api.animation.types.DirectStaticAnimation;
 import yesman.epicfight.api.animation.types.StaticAnimation;
 import yesman.epicfight.gameasset.Armatures;
@@ -19,7 +20,7 @@ import java.util.Map;
 public final class EpicFirearmAnimation extends StaticAnimation {
     private final AnimationAccessor<DirectStaticAnimation> viewmodel;
 
-    public EpicFirearmAnimation(AnimationAccessor<? extends StaticAnimation> accessor, boolean aim,
+    public EpicFirearmAnimation(AnimationAccessor<? extends StaticAnimation> accessor,
                                 AnimationAccessor<DirectStaticAnimation> viewmodel) {
         super(.15F, true, accessor, Armatures.BIPED);
         this.viewmodel = viewmodel;
@@ -28,16 +29,19 @@ public final class EpicFirearmAnimation extends StaticAnimation {
         addProperty(ClientAnimationProperties.POV_SETTINGS, new PovSettings(null,
                 Map.of("leftArm", true, "rightArm", true, "leftSleeve", true, "rightSleeve", true),
                 PovSettings.RootTransformation.CAMERA, null, false, false, false));
-        var joints = new java.util.ArrayList<>(java.util.List.of(JointMask.of("Chest"), JointMask.of("Head"),
-                JointMask.of("Shoulder_R"), JointMask.of("Arm_R"), JointMask.of("Hand_R"),
-                JointMask.of("Elbow_R"), JointMask.of("Tool_R"), JointMask.of("Shoulder_L"),
-                JointMask.of("Arm_L"), JointMask.of("Hand_L"), JointMask.of("Elbow_L"), JointMask.of("Tool_L")));
-        if (aim) {
-            joints.add(JointMask.of("Root"));
-            joints.add(JointMask.of("Torso"));
-        }
-        addProperty(ClientAnimationProperties.JOINT_MASK, JointMaskEntry.builder().defaultMask(
-                JointMask.JointMaskSet.of(joints.toArray(JointMask[]::new))).create());
+        var upper = new String[]{"Root", "Torso", "Chest", "Head",
+                "Shoulder_R", "Arm_R", "Hand_R", "Elbow_R", "Tool_R",
+                "Shoulder_L", "Arm_L", "Hand_L", "Elbow_L", "Tool_L"};
+        // Only a planted stance owns the knees. EF keeps the legs while moving.
+        var standing = java.util.stream.Stream.concat(java.util.Arrays.stream(upper),
+                java.util.stream.Stream.of("Thigh_R", "Leg_R", "Knee_R", "Thigh_L", "Leg_L", "Knee_L"));
+        addProperty(ClientAnimationProperties.JOINT_MASK, JointMaskEntry.builder()
+                .defaultMask(mask(java.util.Arrays.stream(upper)))
+                .mask(LivingMotions.IDLE, mask(standing)).create());
+    }
+
+    private static JointMask.JointMaskSet mask(java.util.stream.Stream<String> joints) {
+        return JointMask.JointMaskSet.of(joints.map(JointMask::of).toArray(JointMask[]::new));
     }
 
     @Override public void postInit() {

@@ -23,6 +23,32 @@ class FirearmCarryTest {
         assertTrue(playback.previous.isEmpty(), "resuming after another item must not replay an old pose");
     }
 
+    @Test void equipDuringArmSwing() {
+        var before = Map.of("left_arm", new FirearmAnimation.Part(new Vector3f(5,22,0),
+                new Quaternionf().rotationX(.8F), 1), "weapon", part(-6,13,2,.7F));
+        var after = Map.of("left_arm", part(5,22,0,1), "weapon", part(-2,7,5,.7F),
+                "ramrod", part(6,13,-6,.7F));
+        for (int i = 0; i <= 24; ++i) {
+            var frame = FirearmAnimation.transition(before, after, i / 24F, "CARRY");
+            var arm = frame.get("left_arm");
+            var expected = arm.rotation().transform(new Vector3f(1,-9,-6)).add(arm.position());
+            assertEquals(0, expected.distance(frame.get("ramrod").position()), .0001F);
+        }
+    }
+
+    @Test void rotateAroundFist() {
+        var arm = part(5,22,0,1);
+        var before = Map.of("left_arm", arm, "ramrod", new FirearmAnimation.Part(
+                new Vector3f(6,5,0), new Quaternionf().rotationX(-(float)Math.PI / 2), .7F));
+        var after = Map.of("left_arm", arm, "ramrod", part(6,13,-6,.7F));
+        for (int i = 0; i <= 24; ++i) {
+            var rod = FirearmAnimation.transition(before, after, i / 24F, "CARRY").get("ramrod");
+            var axis = rod.rotation().transform(new Vector3f(0,0,1));
+            var delta = new Vector3f(6,13,0).sub(rod.position());
+            assertEquals(0, delta.cross(axis).length(), .0001F);
+        }
+    }
+
     @Test void walkingGrip() {
         var source = Map.of("right_arm", part(-5,22,0,1), "left_arm", part(5,22,0,1),
                 "weapon", part(-6,13,2,.7F), "ramrod", part(6,13,-6,1));

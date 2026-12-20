@@ -6,7 +6,8 @@
   "mixins": [
     "RecruitsStrategicFireMixin",
     "RecruitsFirearmMixin",
-    "RecruitsFirearmMeleeMixin"
+    "RecruitsFirearmMeleeMixin",
+    "RecruitsCrossbowMixin"
   ],
   "client": [
     "client.RecruitsGameRendererMixin"

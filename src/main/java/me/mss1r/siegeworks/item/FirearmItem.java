@@ -2,6 +2,7 @@ package me.mss1r.siegeworks.item;
 
 import me.mss1r.siegeworks.gameplay.firearm.FirearmActions;
 import me.mss1r.siegeworks.gameplay.firearm.FirearmStack;
+import me.mss1r.siegeworks.gameplay.firearm.FirearmLoad;
 import me.mss1r.siegeworks.platform.MinecraftVersionCompat;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.InteractionHand;
@@ -17,16 +18,16 @@ import net.minecraft.world.level.Level;
 
 public class FirearmItem extends Item {
     private final ResourceLocation profile;
-    private final boolean matchlock;
+    private final boolean wheellock;
 
-    public FirearmItem(String name, boolean matchlock, Properties properties) {
-        super(properties.durability(matchlock ? 128 : 160));
+    public FirearmItem(String name, boolean wheellock, Properties properties) {
+        super(properties.durability(wheellock ? 128 : 160));
         this.profile = MinecraftVersionCompat.id("siegeworks", name);
-        this.matchlock = matchlock;
+        this.wheellock = wheellock;
     }
 
     public ResourceLocation profile() { return profile; }
-    public boolean matchlock() { return matchlock; }
+    public boolean wheellock() { return wheellock; }
 
     @Override
     public boolean isValidRepairItem(ItemStack weapon, ItemStack material) {
@@ -41,9 +42,12 @@ public class FirearmItem extends Item {
     //?}
         var load=FirearmStack.load(stack);
         lines.add(net.minecraft.network.chat.Component.translatable("item.siegeworks.round_shot.caliber",FirearmActions.caliber(this)).withStyle(net.minecraft.ChatFormatting.GRAY));
-        lines.add(net.minecraft.network.chat.Component.translatable("firearm.siegeworks.charge."+load.charge().name().toLowerCase(java.util.Locale.ROOT)).withStyle(net.minecraft.ChatFormatting.GRAY));
-        if(matchlock) lines.add(net.minecraft.network.chat.Component.translatable("firearm.siegeworks.match",load.matchShots(),
-                net.minecraft.network.chat.Component.translatable(load.matchLit() ? "firearm.siegeworks.lit" : "firearm.siegeworks.unlit")).withStyle(net.minecraft.ChatFormatting.GRAY));
+        lines.add(net.minecraft.network.chat.Component.translatable(load.chargeKey(wheellock)).withStyle(net.minecraft.ChatFormatting.GRAY));
+        if (wheellock) {
+            if (load.charge() == FirearmLoad.Charge.READY) lines.add(net.minecraft.network.chat.Component.translatable(
+                    load.wound() ? "firearm.siegeworks.wound" : "firearm.siegeworks.require.key"));
+            if (FirearmStack.hasRod(stack)) lines.add(net.minecraft.network.chat.Component.translatable("firearm.siegeworks.stored"));
+        }
         lines.add(net.minecraft.network.chat.Component.translatable("firearm.siegeworks.offhand").withStyle(net.minecraft.ChatFormatting.DARK_GRAY));
     }
 
@@ -77,10 +81,6 @@ public class FirearmItem extends Item {
     @Override public void inventoryTick(ItemStack stack, Level level, Entity holder, int slot, boolean selected) {
         if (!level.isClientSide && holder instanceof LivingEntity player) {
             if (!player.isUsingItem() || player.getUseItem() != stack) FirearmActions.cancel(player, stack);
-            if (player.isUnderWater()) {
-                var load = FirearmStack.load(stack);
-                if (load.matchLit()) FirearmStack.save(stack, load.extinguish());
-            }
         }
     }
 }

@@ -10,8 +10,16 @@ import net.minecraft.world.item.Item;
 import net.fabricmc.fabric.api.entity.FakePlayer;
 
 public final class SiegePlatformImpl {
-    public static me.mss1r.siegeworks.item.FirearmItem firearm(String name, boolean matchlock) {
-        return new me.mss1r.siegeworks.item.FirearmItem(name, matchlock, new Item.Properties().stacksTo(1));
+    public static me.mss1r.siegeworks.item.FirearmItem firearm(String name, boolean wheellock) {
+        return new me.mss1r.siegeworks.item.FirearmItem(name, wheellock, new Item.Properties().stacksTo(1));
+    }
+
+    public static Item firearmTool(Item.Properties properties) {
+        return new Item(properties);
+    }
+
+    public static Item powderFlask(Item.Properties properties) {
+        return new me.mss1r.siegeworks.item.PowderFlaskItem(properties);
     }
 
     public static me.mss1r.siegeworks.block.IncendiaryPotBlock incendiaryPot(net.minecraft.world.level.block.state.BlockBehaviour.Properties properties) {

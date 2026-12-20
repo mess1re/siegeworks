@@ -1,6 +1,8 @@
 package me.mss1r.siegeworks.integration.epicfight;
 
 import me.mss1r.siegeworks.item.FirearmItem;
+import me.mss1r.siegeworks.gameplay.firearm.FirearmStack;
+import me.mss1r.siegeworks.gameplay.firearm.FirearmLoad;
 import me.mss1r.siegeworks.platform.MinecraftVersionCompat;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.LivingEntity;
@@ -16,45 +18,49 @@ import yesman.epicfight.world.capabilities.entitypatch.LivingEntityPatch;
 
 public final class EpicFirearmAnimations {
     public static AnimationAccessor<? extends StaticAnimation> LIVE;
-    private static AnimationAccessor<? extends StaticAnimation> AIM;
-    private static AnimationAccessor<StaticAnimation> ARQUEBUS_RIGHT, ARQUEBUS_LEFT;
+    static AnimationAccessor<StaticAnimation> ARQUEBUS_RELOAD, ARQUEBUS_ROD, HAND_CANNON_RELOAD, ARQUEBUS_SHOULDER, HAND_CANNON_SHOULDER;
     private EpicFirearmAnimations() {}
 
     public static void build(AnimationBuilder builder) {
         var viewmodel = builder.nextAccessor("firearm/viewmodel", EpicFirearmAnimation::viewmodel);
-        LIVE = builder.nextAccessor("firearm/actions", id -> new EpicFirearmAnimation(id, false, viewmodel));
-        AIM = builder.nextAccessor("firearm/aim", id -> new EpicFirearmAnimation(id, true, viewmodel));
-        ARQUEBUS_RIGHT = builder.nextAccessor("firearm/arquebus_aim_right",
-                id -> new StaticAnimation(true, id, yesman.epicfight.gameasset.Armatures.BIPED));
-        ARQUEBUS_LEFT = builder.nextAccessor("firearm/arquebus_aim_left",
-                id -> new StaticAnimation(true, id, yesman.epicfight.gameasset.Armatures.BIPED));
-    }
-
-    static yesman.epicfight.api.animation.Pose shoulderPose(boolean left, float pitch) {
-        return (left ? ARQUEBUS_LEFT : ARQUEBUS_RIGHT).get().getRawPose((pitch + 90) / 180);
+        LIVE = builder.nextAccessor("firearm/actions", id -> new EpicFirearmAnimation(id, viewmodel));
+        HAND_CANNON_RELOAD = builder.nextAccessor("firearm/hand_cannon_reload",
+                id -> new StaticAnimation(false, id, yesman.epicfight.gameasset.Armatures.BIPED));
+        HAND_CANNON_SHOULDER = builder.nextAccessor("firearm/hand_cannon_shoulder",
+                id -> new StaticAnimation(false, id, yesman.epicfight.gameasset.Armatures.BIPED));
+        ARQUEBUS_SHOULDER = builder.nextAccessor("firearm/arquebus_shoulder",
+                id -> new StaticAnimation(false, id, yesman.epicfight.gameasset.Armatures.BIPED));
+        ARQUEBUS_ROD = builder.nextAccessor("firearm/arquebus_rod",
+                id -> new StaticAnimation(false, id, yesman.epicfight.gameasset.Armatures.BIPED));
+        ARQUEBUS_RELOAD = builder.nextAccessor("firearm/arquebus_reload",
+                id -> new StaticAnimation(false, id, yesman.epicfight.gameasset.Armatures.BIPED));
     }
 
     public static CapabilityItem.Builder capability() {
         var builder = RangedWeaponCapability.builder().zoomInType(CapabilityItem.ZoomInType.NONE);
-        builder.addAnimationsModifier(LivingMotions.IDLE, LIVE);
-        builder.addAnimationsModifier(LivingMotions.AIM, AIM);
-        builder.addAnimationsModifier(LivingMotions.RELOAD, LIVE);
+        builder.addAnimationsModifier(LivingMotions.CONFRONT, LIVE);
         return builder.constructor(FirearmCapability::new);
     }
 
     static String activeAction(LivingEntity entity) {
-        if (!(entity.getMainHandItem().getItem() instanceof FirearmItem)) return "";
-        String action = MinecraftVersionCompat.customData(entity.getMainHandItem()).getString("FirearmAction");
+        var stack = entity.getMainHandItem();
+        if (!(stack.getItem() instanceof FirearmItem gun)) return "";
+        String action = MinecraftVersionCompat.customData(stack).getString("FirearmAction");
         // EF cancels local item use when the offhand changes. The server's loading
         // action remains active through that change and is cleared on cancellation.
         if (actionMotion(action) == LivingMotions.RELOAD) return action;
-        return entity.isUsingItem() && entity.getUsedItemHand() == InteractionHand.MAIN_HAND ? action : "";
+        if (entity.isUsingItem() && !action.isEmpty()) {
+            return entity.getUsedItemHand() == InteractionHand.MAIN_HAND && actionMotion(action) == LivingMotions.AIM
+                    ? action : "";
+        }
+        return FirearmStack.load(stack).accepts(FirearmLoad.Operation.FIRE, gun.wheellock()) ? "GUARD" : "";
     }
 
     static LivingMotion actionMotion(String action) {
         return switch (action) {
+            case "GUARD" -> LivingMotions.CONFRONT;
             case "AIM", "FIRE" -> LivingMotions.AIM;
-            case "POWDER", "BALL", "RAM", "INSERT_MATCH", "LIGHT_MATCH", "EXTINGUISH_MATCH" -> LivingMotions.RELOAD;
+            case "POWDER", "BALL", "RAM", "STOW_RAMROD", "TAKE_RAMROD", "RAM_STORED", "PREPARE", "WIND", "PRIME", "SET_LOCK" -> LivingMotions.RELOAD;
             default -> null;
         };
     }
@@ -72,13 +78,10 @@ public final class EpicFirearmAnimations {
         @Override public LivingMotion getLivingMotion(LivingEntityPatch<?> patch, InteractionHand hand) {
             if (hand != InteractionHand.MAIN_HAND) return null;
             var entity = patch.getOriginal();
-            String action = activeAction(entity);
-            LivingMotion motion = actionMotion(action);
-            // Carry and reload use one continuous viewmodel layer.
-            if (patch.isFirstPerson()) return motion == LivingMotions.AIM ? motion : LivingMotions.RELOAD;
-            if (motion != null) return motion;
-            if (entity.level().isClientSide && EpicFirearmMotion.reloadHandoff(entity, action, false)) return LivingMotions.RELOAD;
-            return null;
+            // Switching layers here would blend through EF's default tool rotation.
+            if (!patch.isFirstPerson() && entity.isUsingItem() && entity.getUsedItemHand() == InteractionHand.OFF_HAND)
+                return null;
+            return LivingMotions.CONFRONT;
         }
     }
 }

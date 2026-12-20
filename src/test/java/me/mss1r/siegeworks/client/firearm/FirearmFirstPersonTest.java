@@ -26,6 +26,53 @@ class FirearmFirstPersonTest {
         FirearmMesh.INSTANCE.onResourceManagerReload(resources);
     }
 
+    @Test void rodGripDuringFlip() throws Exception {
+        for (String gun : new String[]{"arquebus", "hand_cannon"}) {
+            try (var reader = new InputStreamReader(getClass().getResourceAsStream(
+                    "/assets/siegeworks/firearm/animations/" + gun + ".json"), StandardCharsets.UTF_8)) {
+                var clips = JsonParser.parseReader(reader).getAsJsonObject();
+                for (String action : new String[]{"RAM", "RAM_STORED"}) {
+                    if (!clips.has(action)) continue;
+                    int held = 0;
+                    for (var value : clips.getAsJsonObject(action).getAsJsonArray("frames")) {
+                        var parts = frame(value);
+                        if (parts.get("tool_grip").scale() < 1) continue;
+                        var contact = FirearmAnimation.contact(parts, action, true);
+                        var rod = parts.get("ramrod");
+                        Vector3f grip = new Vector3f(contact.grip()).sub(rod.position());
+                        float along = grip.dot(contact.shaft());
+                        assertTrue(along >= 0 && along <= 24 * rod.scale());
+                        assertEquals(0, grip.cross(contact.shaft()).length(), .001F, gun + "/" + action);
+                        held++;
+                    }
+                    assertTrue(held > 0);
+                }
+            }
+        }
+    }
+
+    @Test void storedRodTransition() throws Exception {
+        try (var reader = new InputStreamReader(getClass().getResourceAsStream(
+                "/assets/siegeworks/firearm/animations/arquebus.json"), StandardCharsets.UTF_8)) {
+            var clips = JsonParser.parseReader(reader).getAsJsonObject();
+            var carry = frame(clips.getAsJsonObject("CARRY").getAsJsonArray("frames").get(0));
+            for (String action : new String[]{"TAKE_RAMROD", "RAM_STORED"}) {
+                var clip = clips.getAsJsonObject(action);
+                for (int i = 0; i < clip.getAsJsonArray("times").size(); i++) {
+                    float age = clip.getAsJsonArray("times").get(i).getAsFloat() * 20;
+                    if (age > 6) break;
+                    var target = frame(clip.getAsJsonArray("frames").get(i));
+                    var pose = FirearmAnimation.transition(carry, target, age / 6, action);
+                    Part rod = pose.get("ramrod"), weapon = pose.get("weapon");
+                    var start = weapon.rotation().transform(new Vector3f(0, .09F, -3.55F)
+                            .mul(weapon.scale())).add(weapon.position());
+                    assertEquals(0, start.distance(rod.position()), .001F, action + " at " + age);
+                    assertEquals(1, Math.abs(weapon.rotation().dot(rod.rotation())), .0001F);
+                }
+            }
+        }
+    }
+
     @Test void idleCameraClearance() throws Exception {
         for (String gun : new String[]{"arquebus", "hand_cannon"}) {
             try (var placements = new InputStreamReader(getClass().getResourceAsStream(
@@ -47,7 +94,7 @@ class FirearmFirstPersonTest {
                 Part arm = placed.get("right_arm"), weapon = placed.get("weapon");
                 var grip = arm.rotation().transform(new Vector3f(-1,-9,0)).add(arm.position());
                 assertEquals(0, grip.distance(origin), .0001F, "resting hand moved with the weapon pivot");
-                Part viewArm = new FirearmFirstPerson().hands(gun, placed, false, false, 0).get("right_arm");
+                Part viewArm = new FirearmFirstPerson().hands(gun, placed, "CARRY", false, 0).get("right_arm");
                 for (var part : JsonParser.parseReader(meshReader).getAsJsonObject().getAsJsonArray("parts")) {
                     for (var quad : part.getAsJsonObject().getAsJsonArray("quads")) for (var vertex : quad.getAsJsonArray()) {
                         var v = vertex.getAsJsonArray();
@@ -81,15 +128,30 @@ class FirearmFirstPersonTest {
                         new Quaternionf().rotationXYZ((float)Math.toRadians(r.get(0).getAsFloat()),
                                 (float)Math.toRadians(r.get(1).getAsFloat()), (float)Math.toRadians(r.get(2).getAsFloat())), 1);
                 var clips = JsonParser.parseReader(animationReader).getAsJsonObject();
-                for (String action : new String[]{"RAM", "BALL", "POWDER"}) {
+                for (String action : gun.equals("arquebus")
+                        ? new String[]{"RAM", "RAM_STORED", "STOW_RAMROD", "TAKE_RAMROD", "BALL", "POWDER"}
+                        : new String[]{"RAM", "BALL", "POWDER"}) {
                     var frames = clips.getAsJsonObject(action).getAsJsonArray("frames");
-                    Part reference = frame(frames.get(0)).get("weapon");
+                    boolean rod = action.startsWith("RAM");
+                    Part reference = frame(rod || action.equals("BALL")
+                            ? clips.getAsJsonObject("POWDER").getAsJsonArray("frames").get(0) : frames.get(0)).get("weapon");
+                    Vector3f previousNormal = null;
                     for (var value : frames) {
-                        var posed = new FirearmFirstPerson().hands(gun, FirearmFirstPerson.place(frame(value), reference, destination), true, false, 1);
+                        var posed = new FirearmFirstPerson().hands(gun, FirearmFirstPerson.place(frame(value), reference, destination), action, false, 1);
                         var bore = posed.get("weapon").rotation().transform(new Vector3f(0, 0, 1));
                         float minimumRise = action.equals("RAM") ? .4F : .5F;
                         assertTrue(bore.y > minimumRise, gun + " " + action + " points the muzzle too low to load");
                         Part arm = posed.get("left_arm");
+                        if (rod) {
+                            var normal = arm.rotation().transform(new Vector3f(0, 0, 1));
+                            if (previousNormal != null) assertTrue(normal.dot(previousNormal) > .94F, action + " wrist flip");
+                            previousNormal = normal;
+                            Part grip = posed.get("tool_grip");
+                            if (grip.scale() == 1) {
+                                var point = arm.rotation().transform(new Vector3f(0, -9, 2.35F)).add(arm.position());
+                                assertEquals(0, point.distance(grip.position()), .002F, action + " missed grip");
+                            }
+                        }
                         for (float x : new float[]{-2.25F, 2.25F}) for (float z : new float[]{-2.25F, 2.25F}) {
                             Vector3f corner = arm.rotation().transform(new Vector3f(x, 2, z)).add(arm.position());
                             float vertical = (float)Math.tan(Math.toRadians(70.0 / 2));
@@ -123,7 +185,7 @@ class FirearmFirstPersonTest {
                             assertEquals(source.get(name).scale(), placed.get(name).scale());
                         }
                         if (action.equals("RAM")) {
-                            var posed = new FirearmFirstPerson().hands(gun, placed, true, false, 1);
+                            var posed = new FirearmFirstPerson().hands(gun, placed, action, false, 1);
                             Part arm = posed.get("left_arm"), rod = posed.get("ramrod");
                             var inverse = new Quaternionf(arm.rotation()).conjugate();
                             var axis = inverse.transform(rod.rotation().transform(new Vector3f(0, 0, 1)));

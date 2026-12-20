@@ -5,7 +5,7 @@ import me.mss1r.axiomata.blueprint.api.definition.BlueprintDefinitions;
 import me.mss1r.axiomata.blueprint.item.BlueprintItem;
 import me.mss1r.axiomata.blueprint.registry.BlueprintItems;
 import me.mss1r.siegeworks.client.gui.GuiPalette;
-import me.mss1r.siegeworks.entity.siege.AbstractFieldGunEntity;
+import me.mss1r.siegeworks.gameplay.ammunition.RoundShotSize;
 import me.mss1r.siegeworks.client.SiegeworksKeyMappings;
 import me.mss1r.siegeworks.gameplay.firearm.FirearmActions;
 import me.mss1r.siegeworks.item.FirearmItem;
@@ -642,8 +642,8 @@ public final class SiegeManualScreen extends Screen {
                         target == MONS_MEG ? ArtilleryPowderCosts.MONS_MEG : ArtilleryPowderCosts.CULVERIN,
                 target == HAND_CANNON || target == ARQUEBUS
                         ? FirearmActions.caliber((FirearmItem) (target == HAND_CANNON ? SiegeworksItems.HAND_CANNON : SiegeworksItems.ARQUEBUS).get())
-                        : target == MONS_MEG ? 490 : AbstractFieldGunEntity.ROUND_SHOT_CALIBER_MM,
-                me.mss1r.siegeworks.gameplay.firearm.FirearmLoad.SHOTS_PER_MATCH
+                        : target == MONS_MEG ? RoundShotSize.MAX_CALIBER : RoundShotSize.DEFAULT_CALIBER,
+                new ItemStack(SiegeworksItems.WHEELLOCK_SPANNER.get()).getMaxDamage()
         };
         return List.of(key(target.id + ".1", bindings), key(target.id + ".2", bindings), key(target.id + ".3", bindings));
     }

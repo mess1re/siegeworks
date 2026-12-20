@@ -13,18 +13,38 @@ import net.minecraftforge.fml.loading.FMLConfig;
 import net.minecraftforge.fml.loading.FMLPaths;
 
 public final class SiegePlatformImpl {
-    public static me.mss1r.siegeworks.item.FirearmItem firearm(String name, boolean matchlock) {
-        return new me.mss1r.siegeworks.item.FirearmItem(name, matchlock, new Item.Properties().stacksTo(1)) {
+    public static me.mss1r.siegeworks.item.FirearmItem firearm(String name, boolean wheellock) {
+        return new me.mss1r.siegeworks.item.FirearmItem(name, wheellock, new Item.Properties().stacksTo(1)) {
             @Override public void initializeClient(java.util.function.Consumer<IClientItemExtensions> consumer) {
-                consumer.accept(new IClientItemExtensions() {
-                    private me.mss1r.siegeworks.client.firearm.FirearmItemRenderer renderer;
-                    @Override public net.minecraft.client.renderer.BlockEntityWithoutLevelRenderer getCustomRenderer() {
-                        if (renderer == null) renderer = new me.mss1r.siegeworks.client.firearm.FirearmItemRenderer();
-                        return renderer;
-                    }
-                });
+                registerFirearmRenderer(consumer);
             }
         };
+    }
+
+    public static Item firearmTool(Item.Properties properties) {
+        return new Item(properties) {
+            @Override public void initializeClient(java.util.function.Consumer<IClientItemExtensions> consumer) {
+                registerFirearmRenderer(consumer);
+            }
+        };
+    }
+
+    public static Item powderFlask(Item.Properties properties) {
+        return new me.mss1r.siegeworks.item.PowderFlaskItem(properties) {
+            @Override public void initializeClient(java.util.function.Consumer<IClientItemExtensions> consumer) {
+                registerFirearmRenderer(consumer);
+            }
+        };
+    }
+
+    private static void registerFirearmRenderer(java.util.function.Consumer<IClientItemExtensions> consumer) {
+        consumer.accept(new IClientItemExtensions() {
+            private me.mss1r.siegeworks.client.firearm.FirearmItemRenderer renderer;
+            @Override public net.minecraft.client.renderer.BlockEntityWithoutLevelRenderer getCustomRenderer() {
+                if (renderer == null) renderer = new me.mss1r.siegeworks.client.firearm.FirearmItemRenderer();
+                return renderer;
+            }
+        });
     }
 
     public static me.mss1r.siegeworks.block.IncendiaryPotBlock incendiaryPot(net.minecraft.world.level.block.state.BlockBehaviour.Properties properties) {

@@ -3,6 +3,7 @@ package me.mss1r.siegeworks.client.firearm;
 import me.mss1r.siegeworks.item.FirearmItem;
 import me.mss1r.siegeworks.gameplay.firearm.FirearmActions;
 import me.mss1r.siegeworks.gameplay.firearm.FirearmLoad;
+import me.mss1r.siegeworks.gameplay.firearm.FirearmStack;
 import me.mss1r.siegeworks.platform.MinecraftVersionCompat;
 import me.mss1r.siegeworks.network.FirearmFireC2SPayload;
 import me.mss1r.siegeworks.network.SiegeworksNetworking;
@@ -13,9 +14,18 @@ import net.minecraft.world.entity.LivingEntity;
 
 public final class FirearmClient {
     private static boolean jumpHeld;
+    private static boolean jumpConsumed;
     private static float zoom, previousZoom;
     private static boolean wasAiming;
     private FirearmClient() {}
+
+    public static boolean suppressJump(LivingEntity player) {
+        // Releasing use before space must not turn the tail of a shot into a jump.
+        if (jumpConsumed || aiming(player)) return true;
+        // The server sends AIM a tick or more after local item use starts.
+        return player.isUsingItem() && player.getUseItem().getItem() instanceof FirearmItem gun
+                && FirearmStack.load(player.getUseItem()).accepts(FirearmLoad.Operation.FIRE, gun.wheellock());
+    }
 
     public static float partialTick() {
         //? if <1.21 {
@@ -57,7 +67,9 @@ public final class FirearmClient {
         boolean aim=client.player!=null && client.screen==null && aiming(client.player);
         zoom=net.minecraft.util.Mth.approach(zoom,aim ? 1 : 0,aim ? .08F : .16F);
         boolean jump = client.options.keyJump.isDown();
-        if (client.player != null && client.screen == null && aiming(client.player) && jump && !jumpHeld) {
+        if (!jump || client.player == null) jumpConsumed = false;
+        else if (client.screen == null && suppressJump(client.player)) jumpConsumed = true;
+        if (aim && jump && !jumpHeld) {
             SiegeworksNetworking.sendToServer(FirearmFireC2SPayload.INSTANCE);
         }
         jumpHeld = jump;

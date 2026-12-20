@@ -1,7 +1,10 @@
 package me.mss1r.siegeworks.integration.epicfight;
 
+import me.mss1r.siegeworks.gameplay.firearm.FirearmActions;
 import me.mss1r.siegeworks.client.firearm.FirearmAnimation;
+import me.mss1r.siegeworks.item.FirearmItem;
 import net.minecraft.util.Mth;
+import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.HumanoidArm;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.phys.Vec3;
@@ -11,7 +14,6 @@ import org.joml.Quaternionf;
 import org.joml.Vector3f;
 import yesman.epicfight.api.animation.Joint;
 import yesman.epicfight.api.animation.JointTransform;
-import yesman.epicfight.api.animation.LivingMotions;
 import yesman.epicfight.api.animation.Pose;
 import yesman.epicfight.api.model.Armature;
 import yesman.epicfight.api.utils.math.OpenMatrix4f;
@@ -22,6 +24,8 @@ import java.util.Map;
 
 /** Applies the firearm pose to EF's torso and articulated arms over its locomotion layer. */
 public final class EpicFirearmRig {
+    private static final String[] STANCE = {"Root", "Thigh_R", "Leg_R", "Knee_R", "Thigh_L", "Leg_L", "Knee_L"};
+    private static final String[] BRACED_JOINTS = {"Chest", "Head", "Shoulder_R", "Shoulder_L"};
     private static final float VIEWMODEL_FORWARD = .25F;
     private static final float VIEWMODEL_DROP = .05F;
 
@@ -43,99 +47,186 @@ public final class EpicFirearmRig {
         Pose pose = viewSpace ? Animations.BIPED_IDLE.get().getRawPose(0)
                 : patch.getClientAnimator().baseLayer.getEnabledPose(patch, true, partialTick);
         String action = EpicFirearmAnimations.activeAction(entity);
-        var actionMotion = EpicFirearmAnimations.actionMotion(action);
-        if (!FirearmAnimation.holds(entity) || actionMotion == null
-                && !viewSpace && !EpicFirearmMotion.reloadHandoff(entity, action, false)) {
+        if (!FirearmAnimation.holds(entity) || !viewSpace && entity.isUsingItem()
+                && entity.getUsedItemHand() == InteractionHand.OFF_HAND) {
             return new Frame(pose, Map.of(), new Vector3f(), true, ItemStack.EMPTY);
         }
 
+        if (!viewSpace && entity.getMainHandItem().getItem() instanceof FirearmItem gun) {
+            return EpicFirearmPlayback.sample(patch, pose, gun.wheellock(), action, partialTick);
+        }
+        return procedural(patch, pose, action, partialTick, viewSpace);
+    }
+
+    static Frame procedural(LivingEntityPatch<?> patch, Pose pose, String action, float partialTick, boolean viewSpace) {
+        var entity = patch.getOriginal();
         boolean left = entity.getMainArm() == HumanoidArm.LEFT;
         float sign = left ? -1 : 1;
-        OpenMatrix4f model = patch.getModelMatrix(partialTick);
-        if (!viewSpace && actionMotion == LivingMotions.AIM) {
-            var motion = EpicFirearmMotion.sample(entity, action, false, 0, 0, partialTick);
-            return shoulderStance(patch.getArmature(), pose, motion, sign, model,
-                    entity.getViewVector(partialTick), entity.getViewYRot(partialTick));
+        if (!viewSpace && action.equals("GUARD")) {
+            float stride = EpicFirearmMotion.guardStride(entity, partialTick);
+            if (stride > 0) braceShoulders(patch.getArmature(), pose, stride);
         }
-        float bodyYaw = (float) -Mth.atan2(model.m20, model.m22) * Mth.RAD_TO_DEG;
-        float aimYaw = viewSpace ? 0 : sign * Mth.wrapDegrees(bodyYaw - entity.getViewYRot(partialTick));
-        float pitch = viewSpace ? 0 : entity.getViewXRot(partialTick);
-        var motion = EpicFirearmMotion.sample(entity, action, viewSpace, pitch, aimYaw, partialTick);
+        var motion = EpicFirearmMotion.sample(patch, pose, action, viewSpace, partialTick);
         Armature armature = patch.getArmature();
         poseTorso(pose, -sign * motion.turn(), motion.lean(), motion.loading(), viewSpace);
         OpenMatrix4f[] base = armature.getPoseAsTransformMatrix(pose, false);
         Arm mainArm = new Arm(armature, base, left ? "L" : "R");
         Arm supportArm = new Arm(armature, base, left ? "R" : "L");
         Vector3f main = toArmature(EpicFirearmMotion.point(motion.gun(), motion.mainGrip()), sign);
-        Vector3f support = motion.support() == null ? null : toArmature(motion.support(), sign);
-        Vector3f offset = viewSpace ? new Vector3f(0, -VIEWMODEL_DROP, -VIEWMODEL_FORWARD) : new Vector3f();
-        // The two hands and props retain the same contacts when the base stance moves.
-        if (support == null) {
-            mainArm.fit(main, offset);
-        } else {
-            for (int i = 0; i < 10; i++) {
-                mainArm.fit(main, offset);
-                supportArm.fit(support, offset);
-            }
+        Vector3f support = toArmature(motion.support(), sign);
+        float workWeight = motion.rightWorking();
+        if (workWeight > 0) {
+            Vector3f hold = new Vector3f(main);
+            main.lerp(support, workWeight);
+            support.lerp(hold, workWeight);
+            lookAtWork(pose, sign, motion);
         }
-        mainArm.solve(pose, main.add(offset), new Vector3f(sign * .53F, -1, .32F));
-        if (support != null) {
-            support.add(offset);
-            if (viewSpace && motion.relaxedOffhand() > 0) {
-                // The forward viewmodel shift is for the gun. Restore the resting arm's depth.
-                float retraction = VIEWMODEL_FORWARD * motion.relaxedOffhand();
-                Joint chest = armature.searchJointByName("Chest");
-                supportArm.retract(pose, matrix(base[chest.getId()]), retraction);
-                support.z += retraction;
+        Vector3f offset = viewSpace ? new Vector3f(0, -VIEWMODEL_DROP, -VIEWMODEL_FORWARD) : new Vector3f();
+        float relaxed = viewSpace ? 0 : motion.relaxedOffhand();
+        // Keep both contacts on the prop as the shoulders move during a step.
+        for (int i = 0; workWeight < 1 && i < 10; i++) {
+            boolean moved = mainArm.fit(main, offset);
+            if (relaxed < 1) moved |= supportArm.fit(support, offset);
+            if (!moved) break;
+        }
+        offset.mul(1 - workWeight);
+        if (workWeight > 0) {
+            Matrix4f chest = matrix(base[armature.searchJointByName("Chest").getId()]);
+            mainArm.reachUp(pose, chest, main, workWeight);
+        }
+        Matrix4f stock = new Matrix4f().rotationY(Mth.PI).scale(sign, 1, 1)
+                .rotate(motion.gun().rotation()).scale(sign, 1, 1);
+        // Keep the gun-side elbow outside the ribs when the grip crosses the chest.
+        float reachAcross = viewSpace ? 0 : motion.loading();
+        Vector3f elbow = new Vector3f(sign * (.24F + .59F * reachAcross), -1, .52F - .24F * reachAcross);
+        // With the arm hanging down, bend the elbow back so the fist stays in line with the stock.
+        if (relaxed > 0) elbow.lerp(new Vector3f(0, 0, 1), relaxed);
+        if (workWeight > 0) elbow.lerp(new Vector3f(sign, -.65F, -.32F), workWeight);
+        mainArm.solve(pose, main.add(offset), elbow, stock);
+        support.add(offset);
+        if (viewSpace && motion.relaxedOffhand() > 0) {
+            float retraction = VIEWMODEL_FORWARD * motion.relaxedOffhand();
+            Joint chest = armature.searchJointByName("Chest");
+            supportArm.retract(pose, matrix(base[chest.getId()]), retraction);
+            support.z += retraction;
+        }
+        if (relaxed < 1) {
+            Vector3f bend = new Vector3f(-sign * .28F, -1, .51F);
+            if (relaxed == 0) supportArm.solve(pose, support, bend);
+            else {
+                Pose working = new Pose();
+                supportArm.solve(working, support, bend);
+                Pose blended = Pose.interpolatePose(working, pose, relaxed);
+                for (String name : working.getJointTransformData().keySet()) pose.putJointData(name, blended.orElseEmpty(name));
             }
-            supportArm.solve(pose, support, new Vector3f(-sign * .45F, -1, .18F));
         }
         return new Frame(pose, motion.equipment(), offset, motion.showOffhand(), motion.material());
     }
 
-    private static Frame shoulderStance(Armature armature, Pose pose, EpicFirearmMotion.Frame motion,
-                                        float sign, OpenMatrix4f model, Vec3 look, float viewYaw) {
-        Matrix4f inverseModel = new Matrix4f().rotationY(Mth.PI).mul(matrix(model)).invert();
-        Vector3f direction = inverseModel.transformDirection(new Vector3f((float) look.x, (float) look.y, (float) look.z)).normalize();
-        Vec3 horizontal = Vec3.directionFromRotation(0, viewYaw);
-        Vector3f heading = inverseModel.transformDirection(new Vector3f((float) horizontal.x, 0, (float) horizontal.z));
-        float yaw = (float) Mth.atan2(-heading.x, -heading.z);
-        float pitch = (float) Math.asin(Mth.clamp(direction.y, -1, 1)) * Mth.RAD_TO_DEG;
-        float kick = -motion.gun().rotation().getEulerAnglesXYZ(new Vector3f()).x * Mth.RAD_TO_DEG;
-        Pose authored = EpicFirearmAnimations.shoulderPose(sign < 0, Mth.clamp(pitch + kick, -90, 90));
-        authored.getJointTransformData().forEach((name, transform) -> {
-            if (!name.equals("Root")) pose.putJointData(name, transform.copy());
+    static void upperBody(Armature rig, Pose base, Pose clip, boolean left) {
+        var root = rig.searchJointByName("Root");
+        var torso = rig.searchJointByName("Torso");
+        var parent = rig.getBoundTransformFor(base, root);
+        Matrix4f body = matrix(rig.getBoundTransformFor(clip, torso));
+        // The feet follow EF. Rebase the chest on the current pelvis so strafing
+        // doesn't rotate the hands away from the gun.
+        if (left) body.scale(-1, 1, 1).scaleLocal(-1, 1, 1);
+        local(base, torso, matrix(parent), body);
+        clip.getJointTransformData().forEach((name, value) -> {
+            if (name.equals("Root") || name.equals("Torso") || name.startsWith("Thigh")
+                    || name.startsWith("Leg") || name.startsWith("Knee")) return;
+            var joint = value.copy();
+            if (left) {
+                joint.translation().x *= -1;
+                joint.rotation().y *= -1;
+                joint.rotation().z *= -1;
+                if (name.endsWith("_R") || name.endsWith("_L"))
+                    name = name.substring(0, name.length() - 1) + (name.endsWith("_R") ? "L" : "R");
+            }
+            base.putJointData(name, joint);
         });
-        Joint root = armature.searchJointByName("Root");
-        OpenMatrix4f[] keyed = armature.getPoseAsTransformMatrix(pose, false);
-        local(pose, root, new Matrix4f(),
-                new Matrix4f().rotationY(yaw).setTranslation(position(keyed[root.getId()])));
+    }
 
-        // The keyframes include the weapon socket on the same skeleton as both hands.
-        var joints = armature.getPoseAsTransformMatrix(pose, false);
-        Joint grip = armature.searchJointByName(sign > 0 ? "Tool_R" : "Tool_L");
-        Matrix4f wrist = matrix(joints[grip.getId()]);
-        Quaternionf orientation = new Matrix4f().rotationY(Mth.PI).scale(sign, 1, 1)
-                .mul(wrist).scale(sign, 1, 1).getNormalizedRotation(new Quaternionf());
-        float scale = motion.gun().scale();
-        Vector3f origin = toArmature(wrist.getTranslation(new Vector3f()), sign).mul(16)
-                .sub(orientation.transform(new Vector3f(motion.mainGrip()).mul(scale)));
-        var gun = new FirearmAnimation.Part(origin, orientation, scale);
-        // The keyed stance owns the torso and main wrist. Only the support hand
-        // follows the weapon's fore-end or ignition gesture.
-        Arm supportArm = new Arm(armature, joints, sign > 0 ? "L" : "R");
-        supportArm.solve(pose, toArmature(EpicFirearmMotion.supportPoint(gun, motion), sign),
-                new Vector3f(-sign * .45F, -1, .18F));
-        var equipment = motion.equipment();
-        equipment.put("weapon", gun);
-        if (motion.trigger() != null) {
-            Quaternionf change = new Quaternionf(orientation).mul(new Quaternionf(motion.gun().rotation()).conjugate());
-            var trigger = motion.trigger();
-            equipment.put("trigger", new FirearmAnimation.Part(
-                    change.transform(new Vector3f(trigger.position()).sub(motion.gun().position())).add(origin),
-                    new Quaternionf(change).mul(trigger.rotation()), scale));
+    static void plantFeet(LivingEntityPatch<?> patch, Pose base, Pose clip, float partial) {
+        var entity = patch.getOriginal();
+        if (entity.onGround() && !entity.isPassenger() && !entity.isCrouching()) {
+            float planted = 1 - EpicFirearmMotion.guardStride(entity, partial);
+            if (planted > 0) {
+                Pose stance = planted == 1 ? clip : Pose.interpolatePose(base, clip, planted);
+                for (String name : STANCE) base.putJointData(name, stance.orElseEmpty(name));
+            }
         }
-        return new Frame(pose, equipment, new Vector3f(), motion.showOffhand(), motion.material());
+    }
+
+    static Frame shoulderCycle(LivingEntityPatch<?> patch, Pose base, boolean left, boolean wheellock, float frame, float partial) {
+        Armature rig = patch.getArmature();
+        var animation = wheellock ? EpicFirearmAnimations.ARQUEBUS_SHOULDER : EpicFirearmAnimations.HAND_CANNON_SHOULDER;
+        Pose clip = animation.get().getRawPose(frame / 20);
+        plantFeet(patch, base, clip, partial);
+        upperBody(rig, base, clip, left);
+        // The hand cannon holds the same sight line while the fuse burns.
+        float cycle = wheellock || frame < 14 ? frame : Math.max(14, frame - FirearmActions.HAND_CANNON_SHOT_TICK);
+        float sight = Mth.clamp(cycle / 8, 0, 1) * Mth.clamp((37 - cycle) / 10, 0, 1);
+        if (sight > 0) {
+            Vec3 look = patch.getOriginal().getViewVector(partial);
+            Vector3f direction = new Matrix4f().rotationY(Mth.PI).mul(matrix(patch.getModelMatrix(partial)))
+                    .invert().transformDirection(new Vector3f((float) look.x, (float) look.y, (float) look.z)).normalize();
+            float yaw = (float) Mth.atan2(-direction.x, -direction.z);
+            float pitch = (float) Math.asin(Mth.clamp(direction.y, -1, 1));
+            Joint chest = rig.searchJointByName("Chest");
+            Matrix4f keyed = matrix(rig.getBoundTransformFor(base, chest));
+            Matrix4f aimed = new Matrix4f().rotateY(yaw * sight).rotateX(pitch * sight).mul(keyed)
+                    .setTranslation(keyed.m30(), keyed.m31(), keyed.m32());
+            local(base, chest, matrix(rig.getBoundTransformFor(base, rig.searchJointByName("Torso"))), aimed);
+        }
+        Joint tool = rig.searchJointByName(left ? "Tool_L" : "Tool_R");
+        Matrix4f palm = matrix(rig.getBoundTransformFor(base, tool));
+        float sign = left ? -1 : 1;
+        Quaternionf angle = new Matrix4f().rotationY(Mth.PI).scale(sign, 1, 1)
+                .mul(palm).scale(sign, 1, 1).getNormalizedRotation(new Quaternionf());
+        float slide = cycle <= 37 ? 0 : cycle < 40 ? .7F * (cycle - 37) / 3 : .7F + .3F * (cycle - 40) / 4;
+        float scale = wheellock ? .7F : 1;
+        Vector3f grip = wheellock
+                ? new Vector3f(0, -2.35F, -10.5F).lerp(new Vector3f(0, .35F, -2.7F), slide)
+                : new Vector3f(0, -.7F, -4).lerp(new Vector3f(0, .15F, 2), slide);
+        boolean igniting = !wheellock && frame >= 16 && frame < 34;
+        Vector3f origin = toArmature(palm.getTranslation(new Vector3f()), sign).mul(16)
+                .sub(angle.transform(grip.mul(scale)));
+        return new Frame(base, Map.of("weapon", new FirearmAnimation.Part(origin, angle, scale)),
+                new Vector3f(), cycle >= 39 || igniting, ItemStack.EMPTY);
+    }
+
+    private static void lookAtWork(Pose pose, float sign, EpicFirearmMotion.Frame motion) {
+        Vector3f hand = motion.support();
+        Vector3f focus = EpicFirearmMotion.point(motion.gun(), new Vector3f(0, 1.46F, 20.25F));
+        float high = Mth.clamp((focus.y - 1.4F) * 4, 0, 1);
+        focus.lerp(EpicFirearmMotion.point(motion.gun(), new Vector3f(1, 1, -7)), 1 - high);
+        focus.lerp(hand, .4F);
+        float yaw = (float) Mth.atan2(sign * focus.x, focus.z);
+        float pitch = (float) Mth.atan2(focus.y - 1.63F, Math.hypot(focus.x, focus.z));
+        JointTransform head = pose.orElseEmpty("Head").copy();
+        Quaternionf look = new Quaternionf().rotationYXZ(Mth.clamp(yaw, -.85F, .85F),
+                Mth.clamp(pitch, -.68F, .35F), 0);
+        head.rotation().rotateX(-(7 + motion.lean() + .45F * Math.abs(motion.turn())) * Mth.DEG_TO_RAD)
+                .mul(new Quaternionf().slerp(look, motion.rightWorking()));
+        pose.putJointData("Head", head);
+    }
+
+    private static void braceShoulders(Armature rig, Pose pose, float stride) {
+        // EF swings the shoulders in opposite directions during a sprint. Both hands share one stock here.
+        Pose idle = Animations.BIPED_IDLE.get().getRawPose(0);
+        Joint torso = rig.searchJointByName("Torso");
+        Joint root = rig.searchJointByName("Root");
+        Matrix4f body = matrix(rig.getBoundTransformFor(pose, torso));
+        Vector3f bodyPosition = body.getTranslation(new Vector3f());
+        Quaternionf rest = matrix(rig.getBoundTransformFor(idle, torso)).getNormalizedRotation(new Quaternionf());
+        Quaternionf turn = body.getNormalizedRotation(new Quaternionf()).slerp(rest, .45F * stride);
+        local(pose, torso, matrix(rig.getBoundTransformFor(pose, root)), body.rotation(turn).setTranslation(bodyPosition));
+        for (String name : BRACED_JOINTS) {
+            var joint = pose.orElseEmpty(name).copy();
+            joint.rotation().slerp(idle.orElseEmpty(name).rotation(), (name.equals("Head") ? .65F : .85F) * stride);
+            pose.putJointData(name, joint);
+        }
     }
 
     private static void poseTorso(Pose pose, float turn, float lean, float loading, boolean viewSpace) {
@@ -150,7 +241,10 @@ public final class EpicFirearmRig {
         pose.putJointData("Chest", chest);
         JointTransform head = pose.orElseEmpty("Head").copy();
         head.rotation().premul(twist.conjugate());
-        if (!viewSpace) head.rotation().rotateX(loading * 8 * Mth.DEG_TO_RAD);
+        if (!viewSpace) {
+            float focus = loading * (7 + lean + .45F * Math.abs(turn));
+            head.rotation().rotateX(focus * Mth.DEG_TO_RAD);
+        }
         pose.putJointData("Head", head);
     }
 
@@ -178,20 +272,34 @@ public final class EpicFirearmRig {
             restFlex = matrix(forearm.getLocalTransform()).getEulerAnglesXYZ(new Vector3f()).x;
         }
 
+        void reachUp(Pose pose, Matrix4f chest, Vector3f target, float weight) {
+            float lift = weight * Mth.clamp((target.y - origin.y - .22F) * .38F, 0, .095F);
+            if (lift == 0) return;
+            shoulder.m31(shoulder.m31() + lift);
+            origin.y += lift;
+            local(pose, collar, chest, shoulder);
+        }
+
         void retract(Pose pose, Matrix4f chest, float distance) {
             shoulder.m32(shoulder.m32() + distance);
             origin.z += distance;
             local(pose, collar, chest, shoulder);
         }
 
-        void fit(Vector3f target, Vector3f offset) {
+        boolean fit(Vector3f target, Vector3f offset) {
             Vector3f delta = new Vector3f(target).add(offset).sub(origin);
             float distance = delta.length();
             float reach = upperLength + forearmLength - .014F;
-            if (distance > reach) offset.sub(delta.mul((distance - reach) / distance));
+            if (distance <= reach + .00001F) return false;
+            offset.sub(delta.mul((distance - reach) / distance));
+            return true;
         }
 
         void solve(Pose pose, Vector3f target, Vector3f bendHint) {
+            solve(pose, target, bendHint, null);
+        }
+
+        void solve(Pose pose, Vector3f target, Vector3f bendHint, Matrix4f tool) {
             Vector3f axis = new Vector3f(target).sub(origin);
             float distance = Mth.clamp(axis.length(), Math.abs(upperLength - forearmLength) + .002F,
                     upperLength + forearmLength - .002F);
@@ -217,7 +325,8 @@ public final class EpicFirearmRig {
             Matrix4f forearmGlobal = bone(hinge, forearmDirection, elbowPosition);
             local(pose, upper, shoulder, upperGlobal);
             local(pose, forearm, upperGlobal, forearmGlobal);
-            pose.putJointData(wrist.getName(), JointTransform.empty());
+            if (tool == null) pose.putJointData(wrist.getName(), JointTransform.empty());
+            else local(pose, wrist, forearmGlobal, tool.setTranslation(wristPosition));
             // EF's elbow weights follow the upper arm. Its own ranged poses
             // extend this joint along the upper bone as the forearm folds.
             JointTransform crease = JointTransform.empty();
@@ -232,7 +341,7 @@ public final class EpicFirearmRig {
         return new Matrix4f(new Matrix3f(hinge, direction, cross)).setTranslation(origin);
     }
 
-    private static void local(Pose pose, Joint joint, Matrix4f parent, Matrix4f global) {
+    static void local(Pose pose, Joint joint, Matrix4f parent, Matrix4f global) {
         Matrix4f delta = matrix(joint.getLocalTransform()).invert().mul(new Matrix4f(parent).invert()).mul(global);
         pose.putJointData(joint.getName(), JointTransform.fromMatrixWithoutScale(epic(delta)));
     }

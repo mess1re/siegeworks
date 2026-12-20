@@ -3,6 +3,7 @@ package me.mss1r.siegeworks.registry;
 import dev.architectury.registry.registries.DeferredRegister;
 import dev.architectury.registry.registries.RegistrySupplier;
 import me.mss1r.siegeworks.Siegeworks;
+import me.mss1r.siegeworks.item.crafting.PowderFlaskDyeRecipe;
 import me.mss1r.siegeworks.item.crafting.SiegeLadderExtensionRecipe;
 import me.mss1r.siegeworks.item.crafting.SiegeManualRecipe;
 import net.minecraft.core.registries.Registries;
@@ -22,6 +23,8 @@ public final class SiegeworksRecipes {
     public static final RegistrySupplier<RecipeSerializer<SiegeLadderExtensionRecipe>> SIEGE_LADDER_EXTENSION =
             SERIALIZERS.register("siege_ladder_extension",
                     () -> new SimpleCraftingRecipeSerializer<>(SiegeLadderExtensionRecipe::new));
+    public static final RegistrySupplier<RecipeSerializer<PowderFlaskDyeRecipe>> POWDER_FLASK_DYE =
+            SERIALIZERS.register("powder_flask_dye", () -> new SimpleCraftingRecipeSerializer<>(PowderFlaskDyeRecipe::new));
     public static final RegistrySupplier<RecipeSerializer<SiegeManualRecipe>> SIEGE_MANUAL =
             SERIALIZERS.register("siege_manual", () -> new SimpleCraftingRecipeSerializer<>(SiegeManualRecipe::new));
     public static final RegistrySupplier<RecipeSerializer<me.mss1r.siegeworks.item.crafting.CastingRecipe>> CASTING_SERIALIZER =

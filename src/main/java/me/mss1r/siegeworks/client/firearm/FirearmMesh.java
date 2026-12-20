@@ -29,11 +29,17 @@ public final class FirearmMesh implements ResourceManagerReloadListener {
     private final Map<String, List<PalmFit>> palmFits = new HashMap<>();
     private final Map<GripKey, List<GripSegment>> gripRails = new HashMap<>();
 
+    static String flaskModel(net.minecraft.world.item.ItemStack stack) {
+        if (stack.is(me.mss1r.siegeworks.registry.SiegeworksItems.POWDER_FLASK_COPPER.get())) return "powder_flask_copper";
+        return stack.is(me.mss1r.siegeworks.registry.SiegeworksItems.POWDER_FLASK_DUSK.get())
+                ? "powder_flask_dusk" : "powder_flask";
+    }
+
     @Override public void onResourceManagerReload(ResourceManager manager) {
         models.clear();
         palmFits.clear();
         gripRails.clear();
-        for (String name : List.of("hand_cannon", "arquebus", "firearm_loading_ramrod")) {
+        for (String name : List.of("hand_cannon", "arquebus", "powder_flask", "powder_flask_dusk")) {
             ResourceLocation id = MinecraftVersionCompat.id("siegeworks", "models/firearm/" + name + ".json");
             try (var reader = manager.getResourceOrThrow(id).openAsReader()) {
                 var root = JsonParser.parseReader(reader).getAsJsonObject();
@@ -64,7 +70,12 @@ public final class FirearmMesh implements ResourceManagerReloadListener {
                     low.min(point(vertex)); high.max(point(vertex));
                 }
                 Vector3f groundOrigin = new Vector3f((low.x+high.x)/2, low.y, (low.z+high.z)/2).div(16);
-                models.put(name, new Model(MinecraftVersionCompat.id("siegeworks", "textures/item/" + name + ".png"), Map.copyOf(parts), socket, ignition, groundOrigin));
+                var mesh = Map.copyOf(parts);
+                models.put(name, new Model(MinecraftVersionCompat.id("siegeworks", "textures/item/" + name + ".png"), mesh, socket, ignition, groundOrigin));
+                if (name.equals("powder_flask")) {
+                    models.put("powder_flask_copper", new Model(MinecraftVersionCompat.id("siegeworks", "textures/item/powder_flask_copper.png"),
+                            mesh, socket, ignition, groundOrigin));
+                }
             } catch (Exception exception) {
                 me.mss1r.siegeworks.Siegeworks.LOG.error("Cannot load firearm model {}", id, exception);
             }
@@ -160,7 +171,7 @@ public final class FirearmMesh implements ResourceManagerReloadListener {
         }
     }
 
-    public void renderIcon(String name, PoseStack poses, MultiBufferSource buffers, int light, int overlay) {
+    public void renderIcon(String name, PoseStack poses, MultiBufferSource buffers, int light, int overlay, boolean stored) {
         Model model = models.get(name);
         if (model == null) return;
         var rotation = new org.joml.Quaternionf().rotationZ((float)Math.toRadians(-45))
@@ -175,21 +186,51 @@ public final class FirearmMesh implements ResourceManagerReloadListener {
         poses.scale(scale,scale,scale);
         poses.translate(-center.x/16,-center.y/16,-center.z/16);
         poses.mulPose(rotation);
-        render(name,poses,buffers,light,overlay);
+        render(name, poses, buffers, light, overlay, part -> visibleAtRest(part, stored));
     }
 
     public void render(String name, PoseStack poses, MultiBufferSource buffers, int light, int overlay) {
-        render(name,poses,buffers,light,overlay,part->true);
+        render(name,poses,buffers,light,overlay,part -> visibleAtRest(part, false));
     }
 
     public void render(String name, PoseStack poses, MultiBufferSource buffers, int light, int overlay,
                        java.util.function.Predicate<String> visiblePart) {
+        render(name, poses, buffers, light, overlay, visiblePart, Map.of());
+    }
+
+    void renderRamrod(PoseStack pose, MultiBufferSource buffers, int light, int overlay) {
+        // Both the item and the reload clips use the heel of the rod as their origin.
+        pose.pushPose();
+        pose.translate(0, -.09F / 16, 3.55F / 16);
+        render("arquebus", pose, buffers, light, overlay, "ramrod_detail"::equals);
+        pose.popPose();
+    }
+
+    static boolean visibleAtRest(String part, boolean stored) {
+        return !part.equals("winding_key") && (stored || !part.equals("ramrod_detail"));
+    }
+
+    void render(String name, PoseStack poses, MultiBufferSource buffers, int light, int overlay,
+                java.util.function.Predicate<String> visiblePart, Map<String, FirearmAnimation.Part> transforms) {
         Model model = models.get(name);
         if (model == null) return;
         VertexConsumer buffer = buffers.getBuffer(RenderType.entityCutoutNoCull(model.texture));
-        var pose = poses.last();
         for (var part : model.parts.entrySet()) {
           if(!visiblePart.test(part.getKey())) continue;
+          var motion = transforms.isEmpty() ? null : transforms.get(switch (part.getKey()) {
+              case "dog", "holder_arm", "link_upper_pin", "link_lower_pin" -> "holder";
+              case "wheel_shaft", "steel_wheel", "brass_disc" -> "wheel_rotation";
+              case "pan_cover" -> "pan_lid";
+              case "winding_key" -> "key";
+              case "trigger" -> "trigger_motion";
+              default -> part.getKey();
+          });
+          if (motion != null) {
+              if (motion.scale() < .001F) continue;
+              poses.pushPose();
+              FirearmAnimation.transform(poses, motion);
+          }
+          var pose = poses.last();
           for (Quad quad : part.getValue()) {
             Vector3f n = pose.normal().transform(new Vector3f(quad.normal));
             for (float[] v : quad.vertices) {
@@ -204,6 +245,7 @@ public final class FirearmMesh implements ResourceManagerReloadListener {
                 //?}
             }
           }
+          if (motion != null) poses.popPose();
         }
     }
 }

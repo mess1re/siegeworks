@@ -4,6 +4,7 @@ import com.google.gson.JsonParser;
 import me.mss1r.siegeworks.client.firearm.FirearmAnimation.Part;
 import me.mss1r.siegeworks.platform.MinecraftVersionCompat;
 import net.minecraft.server.packs.resources.ResourceManager;
+import net.minecraft.util.Mth;
 import org.joml.Matrix3f;
 import org.joml.Quaternionf;
 import org.joml.Vector3f;
@@ -60,28 +61,25 @@ final class FirearmFirstPerson {
         return result;
     }
 
-    Map<String,Part> hands(String gun, Map<String,Part> frame, boolean active, boolean support, float loading) {
+    Map<String,Part> hands(String gun, Map<String,Part> frame, String action, boolean support, float loading) {
+        boolean active = !action.equals("CARRY");
         if(frame.isEmpty())return frame;
         Map<String,Part> result=new HashMap<>(frame);
         for(boolean left:new boolean[]{false,true}) {
             String name=left ? "left_arm" : "right_arm";
-            Part source=frame.get(name);
-            Vector3f grip=source.rotation().transform(new Vector3f(left ? 1 : -1,-9,0)).add(source.position());
-            Vector3f shaft=null;
-            boolean component=left && frame.containsKey("component");
-            if(left && frame.containsKey("ramrod")) {
-                Part rod=frame.get("ramrod");
-                shaft=rod.rotation().transform(new Vector3f(0,0,1));
-                float distance=new Vector3f(grip).sub(rod.position()).dot(shaft);
-                grip=new Vector3f(rod.position()).add(new Vector3f(shaft).mul(Math.max(0,Math.min(24,distance))));
-            } else if(component) grip=new Vector3f(frame.get("component").position());
-            Part hand = arm(grip,left,active ? shaft : null,component,active,loading);
-            if (gun.equals("arquebus") && (!left || support && !component && shaft == null)) {
+            var contact = FirearmAnimation.contact(frame, action, left);
+            var grip = contact.grip();
+            var shaft = contact.shaft();
+            var target = contact.target();
+            boolean component = contact.component();
+            float tool = contact.weight(), roll = contact.roll();
+            Part hand = arm(grip, left, active ? shaft : null, tool, active, loading, roll, target);
+            if (gun.equals("arquebus") && (!left || support && !component && shaft == null && tool < 1)) {
                 Part weapon = frame.get("weapon");
                 var weaponToGrip = new org.joml.Matrix4f().rotation(new Quaternionf(hand.rotation()).conjugate())
                         .translate(new Vector3f(weapon.position()).sub(grip))
                         .rotate(weapon.rotation()).scale(weapon.scale());
-                float offset = FirearmMesh.INSTANCE.palmOffset(gun, weaponToGrip);
+                float offset = FirearmMesh.INSTANCE.palmOffset(gun, weaponToGrip) * (1 - tool);
                 hand = new Part(new Vector3f(hand.position()).add(
                         hand.rotation().transform(new Vector3f(0, 0, offset))), hand.rotation(), hand.scale());
             }
@@ -93,7 +91,7 @@ final class FirearmFirstPerson {
         return result;
     }
 
-    private static Part arm(Vector3f grip, boolean left, Vector3f shaft, boolean component, boolean active, float loading) {
+    private static Part arm(Vector3f grip, boolean left, Vector3f shaft, float tool, boolean active, float loading, float roll, Part target) {
         // The sleeve extends towards the lower edge of the view, not towards a
         // world-space shoulder. Its dimensions and the wrist contact stay fixed.
         Vector3f y = active ? new Vector3f(left ? 1.5F : -1.5F,-1,-1.5F).normalize()
@@ -105,11 +103,18 @@ final class FirearmFirstPerson {
             y.lerp(towardsCamera, loading).normalize();
         }
         Vector3f z;
-        if(shaft!=null) {
+        if (shaft != null && target != null) {
+            // The shaft reverses during the flip. Project a fixed palm normal onto
+            // its cross section so the hand doesn't swap sides halfway through.
+            z = new Vector3f(-.54F, .48F, -.76F);
+            z.fma(-z.dot(shaft), shaft);
+            if (z.lengthSquared() < 1e-6F) z.set(1, 0, 0).cross(shaft);
+            z.normalize();
+            y.fma(-y.dot(z), z).normalize();
+        } else if(shaft!=null) {
             z=new Vector3f(shaft).cross(y);
             if(z.lengthSquared()<1e-6F)z.set(1,0,0);
             z.normalize();
-            if(z.z<0)z.negate();
         } else {
             z=new Vector3f(0,0,1).sub(new Vector3f(y).mul(y.z)).normalize();
         }
@@ -117,7 +122,11 @@ final class FirearmFirstPerson {
         z=new Vector3f(x).cross(y).normalize();
         Quaternionf rotation=new Matrix3f().setColumn(0,x).setColumn(1,y).setColumn(2,z)
                 .getNormalizedRotation(new Quaternionf());
-        Vector3f localGrip=new Vector3f(0,-9,shaft!=null ? 2.35F : component ? -2.3F : 0);
+        if (shaft == null) rotation.rotateY(roll);
+        Vector3f localGrip=new Vector3f(0,-9,shaft!=null ? 2.35F : -2.3F * tool);
+        // Keep the key at the top corner of the rotating fist.
+        if (target != null && shaft == null)
+            localGrip.lerp(new Vector3f(1.44F, -9.94F, -2.22F), target.scale());
         Vector3f position=new Vector3f(grip).sub(rotation.transform(localGrip));
         return new Part(position,rotation,1);
     }

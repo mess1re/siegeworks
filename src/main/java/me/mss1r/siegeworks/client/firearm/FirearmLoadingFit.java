@@ -17,9 +17,13 @@ public final class FirearmLoadingFit {
         return new Vector3f(held).lerp(new Vector3f(axis).mul(delta.dot(axis)).add(muzzle), alignment);
     }
 
+    public static float fittedDiameter(float heldDiameter, float boreDiameter) {
+        return Math.min(heldDiameter, boreDiameter * .8F);
+    }
+
     public static float diameter(float distance, float heldDiameter, float boreDiameter) {
         float fit = smooth((2.5F-distance)/1.75F);
-        float fittedDiameter = Math.min(heldDiameter, boreDiameter*.8F);
+        float fittedDiameter = fittedDiameter(heldDiameter, boreDiameter);
         return heldDiameter + (fittedDiameter-heldDiameter)*fit;
     }
 }

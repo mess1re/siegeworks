@@ -33,7 +33,7 @@ public final class SiegeworksClientGameEvents {
 
     public static void updateMovement(LocalPlayer player, net.minecraft.client.player.Input input) {
 
-        if (me.mss1r.siegeworks.client.firearm.FirearmClient.aiming(player)) input.jumping = false;
+        if (me.mss1r.siegeworks.client.firearm.FirearmClient.suppressJump(player)) input.jumping = false;
         Entity vehicle = player.getVehicle();
         if (vehicle instanceof MantletEntity) {
             input.shiftKeyDown = false;

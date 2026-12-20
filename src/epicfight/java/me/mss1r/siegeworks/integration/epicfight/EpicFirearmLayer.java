@@ -12,6 +12,8 @@ import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.HumanoidArm;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.ItemDisplayContext;
+import net.minecraft.client.renderer.texture.OverlayTexture;
 import org.joml.Quaternionf;
 import org.joml.Vector3f;
 import yesman.epicfight.api.utils.math.OpenMatrix4f;
@@ -58,15 +60,23 @@ public final class EpicFirearmLayer<E extends LivingEntity, T extends LivingEnti
             return;
         }
         OpenMatrix4f[] desired = patch.getArmature().getPoseAsTransformMatrix(frame.pose(),false);
+        String action = EpicFirearmAnimations.activeAction(entity);
+        boolean carrying = !view && (action.isEmpty() || action.equals("GUARD"));
         for (HumanoidArm hand : HumanoidArm.values()) {
-            if (hand != entity.getMainArm() && !frame.equipment().containsKey("ramrod")
-                    && !frame.equipment().containsKey("component")) {
+            if (hand != entity.getMainArm() && frame.material().isEmpty()) {
                 if (frame.showOffhand()) renderOffhand(patch, entity, poses, buffers, light, joints, partialTick);
                 continue;
             }
             int index = patch.getArmature().searchJointByName(hand == HumanoidArm.RIGHT ? "Tool_R" : "Tool_L").getId();
             poses.pushPose();
-            var correction = EpicFirearmRig.matrix(joints[index]).mul(EpicFirearmRig.matrix(desired[index]).invert());
+            // The empty-hand Tool axis points backwards during EF's equip blend.
+            // Follow the moving palm, but keep the carry pose's barrel direction.
+            var actual = joints[index];
+            var target = desired[index];
+            var correction = carrying
+                    ? new org.joml.Matrix4f().translation(actual.m30 - target.m30,
+                            actual.m31 - target.m31, actual.m32 - target.m32)
+                    : EpicFirearmRig.matrix(actual).mul(EpicFirearmRig.matrix(target).invert());
             MathUtils.mulStack(poses, EpicFirearmRig.epic(correction));
             FirearmAnimation.INSTANCE.renderArmatureHand(entity,hand,poses,buffers,light,partialTick,
                     frame.equipment(),frame.offset(),frame.material());
@@ -77,7 +87,19 @@ public final class EpicFirearmLayer<E extends LivingEntity, T extends LivingEnti
     private void renderOffhand(T patch, E entity, PoseStack poses, MultiBufferSource buffers, int light,
                                OpenMatrix4f[] joints, float partialTick) {
         var stack = entity.getOffhandItem();
-        if (!stack.isEmpty() && patch.isOffhandItemValid()) {
+        if (stack.isEmpty()) return;
+        if (entity.getMainHandItem().getItem() instanceof FirearmItem gun && !gun.wheellock()
+                && stack.is(net.minecraft.world.item.Items.FLINT_AND_STEEL)
+                && EpicFirearmAnimations.activeAction(entity).equals("FIRE")) {
+            int wrist = patch.getArmature().searchJointByName(entity.getMainArm() == HumanoidArm.RIGHT ? "Tool_L" : "Tool_R").getId();
+            var palm = joints[wrist];
+            poses.pushPose();
+            poses.translate(palm.m30, palm.m31 + .085F, palm.m32);
+            poses.scale(.32F, .32F, .32F);
+            Minecraft.getInstance().getItemRenderer().renderStatic(stack, ItemDisplayContext.FIXED,
+                    light, OverlayTexture.NO_OVERLAY, poses, buffers, entity.level(), entity.getId());
+            poses.popPose();
+        } else if (patch.isOffhandItemValid()) {
             itemRenderer.apply(stack).renderItemInHand(stack, patch, InteractionHand.OFF_HAND,
                     joints, buffers, poses, light, partialTick);
         }
