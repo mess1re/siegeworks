@@ -11,6 +11,9 @@ logoFile="siegeworks.png"
 authors="${mod_authors}"
 description='''${mod_description}'''
 
+[modproperties."${mod_id}"."yumi:entrypoints"]
+"lambdynlights:initializer" = "me.mss1r.siegeworks.integration.dynamiclights.LambLights"
+
 [[mixins]]
 config="${mod_id}.mixins.json"
 

@@ -12,6 +12,8 @@ deps.fabric_loader = "0.16.14"
 deps.recruits_port = "1c7e587b214258d428f36a14476afa5610b313cb"
 
 [common."1.20.1"]
+deps.lambdynlights = "4.4.0+1.20.1"
+deps.sodium_dynamic_lights = "nSrybVCg"
 mod.java = 17
 mod.pack_format = "15"
 deps.architectury = "9.2.14"
@@ -20,6 +22,8 @@ deps.axiomata = "0.1.0-beta.11"
 deps.forge_config_api_port = "fuzs.forgeconfigapiport:forgeconfigapiport-common:8.0.3"
 
 [common."1.21.1"]
+deps.lambdynlights = "4.8.12+1.21.1"
+deps.sodium_dynamic_lights = "cnACJqQ4"
 mod.java = 21
 mod.pack_format = "34"
 deps.architectury = "13.0.11"

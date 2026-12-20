@@ -13,6 +13,7 @@
   "environment": "*",
   "entrypoints": {
     "main": ["me.mss1r.siegeworks.fabric.SiegeworksFabric"],
+    "lambdynlights:initializer": ["me.mss1r.siegeworks.integration.dynamiclights.LambLights"],
     "client": ["me.mss1r.siegeworks.fabric.SiegeworksFabricClient"]
   },
   "mixins": [

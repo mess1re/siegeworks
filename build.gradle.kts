@@ -40,6 +40,14 @@ loom {
 
 repositories {
     mavenCentral()
+    exclusiveContent {
+        forRepository { maven("https://maven.gegy.dev") }
+        filter { includeGroup("dev.lambdaurora.lambdynamiclights") }
+    }
+    exclusiveContent {
+        forRepository { maven("https://api.modrinth.com/maven") { name = "Modrinth" } }
+        filter { includeGroup("maven.modrinth") }
+    }
     maven("https://maven.nucleoid.xyz/") { content { includeGroup("eu.pb4") } }
     maven("https://maven.jamieswhiteshirt.com/libs-release") { content { includeGroup("com.jamieswhiteshirt") } }
     exclusiveContent {
@@ -68,6 +76,8 @@ dependencies {
     modImplementation("dev.architectury:architectury:$architecturyVersion")
     modCompileOnly(project.property("deps.forge_config_api_port") as String)
     modCompileOnly("software.bernie.geckolib:geckolib-${if (minecraftVersion == "1.20.1") "fabric" else "common"}-$minecraftVersion:${project.property("deps.geckolib")}") { isTransitive = false }
+    modCompileOnly("dev.lambdaurora.lambdynamiclights:lambdynamiclights-api:${project.property("deps.lambdynlights")}") { isTransitive = false }
+    modCompileOnly("maven.modrinth:sodium-dynamic-lights:${project.property("deps.sodium_dynamic_lights")}") { isTransitive = false }
     val localAxiomata = providers.gradleProperty("axiomata.localDir").orNull
     if (localAxiomata != null) {
         val jar = file(localAxiomata).listFiles()?.singleOrNull {

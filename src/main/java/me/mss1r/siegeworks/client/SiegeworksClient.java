@@ -1,5 +1,6 @@
 package me.mss1r.siegeworks.client;
 
+import me.mss1r.siegeworks.integration.dynamiclights.SiegeLights;
 import me.mss1r.siegeworks.client.ladder.LadderCarryClient;
 import me.mss1r.siegeworks.gameplay.ladder.LadderPush;
 import dev.architectury.event.events.client.ClientPlayerEvent;
@@ -46,6 +47,8 @@ public final class SiegeworksClient {
             return;
         }
         initialized = true;
+        SiegeLights.initialize();
+        ClientTickEvent.CLIENT_POST.register(SiegeLights::tick);
 
         ClientLifecycleEvent.CLIENT_SETUP.register(client -> {
             dev.architectury.registry.item.ItemPropertiesRegistry.register(me.mss1r.siegeworks.registry.SiegeworksItems.CANNON_BALL.get(),
@@ -81,6 +84,7 @@ public final class SiegeworksClient {
         ClientPlayerEvent.CLIENT_PLAYER_QUIT.register(player -> {
             me.mss1r.siegeworks.client.projectile.ClientBoltAttachments.clear();
             ProjectileFlightSoundController.clear();
+            SiegeLights.clear();
         });
         ClientTickEvent.CLIENT_POST.register(ProjectileFlightSoundController::tick);
         ClientTickEvent.CLIENT_POST.register(SiegeworksClientGameEvents::onClientTick);

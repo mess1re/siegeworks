@@ -9,6 +9,7 @@ import me.mss1r.siegeworks.data.profile.SiegeProfileCatalogs;
 import me.mss1r.siegeworks.registry.SiegeworksEntities;
 import me.mss1r.siegeworks.gameplay.ballistics.ProjectileImpacts;
 import me.mss1r.siegeworks.entity.base.SiegeProjectile;
+import me.mss1r.siegeworks.integration.dynamiclights.SiegeLights;
 import me.mss1r.siegeworks.registry.SiegeworksItems;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.particles.ParticleTypes;
@@ -280,6 +281,7 @@ public class SingijeonProjectile extends SiegeProjectile {
             level().addParticle(ParticleTypes.BUBBLE, tail.x, tail.y, tail.z, 0, .02, 0);
             return;
         }
+        if (showsFlame()) SiegeLights.flight(level(), this, tail);
         // Fill short gaps between ticks without tracing a line across a teleport.
         Vec3 step = position().subtract(xo, yo, zo);
         int samples = step.lengthSqr() > 16 ? 1 : Math.min(3, 1 + (int) (step.length() * 2));

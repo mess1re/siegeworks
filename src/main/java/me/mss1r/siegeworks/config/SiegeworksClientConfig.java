@@ -4,6 +4,7 @@ public final class SiegeworksClientConfig {
     public static final SiegeworksConfigSpec SPEC;
     private static final SiegeworksConfigSpec.BooleanValue SHOW_RECRUIT_TROOPS_ON_MAP;
     private static final SiegeworksConfigSpec.BooleanValue SHOW_UPDATE_NOTICE;
+    private static final SiegeworksConfigSpec.BooleanValue HWACHA_LIGHTS;
     private static final SiegeworksConfigSpec.BooleanValue FREE_LOOK_TOGGLES;
     private static final SiegeworksConfigSpec.BooleanValue BARREL_SIGHT_TOGGLES;
 
@@ -19,6 +20,11 @@ public final class SiegeworksClientConfig {
                 .comment("Show a download link in chat once per game launch when a newer version is available.",
                         "The loader checks for updates; this only controls the chat message.")
                 .define("showNotice", true);
+        builder.pop();
+        builder.push("effects");
+        HWACHA_LIGHTS = builder
+                .comment("Light up the surroundings during a hwacha volley and along the flight of burning singijeons.")
+                .define("hwachaLights", true);
         builder.pop();
         builder.push("aiming");
         FREE_LOOK_TOGGLES = builder
@@ -44,6 +50,10 @@ public final class SiegeworksClientConfig {
 
     public static boolean showUpdateNotice() {
         return SHOW_UPDATE_NOTICE.get();
+    }
+
+    public static boolean hwachaLights() {
+        return HWACHA_LIGHTS.get();
     }
 
     public static boolean freeLookToggles() {

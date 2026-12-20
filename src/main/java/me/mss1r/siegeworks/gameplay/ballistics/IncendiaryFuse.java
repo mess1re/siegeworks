@@ -1,6 +1,7 @@
 package me.mss1r.siegeworks.gameplay.ballistics;
 
 import me.mss1r.axiomata.ballistics.particle.BallisticParticles;
+import me.mss1r.siegeworks.integration.dynamiclights.SiegeLights;
 import me.mss1r.siegeworks.config.SiegeworksServerConfig;
 import me.mss1r.siegeworks.data.profile.ProjectileVariants;
 import me.mss1r.siegeworks.data.profile.SiegeProfileCatalogs;
@@ -68,6 +69,7 @@ public final class IncendiaryFuse {
      */
     public static void sparkle(Level level, Object holder, Vec3 tip, Vec3 pot, double burnt) {
         Vec3 at = tip.lerp(pot, Mth.clamp(burnt, 0.0D, 1.0D));
+        SiegeLights.wick(level, holder, at);
         Vec3 out = tip.subtract(pot).normalize();
         for (int spark = 0; spark < 3; spark++) {
             level.addParticle(ParticleTypes.SMALL_FLAME, at.x, at.y, at.z,
