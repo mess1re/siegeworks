@@ -23,7 +23,7 @@ public final class CastingMenu extends AbstractContainerMenu {
     public CastingMenu(int id, Inventory inventory, BlockPos pos) {
         super(SiegeworksMenus.CASTING.get(), id);
         this.inventory = inventory; this.pos = pos.immutable();
-        caliber.set(120); addDataSlot(caliber);
+        caliber.set(RoundShotSize.DEFAULT_CALIBER); addDataSlot(caliber);
         for (int row = 0; row < 3; row++) for (int col = 0; col < 9; col++)
             addSlot(new Slot(inventory, col + row * 9 + 9, 8 + col * 18, 112 + row * 18));
         for (int col = 0; col < 9; col++) addSlot(new Slot(inventory, col, 8 + col * 18, 170));

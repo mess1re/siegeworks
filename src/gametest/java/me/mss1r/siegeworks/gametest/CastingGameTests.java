@@ -27,6 +27,17 @@ import net.minecraft.world.phys.shapes.BooleanOp;
 import net.minecraft.world.phys.shapes.Shapes;
 
 public final class CastingGameTests {
+    @GameTest(template = "empty")
+    public static void ammunitionNames(GameTestHelper h) {
+        for (int mm = RoundShotSize.MIN_CALIBER; mm <= RoundShotSize.MAX_CALIBER; mm += RoundShotSize.STEP) {
+            String key = mm <= 20 ? "item.siegeworks.iron_ball" : "block.siegeworks.cannon_ball";
+            h.assertTrue(shot(mm, 1).getDescriptionId().equals(key), "Wrong name for " + mm + " mm shot");
+        }
+        var stone = new ItemStack(SiegeworksItems.STONE_CANNON_BALL.get());
+        h.assertTrue(stone.getDescriptionId().equals("block.siegeworks.stone_cannon_ball"), "Wrong stone shot name");
+        h.succeed();
+    }
+
     @GameTest(template="empty")
     public static void castingTableShapeFollowsModel(GameTestHelper h) {
         var table = SiegeworksBlocks.CASTING_TABLE.get().defaultBlockState();

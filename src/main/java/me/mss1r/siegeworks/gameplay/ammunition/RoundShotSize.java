@@ -2,6 +2,8 @@ package me.mss1r.siegeworks.gameplay.ammunition;
 
 /** Display dimensions in model pixels. Physical projectile dimensions remain in its physics profile. */
 public final class RoundShotSize {
+    // Untagged iron shot in existing saves uses this size.
+    public static final int DEFAULT_CALIBER = 120;
     public static final int MIN_CALIBER = 5;
     public static final int MAX_CALIBER = 490;
     public static final int STEP = 5;

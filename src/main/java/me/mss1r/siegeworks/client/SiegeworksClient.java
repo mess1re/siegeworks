@@ -50,7 +50,7 @@ public final class SiegeworksClient {
         ClientLifecycleEvent.CLIENT_SETUP.register(client -> {
             dev.architectury.registry.item.ItemPropertiesRegistry.register(me.mss1r.siegeworks.registry.SiegeworksItems.CANNON_BALL.get(),
                     me.mss1r.siegeworks.platform.MinecraftVersionCompat.id("siegeworks", "caliber"),
-                    (stack, level, entity, seed) -> me.mss1r.siegeworks.item.RoundShotItem.caliber(stack) / 490.0F);
+                    (stack, level, entity, seed) -> me.mss1r.siegeworks.item.RoundShotItem.caliber(stack) / (float) RoundShotSize.MAX_CALIBER);
 
             dev.architectury.registry.client.rendering.RenderTypeRegistry.register(
                     net.minecraft.client.renderer.RenderType.cutout(),

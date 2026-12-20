@@ -1,5 +1,6 @@
 package me.mss1r.siegeworks.client;
 
+import me.mss1r.siegeworks.gameplay.ammunition.RoundShotSize;
 import me.mss1r.siegeworks.menu.CastingMenu;
 import me.mss1r.siegeworks.client.gui.GuiPalette;
 import me.mss1r.siegeworks.platform.MinecraftVersionCompat;
@@ -32,7 +33,10 @@ public final class CastingScreen extends AbstractContainerScreen<CastingMenu> {
     }
     private void send(int id) { if (minecraft != null && minecraft.gameMode != null) minecraft.gameMode.handleInventoryButtonClick(menu.containerId,id); }
     @Override protected void containerTick() {
-        super.containerTick(); cast.active=menu.canCast();less.active=menu.caliber()>5;more.active=menu.caliber()<490;
+        super.containerTick();
+        cast.active = menu.canCast();
+        less.active = menu.caliber() > RoundShotSize.MIN_CALIBER;
+        more.active = menu.caliber() < RoundShotSize.MAX_CALIBER;
     }
     @Override protected void renderBg(GuiGraphics g,float partial,int mouseX,int mouseY) {
         int x=leftPos,y=topPos;

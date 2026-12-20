@@ -1,5 +1,6 @@
 package me.mss1r.siegeworks.registry;
 
+import me.mss1r.siegeworks.gameplay.ammunition.RoundShotSize;
 import me.mss1r.siegeworks.Siegeworks;
 import dev.architectury.registry.registries.DeferredRegister;
 import dev.architectury.registry.registries.RegistrySupplier;
@@ -46,11 +47,11 @@ public interface SiegeworksItems {
     RegistrySupplier<Item> JUNG_SINGIJEON = ITEMS.register("jung_singijeon", () ->
             new Item(new Item.Properties().stacksTo(64)));
     RegistrySupplier<Item> FIRE_ARROW = ITEMS.register("fire_arrow", () -> new FireArrowItem(new Item.Properties()));
-    RegistrySupplier<Item> CANNON_BALL = ITEMS.register("cannon_ball", () -> new me.mss1r.siegeworks.item.RoundShotItem(SiegeworksBlocks.CANNON_BALL.get(), new Item.Properties().stacksTo(8), 120));
+    RegistrySupplier<Item> CANNON_BALL = ITEMS.register("cannon_ball", () -> new me.mss1r.siegeworks.item.RoundShotItem(SiegeworksBlocks.CANNON_BALL.get(), new Item.Properties().stacksTo(8), RoundShotSize.DEFAULT_CALIBER));
     RegistrySupplier<Item> CASTING_TABLE = ITEMS.register("casting_table", () -> new BlockItem(SiegeworksBlocks.CASTING_TABLE.get(), new Item.Properties()));
     RegistrySupplier<Item> STONE_CANNON_BALL = ITEMS.register("stone_cannon_ball", () ->
-            new me.mss1r.siegeworks.item.RoundShotItem(SiegeworksBlocks.STONE_CANNON_BALL.get(), new Item.Properties().stacksTo(8), 120));
-    RegistrySupplier<Item> GIANT_CANNON_BALL = ITEMS.register("giant_cannon_ball", () -> new me.mss1r.siegeworks.item.RoundShotItem(SiegeworksBlocks.GIANT_CANNON_BALL.get(), new Item.Properties().stacksTo(2), 490));
+            new me.mss1r.siegeworks.item.RoundShotItem(SiegeworksBlocks.STONE_CANNON_BALL.get(), new Item.Properties().stacksTo(8), RoundShotSize.DEFAULT_CALIBER));
+    RegistrySupplier<Item> GIANT_CANNON_BALL = ITEMS.register("giant_cannon_ball", () -> new me.mss1r.siegeworks.item.RoundShotItem(SiegeworksBlocks.GIANT_CANNON_BALL.get(), new Item.Properties().stacksTo(2), RoundShotSize.MAX_CALIBER));
     RegistrySupplier<Item> GRAPESHOT = ITEMS.register("grapeshot", () ->
             new BlockItem(SiegeworksBlocks.GRAPESHOT.get(), new Item.Properties().stacksTo(2)));
     /** Incendiary pot sealed with a wick. Without a wick it's a {@link #CLAY_POT}, empty or partly filled. */
