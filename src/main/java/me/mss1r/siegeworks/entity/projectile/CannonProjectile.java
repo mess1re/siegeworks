@@ -28,6 +28,8 @@ public class CannonProjectile extends SiegeProjectile {
         super(cannonProjectile, shooter, level);
     }
 
+    @Override protected float impactDustSize() { return 1.35f; }
+
     @Override
     public void tick() {
         Vec3 previousPos = position();
@@ -83,8 +85,6 @@ public class CannonProjectile extends SiegeProjectile {
                 : driveInto(serverLevel, blockHitResult);
         if (drive.passedThrough()) {
             playPenetrationReport(serverLevel, blockHitResult.getLocation());
-            ProjectileImpactEffects.spawnPenetrationParticles(serverLevel, blockHitResult.getLocation(),
-                    getPhysicsProfile().diameterOf(this), impactOutwardDirection());
             return;
         }
         stopAt(serverLevel, drive.position(), drive.speed());
@@ -125,8 +125,8 @@ public class CannonProjectile extends SiegeProjectile {
     }
 
     protected void playImpactReport(ServerLevel serverLevel, Vec3 impact, float volume, float pitch) {
-        ProjectileImpactEffects.playImpactReport(serverLevel, impact, volume, pitch,
-                ProjectileImpactEffects.Style.STANDARD, impactOutwardDirection());
+        ProjectileImpactEffects.playImpactSound(serverLevel, impact, volume, pitch,
+                ProjectileImpactEffects.Style.STANDARD);
     }
 
     protected Vec3 impactOutwardDirection() {

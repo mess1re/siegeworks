@@ -1,7 +1,7 @@
 package me.mss1r.siegeworks.gametest;
 
+import me.mss1r.axiomata.ballistics.ProtectedBlockAccess;
 import me.mss1r.siegeworks.Siegeworks;
-import me.mss1r.siegeworks.config.SiegeBlockDamage;
 import me.mss1r.siegeworks.config.SiegeworksServerConfig;
 import me.mss1r.axiomata.ballistics.profile.ProjectilePhysicsProfile;
 import me.mss1r.siegeworks.data.profile.SiegeProfileCatalogs;
@@ -34,8 +34,8 @@ public final class BoltBalanceGameTests {
         StructuralDamageSystem.tick(level);
         level.setBlock(pos, Blocks.SANDSTONE.defaultBlockState(), 2);
         ProjectilePhysicsProfile bolt = bolt();
-        SiegeBlockDamage before = SiegeworksServerConfig.getBlockDamage();
-        SiegeworksServerConfig.setBlockDamage(SiegeBlockDamage.EVERYWHERE);
+        ProtectedBlockAccess.Policy before = SiegeworksServerConfig.getBlockDamage();
+        SiegeworksServerConfig.setBlockDamage(ProtectedBlockAccess.Policy.EVERYWHERE);
         try {
             Vec3 along = new Vec3(0.0D, 0.0D, 1.0D);
             ProjectileImpacts.Drive drive = ProjectileImpacts.drive(level, bolt, bolt.diameter().orElseThrow(),

@@ -30,6 +30,8 @@ public class GiantCannonProjectile extends CannonProjectile {
         xRotO = pitch;
     }
 
+    @Override protected float impactDustSize() { return 2.05f; }
+
     @Override
     public void tick() {
         super.tick();
@@ -47,7 +49,7 @@ public class GiantCannonProjectile extends CannonProjectile {
 
     @Override
     protected void playImpactReport(ServerLevel serverLevel, Vec3 impact, float volume, float pitch) {
-        ProjectileImpactEffects.playImpactReport(serverLevel, impact, Math.max(8.0F, volume), 0.85F,
-                ProjectileImpactEffects.Style.HEAVY, impactOutwardDirection());
+        ProjectileImpactEffects.playImpactSound(serverLevel, impact, Math.max(8.0F, volume), 0.85F,
+                ProjectileImpactEffects.Style.HEAVY);
     }
 }

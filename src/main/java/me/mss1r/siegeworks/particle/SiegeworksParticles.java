@@ -1,20 +1,20 @@
 package me.mss1r.siegeworks.particle;
 
-import me.mss1r.axiomata.ballistics.particle.ParticleSet;
-import dev.architectury.registry.registries.RegistrySupplier;
-import net.minecraft.core.particles.BlockParticleOption;
-import net.minecraft.core.particles.ParticleType;
-import net.minecraft.core.particles.SimpleParticleType;
-import me.mss1r.siegeworks.Siegeworks;
+import me.mss1r.axiomata.ballistics.particle.ParticleEffects;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.phys.Vec3;
 
 public final class SiegeworksParticles {
-    public static final ParticleSet SET = new ParticleSet(Siegeworks.MOD_ID, "siege_smoke", "heavy_siege_smoke");
-    public static final RegistrySupplier<SimpleParticleType> SIEGE_SMOKE = SET.SMOKE;
-    public static final RegistrySupplier<SimpleParticleType> HEAVY_SIEGE_SMOKE = SET.HEAVY_SMOKE;
-    public static final RegistrySupplier<SimpleParticleType> MUZZLE_PLUME = SET.MUZZLE_PLUME;
-    public static final RegistrySupplier<SimpleParticleType> IMPACT_SMOKE_PLUME = SET.IMPACT_SMOKE_PLUME;
-    public static final RegistrySupplier<ParticleType<BlockParticleOption>> FRAGMENT = SET.FRAGMENT;
-
     private SiegeworksParticles() {}
-    public static void register() { SET.register(); }
+
+    // Use the gun's standard shot even when the barrel is full of grapeshot.
+    public static void muzzleBlast(ServerLevel level, Vec3 origin, Vec3 direction, int caliberMm) {
+        double scale = muzzleScale(caliberMm);
+        ParticleEffects.muzzleBlast(level, origin, direction, scale, 64 + 98 * scale);
+    }
+
+    public static double muzzleScale(int caliberMm) {
+        // A wider bore adds more volume than reach. Cap the size to fit the particle's render bounds.
+        return Math.min(2, Math.pow(Math.max(1, caliberMm) / 120.0, .64));
+    }
 }

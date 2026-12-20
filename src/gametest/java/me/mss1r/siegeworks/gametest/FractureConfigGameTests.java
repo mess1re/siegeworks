@@ -1,5 +1,6 @@
 package me.mss1r.siegeworks.gametest;
 
+import me.mss1r.axiomata.ballistics.ProtectedBlockAccess;
 import me.mss1r.axiomata.ballistics.profile.ProjectilePhysicsProfile;
 import me.mss1r.siegeworks.data.profile.SiegeProfileCatalogs;
 import me.mss1r.siegeworks.gameplay.ballistics.ProjectileImpacts;
@@ -12,7 +13,6 @@ import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import me.mss1r.siegeworks.Siegeworks;
-import me.mss1r.siegeworks.config.SiegeBlockDamage;
 import me.mss1r.siegeworks.config.SiegeworksServerConfig;
 import me.mss1r.siegeworks.platform.MinecraftVersionCompat;
 import net.minecraft.gametest.framework.GameTest;
@@ -37,10 +37,10 @@ public final class FractureConfigGameTests {
     @GameTest(template = "empty", timeoutTicks = 40, batch = "fracture_config")
     public static void higherFractureEnergyNeedsMoreHits(GameTestHelper helper) {
         double before = SiegeworksServerConfig.getStoneFractureEnergy();
-        SiegeBlockDamage damageBefore = SiegeworksServerConfig.getBlockDamage();
+        ProtectedBlockAccess.Policy damageBefore = SiegeworksServerConfig.getBlockDamage();
         var ball = MinecraftVersionCompat.id(Siegeworks.MOD_ID, "cannon_ball");
         try {
-            SiegeworksServerConfig.setBlockDamage(SiegeBlockDamage.EVERYWHERE);
+            SiegeworksServerConfig.setBlockDamage(ProtectedBlockAccess.Policy.EVERYWHERE);
             int[] hits = new int[3];
             double[] energies = {25_000.0D, 50_000.0D, 100_000.0D};
             for (int index = 0; index < energies.length; index++) {

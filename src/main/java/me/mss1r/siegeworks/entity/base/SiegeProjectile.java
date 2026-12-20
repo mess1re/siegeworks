@@ -1,5 +1,7 @@
 package me.mss1r.siegeworks.entity.base;
 
+import net.minecraft.world.level.block.state.BlockState;
+import me.mss1r.axiomata.ballistics.particle.ParticleEffects;
 import java.util.UUID;
 import me.mss1r.axiomata.ballistics.BallisticProjectile;
 import me.mss1r.axiomata.ballistics.ImpactResolver;
@@ -11,6 +13,7 @@ import me.mss1r.siegeworks.api.SiegeEvents;
 import me.mss1r.siegeworks.block.IncendiaryPotBlock;
 import me.mss1r.siegeworks.data.profile.SiegeProfileCatalogs;
 import me.mss1r.siegeworks.gameplay.ballistics.Ricochet;
+import me.mss1r.siegeworks.particle.ImpactDust;
 import me.mss1r.siegeworks.gameplay.ballistics.SiegeBallisticsEnvironment;
 import me.mss1r.siegeworks.gameplay.ballistics.SiegeBlockBreaker;
 import me.mss1r.siegeworks.gameplay.damage.SiegeProjectileCombat;
@@ -45,15 +48,33 @@ public abstract class SiegeProjectile extends BallisticProjectile {
         var surface = Ricochet.surface(material);
         if (surface != null && level() instanceof ServerLevel server) {
             surface.play(server, hit.getLocation(), surface.soundType(), incoming.length());
+            ParticleEffects.impactDust(server, hit.getLocation(), outgoing, ImpactDust.representative(surface),
+                    ricochetDustSize(), true);
             reportBounce(hit, incoming, outgoing);
         }
     }
 
     @Override
     protected void onHitBlock(BlockHitResult hit) {
+        if (!(level() instanceof ServerLevel server)) {
+            resolveBlockHit(hit);
+            return;
+        }
+
         Vec3 incoming = getDeltaMovement();
-        if (level() instanceof ServerLevel server && bounceOffBlock(server, hit)) return;
+        float size = impactDustSize();
+        boolean bounce = canDeflect() && !hit.isInside();
+        var struck = server.getBlockState(hit.getBlockPos());
+        var surface = bounce || size > 0 ? Ricochet.surface(server, hit.getBlockPos(), struck) : null;
+        if (bounce && surface != null && bounceOffBlock(server, hit, struck, surface)) return;
+
+        // Resolving the hit can destroy the block. The dust still needs its original state.
         resolveBlockHit(hit);
+        if (size > 0) {
+            Vec3 normal = Vec3.atLowerCornerOf(hit.getDirection().getNormal());
+            ParticleEffects.impactDust(server, hit.getLocation(), normal, ImpactDust.appearance(struck, surface),
+                    isRemoved() || embeddedAfterHit() ? size : size * .65f, false);
+        }
         reportImpact(hit, incoming);
     }
 
@@ -61,9 +82,20 @@ public abstract class SiegeProjectile extends BallisticProjectile {
     protected void onHitEntity(EntityHitResult hit) {
         Vec3 incoming = getDeltaMovement();
         resolveEntityHit(hit);
-        if (!hasPendingRedirect()) reportImpact(hit, incoming);
+        if (hasPendingRedirect()) return;
+        float size = impactDustSize();
+        if (level() instanceof ServerLevel server && size > 0) {
+            ImpactDust.onStructure(server, hit, incoming, size);
+        }
+        reportImpact(hit, incoming);
     }
 
+    protected float impactDustSize() { return 0; }
+
+    private float ricochetDustSize() {
+        float size = impactDustSize();
+        return size > 0 && size < .45f ? size * .65f : Math.max(.45f, size * .65f);
+    }
     protected void resolveBlockHit(BlockHitResult hit) { super.onHitBlock(hit); }
     protected void resolveEntityHit(EntityHitResult hit) { super.onHitEntity(hit); }
     protected boolean embeddedAfterHit() { return inGround; }
@@ -81,27 +113,23 @@ public abstract class SiegeProjectile extends BallisticProjectile {
         SiegeEvents.RICOCHET.invoker().bounced(this, hit, incoming, outgoing);
     }
 
-    private boolean bounceOffBlock(ServerLevel serverLevel, BlockHitResult blockHitResult) {
-        if (canDeflect() && !blockHitResult.isInside()) {
-            var pos = blockHitResult.getBlockPos();
-            var state = serverLevel.getBlockState(pos);
-            var surface = Ricochet.surface(serverLevel, pos, state);
-            if (surface != null) {
-                Vec3 incoming = getDeltaMovement();
-                blockHitResult = Ricochet.exposedFace(serverLevel, state, blockHitResult, incoming);
-                Vec3 normal = Vec3.atLowerCornerOf(blockHitResult.getDirection().getNormal());
-                Vec3 outgoing = surface.bounce(incoming, normal);
-                // A custom collision shape can stick out ahead of the block vanilla picked.
-                if (outgoing != Vec3.ZERO && !redirectedThisTick()
-                        && position().distanceToSqr(blockHitResult.getLocation()) > 1E-8
-                        && sweepMissedEntityHit(serverLevel, position(), blockHitResult.getLocation(), incoming)) return true;
-                if (redirectAt(blockHitResult, outgoing)) {
-                    state.onProjectileHit(serverLevel, state, blockHitResult, this);
-                    surface.play(serverLevel, blockHitResult.getLocation(), state.getSoundType(), incoming.length());
-                    reportBounce(blockHitResult, incoming, outgoing);
-                    return true;
-                }
-            }
+    private boolean bounceOffBlock(ServerLevel serverLevel, BlockHitResult blockHitResult, BlockState state,
+                                   Ricochet.Surface surface) {
+        Vec3 incoming = getDeltaMovement();
+        blockHitResult = Ricochet.exposedFace(serverLevel, state, blockHitResult, incoming);
+        Vec3 normal = Vec3.atLowerCornerOf(blockHitResult.getDirection().getNormal());
+        Vec3 outgoing = surface.bounce(incoming, normal);
+        // A custom collision shape can stick out ahead of the block vanilla picked.
+        if (outgoing != Vec3.ZERO && !redirectedThisTick()
+                && position().distanceToSqr(blockHitResult.getLocation()) > 1E-8
+                && sweepMissedEntityHit(serverLevel, position(), blockHitResult.getLocation(), incoming)) return true;
+        if (redirectAt(blockHitResult, outgoing)) {
+            state.onProjectileHit(serverLevel, state, blockHitResult, this);
+            surface.play(serverLevel, blockHitResult.getLocation(), state.getSoundType(), incoming.length());
+            ParticleEffects.impactDust(serverLevel, blockHitResult.getLocation(), outgoing, ImpactDust.appearance(state, surface),
+                    ricochetDustSize(), true);
+            reportBounce(blockHitResult, incoming, outgoing);
+            return true;
         }
         return false;
     }

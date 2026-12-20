@@ -1,10 +1,10 @@
 package me.mss1r.siegeworks.gametest;
 
+import me.mss1r.axiomata.ballistics.ProtectedBlockAccess;
 import com.google.gson.JsonParser;
 import me.mss1r.siegeworks.Siegeworks;
 import me.mss1r.siegeworks.block.IncendiaryPotBlock;
 import me.mss1r.siegeworks.block.IncendiaryPotBlockEntity;
-import me.mss1r.siegeworks.config.SiegeBlockDamage;
 import me.mss1r.siegeworks.config.SiegeworksServerConfig;
 import me.mss1r.siegeworks.data.profile.PotFillingProfile;
 import me.mss1r.siegeworks.data.profile.ProfileFormat;
@@ -63,7 +63,7 @@ import java.util.function.Function;
 public final class IncendiaryFuseGameTests {
     private static final double EPSILON = 1.0E-6D;
     private static final String FIRE_BATCH = "incendiary_fuse";
-    private static SiegeBlockDamage ruleBefore = SiegeBlockDamage.EVERYWHERE;
+    private static ProtectedBlockAccess.Policy ruleBefore = ProtectedBlockAccess.Policy.EVERYWHERE;
 
     private IncendiaryFuseGameTests() {
     }
@@ -75,7 +75,7 @@ public final class IncendiaryFuseGameTests {
     @BeforeBatch(batch = FIRE_BATCH)
     public static void letFireTakeEverywhere(ServerLevel level) {
         ruleBefore = SiegeworksServerConfig.getBlockDamage();
-        SiegeworksServerConfig.setBlockDamage(SiegeBlockDamage.EVERYWHERE);
+        SiegeworksServerConfig.setBlockDamage(ProtectedBlockAccess.Policy.EVERYWHERE);
     }
 
     @AfterBatch(batch = FIRE_BATCH)

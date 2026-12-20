@@ -1,5 +1,7 @@
 package me.mss1r.siegeworks.gameplay.ballistics;
 
+import me.mss1r.axiomata.ballistics.particle.ImpactSurface;
+import me.mss1r.axiomata.ballistics.ProjectilePhysics;
 import me.mss1r.axiomata.ballistics.profile.ImpactMaterialProfile;
 import me.mss1r.siegeworks.Siegeworks;
 import me.mss1r.siegeworks.data.profile.BlockMaterialProfiles;
@@ -60,11 +62,7 @@ public final class Ricochet {
         }
 
         public Vec3 bounce(Vec3 movement, Vec3 normal) {
-            double inward = -movement.dot(normal);
-            // Skip tiny hops instead of buzzing along a flat floor forever.
-            if (inward * rebound < .045 || inward > movement.length() * grazing) return Vec3.ZERO;
-            Vec3 result = movement.scale(slide).add(normal.scale(inward * (slide + rebound)));
-            return result.lengthSqr() < .04 ? Vec3.ZERO : result;
+            return ProjectilePhysics.ricochet(movement, normal, grazing, slide, rebound);
         }
 
         public SoundType soundType() {
@@ -131,19 +129,23 @@ public final class Ricochet {
         for (Surface surface : SURFACES) {
             if (state.is(surface.override)) return surface;
         }
-        var material = BlockMaterialProfiles.forState(state).flatMap(profile -> profile.impactMaterial()).orElse(null);
-        if (material != null) {
-            Surface selected = surface(material);
-            if (selected != null || !"auto".equals(material.ricochetSurface())) return selected;
-        }
-        if (state.getDestroySpeed(level, pos) <= .05F || BlockMaterialProfiles.resistance(state) <= 0) return null;
-        SoundType sound = state.getSoundType();
-        if (sound == SoundType.GLASS || sound == SoundType.WOOL || sound == SoundType.SNOW) return null;
-        if (sound == SoundType.METAL || sound == SoundType.COPPER || sound == SoundType.NETHERITE_BLOCK
-                || sound == SoundType.ANVIL) return Surface.METAL;
-        if (sound == SoundType.WOOD || sound == SoundType.BAMBOO_WOOD || sound == SoundType.CHERRY_WOOD) return Surface.WOOD;
-        if (sound == SoundType.GRAVEL || sound == SoundType.GRASS || sound == SoundType.SAND
-                || sound == SoundType.MUD || sound == SoundType.ROOTED_DIRT) return Surface.SOFT;
-        return Surface.STONE;
+        var profile = BlockMaterialProfiles.forState(state);
+        var material = profile.flatMap(rule -> rule.impactMaterial()).orElse(null);
+        if (material != null && !"auto".equals(material.ricochetSurface())) return surface(material);
+        if (state.getDestroySpeed(level, pos) <= .05F || state.getSoundType() == SoundType.WOOL) return null;
+        double resistance = profile.flatMap(rule -> rule.projectileResistance())
+                .orElseGet(() -> (double) state.getBlock().getExplosionResistance());
+        return resistance > 0 ? inferred(state) : null;
+    }
+
+    @Nullable
+    public static Surface inferred(BlockState state) {
+        return switch (ImpactSurface.of(state)) {
+            case METAL -> Surface.METAL;
+            case WOOD -> Surface.WOOD;
+            case SOIL, SAND -> Surface.SOFT;
+            case STONE -> Surface.STONE;
+            case GLASS, SNOW -> null;
+        };
     }
 }

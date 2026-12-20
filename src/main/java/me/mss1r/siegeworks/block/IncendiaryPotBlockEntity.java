@@ -86,7 +86,7 @@ public class IncendiaryPotBlockEntity extends BlockEntity {
         }
         double burnt = 1.0D - (double) (pot.burstAt - level.getGameTime()) / Math.max(1, pot.fuseLength);
         Vec3 corner = Vec3.atLowerCornerOf(pos);
-        IncendiaryFuse.sparkle(level, corner.add(IncendiaryPotBlock.WICK_TIP), corner.add(IncendiaryPotBlock.WICK_BASE),
+        IncendiaryFuse.sparkle(level, pot, corner.add(IncendiaryPotBlock.WICK_TIP), corner.add(IncendiaryPotBlock.WICK_BASE),
                 burnt);
     }
 

@@ -1,5 +1,6 @@
 package me.mss1r.siegeworks.entity.siege;
 
+import me.mss1r.axiomata.ballistics.particle.ParticleEffects;
 import me.mss1r.siegeworks.gameplay.advancement.HwachaVolleys;
 import me.mss1r.axiomata.ballistics.profile.ProjectilePhysicsProfile;
 import me.mss1r.siegeworks.gameplay.towing.TowingProfile;
@@ -7,7 +8,7 @@ import me.mss1r.siegeworks.api.SiegeActionResult;
 import me.mss1r.siegeworks.api.MountedSiegeItemControl;
 import me.mss1r.siegeworks.api.SiegeAmmunitionControl;
 import me.mss1r.siegeworks.api.SiegeAmmunitionMode;
-import me.mss1r.siegeworks.api.SiegeBallistics;
+import me.mss1r.axiomata.ballistics.Ballistics;
 import me.mss1r.siegeworks.api.SiegeOperationState;
 import me.mss1r.siegeworks.registry.SiegeworksEntities;
 import me.mss1r.siegeworks.entity.projectile.SingijeonProjectile;
@@ -20,7 +21,6 @@ import me.mss1r.axiomata.loading.AutomatedLoadingSession;
 import me.mss1r.axiomata.loading.LoadingRequirement;
 import me.mss1r.siegeworks.gameplay.loading.LoadingStatus;
 import me.mss1r.siegeworks.gameplay.audio.SiegeSoundProfile;
-import me.mss1r.siegeworks.particle.SiegeParticleEffects;
 import me.mss1r.siegeworks.registry.SiegeworksItems;
 import me.mss1r.siegeworks.registry.SiegeworksSounds;
 import net.minecraft.nbt.CompoundTag;
@@ -573,7 +573,7 @@ public class HwachaEntity extends AbstractSiegeEntity implements GeoEntity, Sieg
     }
 
     private void spawnLaunchPlume(ServerLevel serverLevel, Vec3 mouth, Vec3 direction) {
-        SiegeParticleEffects.rocketLaunch(serverLevel, mouth.add(direction.scale(0.08D)), direction);
+        ParticleEffects.rocketLaunch(serverLevel, mouth.add(direction.scale(0.08D)), direction);
     }
 
     private ShotTrajectory calculateProjectileTrajectory(int index) {
@@ -850,7 +850,7 @@ public class HwachaEntity extends AbstractSiegeEntity implements GeoEntity, Sieg
     @Override
     public float calculateAutomatedAimPitch(Vec3 target) {
         ProjectilePhysicsProfile rocket = SingijeonProjectile.physics(isExplosive(Math.max(0, getLoadedCount() / 2)));
-        return SiegeBallistics.calculateLowAnglePitch(getAutomatedAimOrigin(), target,
+        return Ballistics.calculateLowAnglePitch(getAutomatedAimOrigin(), target,
                 SingijeonProjectile.launchSpeed(rocket), SingijeonProjectile.flight(rocket));
     }
 

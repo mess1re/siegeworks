@@ -5,7 +5,6 @@ import me.mss1r.siegeworks.item.ArtilleryPowderCosts;
 import me.mss1r.axiomata.collision.CollisionShape;
 import me.mss1r.siegeworks.gameplay.collision.generated.GeneratedCollisionShapes;
 import me.mss1r.siegeworks.gameplay.audio.SiegeSoundProfile;
-import me.mss1r.siegeworks.particle.SiegeParticleEffects;
 import me.mss1r.siegeworks.registry.SiegeworksSounds;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
@@ -46,11 +45,6 @@ public final class SerpentineEntity extends AbstractFieldGunEntity {
     @Override
     protected FieldGunGeometry getFieldGunGeometry() {
         return GEOMETRY;
-    }
-
-    @Override
-    protected SiegeParticleEffects.MuzzleProfile getMuzzleProfile() {
-        return SiegeParticleEffects.MuzzleProfile.SERPENTINE;
     }
 
     @Override

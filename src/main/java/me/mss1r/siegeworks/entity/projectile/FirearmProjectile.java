@@ -4,8 +4,6 @@ import me.mss1r.siegeworks.gameplay.advancement.SiegeAdvancement;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.core.particles.BlockParticleOption;
-import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.entity.Entity;
@@ -28,6 +26,8 @@ public final class FirearmProjectile extends CannonProjectile {
     public void setFiredFromArquebus(boolean firedFromArquebus) {
         this.firedFromArquebus = firedFromArquebus;
     }
+
+    @Override protected float impactDustSize() { return firedFromArquebus ? .14f : .17f; }
 
     @Override
     protected EntityImpact impactTarget(Entity hit, Vec3 at) {
@@ -76,9 +76,5 @@ public final class FirearmProjectile extends CannonProjectile {
     @Override protected void playImpactReport(ServerLevel level, Vec3 impact, float volume, float pitch) {
         var sound = impactBlock == null ? SoundEvents.PLAYER_ATTACK_STRONG : impactBlock.getSoundType().getHitSound();
         level.playSound(null, impact.x, impact.y, impact.z, sound, SoundSource.BLOCKS, .55F, 1.2F);
-        if (impactBlock != null && !impactBlock.isAir()) {
-            level.sendParticles(new BlockParticleOption(ParticleTypes.BLOCK, impactBlock),
-                    impact.x, impact.y, impact.z, 5, .035, .035, .035, .035);
-        }
     }
 }

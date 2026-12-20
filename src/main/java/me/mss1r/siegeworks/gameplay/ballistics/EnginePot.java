@@ -149,7 +149,7 @@ public final class EnginePot {
     /** Client: fuse sparks between {@code tip} and {@code base}. */
     public void sparkle(Level level, Vec3 tip, Vec3 base) {
         if (isLit()) {
-            IncendiaryFuse.sparkle(level, tip, base, IncendiaryFuse.burnt(fuseTicks()));
+            IncendiaryFuse.sparkle(level, engine, tip, base, IncendiaryFuse.burnt(fuseTicks()));
         }
     }
 

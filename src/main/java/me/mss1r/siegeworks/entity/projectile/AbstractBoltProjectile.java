@@ -9,7 +9,6 @@ import me.mss1r.siegeworks.gameplay.ballistics.ProjectileImpactEffects;
 import me.mss1r.axiomata.ballistics.ProjectileSweep;
 import me.mss1r.siegeworks.entity.base.SiegeProjectile;
 import me.mss1r.siegeworks.entity.base.AbstractSiegeEntity;
-import me.mss1r.axiomata.ballistics.profile.ProjectilePhysicsProfile;
 import me.mss1r.siegeworks.registry.SiegeworksSounds;
 import me.mss1r.axiomata.collision.CollisionGroup;
 import me.mss1r.axiomata.collision.CollisionPart;
@@ -127,6 +126,8 @@ public abstract class AbstractBoltProjectile extends SiegeProjectile {
     protected AbstractBoltProjectile(EntityType<? extends AbstractBoltProjectile> entityType, LivingEntity shooter, Level level) {
         super(entityType, shooter, level);
     }
+
+    @Override protected float impactDustSize() { return .48f; }
 
     @Override
     //? if <1.21 {
@@ -332,7 +333,6 @@ public abstract class AbstractBoltProjectile extends SiegeProjectile {
         }
 
         if (level() instanceof ServerLevel serverLevel && !isRemoved() && !inGround) {
-            spawnFlightParticles(serverLevel);
             if (!redirectedThisTick() && supportLossTicks <= 0) {
                 sweepMissedBlockHit(serverLevel, previousPos, position(), previousMovement);
             }
@@ -357,7 +357,7 @@ public abstract class AbstractBoltProjectile extends SiegeProjectile {
                     ? driveInto(serverLevel, blockHitResult, remainingMoveDistance())
                     : driveInto(serverLevel, blockHitResult);
             if (!drive.block().equals(blockHitResult.getBlockPos()) || drive.passedThrough()) {
-                playPenetration(serverLevel, impact);
+                ProjectileImpactEffects.playPenetrationReport(serverLevel, impact, 1.35F, 1.25F);
             }
             if (drive.passedThrough()) {
                 clearEmbeddedBlockPos();
@@ -380,19 +380,6 @@ public abstract class AbstractBoltProjectile extends SiegeProjectile {
 
         serverLevel.playSound(null, impact.x, impact.y, impact.z,
                 getImpactSound(), SoundSource.PLAYERS, 1.4F, 0.92F + random.nextFloat() * 0.12F);
-        serverLevel.sendParticles(ParticleTypes.CRIT,
-                impact.x, impact.y, impact.z,
-                8, 0.08D, 0.08D, 0.08D, 0.025D);
-    }
-
-    private void playPenetration(ServerLevel serverLevel, Vec3 impact) {
-        ProjectileImpactEffects.playPenetrationReport(serverLevel, impact, 1.35F, 1.25F);
-        serverLevel.sendParticles(ParticleTypes.CRIT,
-                impact.x, impact.y, impact.z,
-                10, 0.1D, 0.1D, 0.1D, 0.04D);
-        serverLevel.sendParticles(ParticleTypes.POOF,
-                impact.x, impact.y, impact.z,
-                6, 0.08D, 0.08D, 0.08D, 0.025D);
     }
 
     private UUID penetratedTarget;
@@ -606,14 +593,6 @@ public abstract class AbstractBoltProjectile extends SiegeProjectile {
 
     public float getRenderPitchO() {
         return renderPitchO;
-    }
-
-    protected void spawnFlightParticles(ServerLevel serverLevel) {
-        if (tickCount % 2 == 0) {
-            serverLevel.sendParticles(ParticleTypes.CRIT,
-                    getX(), getY(), getZ(),
-                    1, 0.01D, 0.01D, 0.01D, 0.01D);
-        }
     }
 
     private void embedBolt(Vec3 impact, Vec3 direction, BlockPos embeddedBlockPos) {

@@ -1,5 +1,6 @@
 package me.mss1r.siegeworks.gametest;
 
+import me.mss1r.axiomata.ballistics.ProtectedBlockAccess;
 import java.util.List;
 import me.mss1r.axiomata.ballistics.profile.EntityMaterials;
 import me.mss1r.siegeworks.entity.base.AbstractSiegeEntity;
@@ -10,9 +11,8 @@ import me.mss1r.axiomata.collision.CollisionGroup;
 import me.mss1r.axiomata.collision.CollisionPart;
 import me.mss1r.axiomata.collision.CollisionShape;
 import me.mss1r.axiomata.collision.StructureTransform;
-import me.mss1r.siegeworks.api.SiegeBallistics;
+import me.mss1r.axiomata.ballistics.Ballistics;
 import me.mss1r.siegeworks.api.SiegeEvents;
-import me.mss1r.siegeworks.config.SiegeBlockDamage;
 import me.mss1r.siegeworks.config.SiegeworksServerConfig;
 import me.mss1r.siegeworks.data.profile.SiegeProfileCatalogs;
 import me.mss1r.siegeworks.entity.projectile.GiantCannonProjectile;
@@ -314,7 +314,7 @@ public final class ShotFlightGameTests {
     @GameTest(template = "empty")
     public static void trebuchetReferenceRange(GameTestHelper helper) {
         // Release point: 25.65 blocks up, at 45 degrees.
-        double trebuchet = SiegeBallistics.range(launchSpeed(SiegeworksEntities.TREBUCHET_ENTITY.get()), 45.0D,
+        double trebuchet = Ballistics.range(launchSpeed(SiegeworksEntities.TREBUCHET_ENTITY.get()), 45.0D,
                 25.65D, air(SiegeworksEntities.TREBUCHET_PROJECTILE.get()));
         helper.assertTrue(trebuchet >= 185.0D && trebuchet <= 215.0D,
                 "A trebuchet threw its stone " + Math.round(trebuchet) + " m, not about 200");
@@ -331,7 +331,7 @@ public final class ShotFlightGameTests {
                         SiegeworksEntities.ARCBALLISTA_BOLT_PROJECTILE.get()},
                 new EntityType<?>[]{SiegeworksEntities.TOWER_CROSSBOW_ENTITY.get(),
                         SiegeworksEntities.TOWER_CROSSBOW_BOLT_PROJECTILE.get()})) {
-            double over = Math.abs(SiegeBallistics.calculateLowAnglePitch(Vec3.ZERO, new Vec3(0.0D, 0.0D, 100.0D),
+            double over = Math.abs(Ballistics.calculateLowAnglePitch(Vec3.ZERO, new Vec3(0.0D, 0.0D, 100.0D),
                     launchSpeed(thrower[0]), air(thrower[1])));
             double expected = thrower[0] == SiegeworksEntities.ARCBALLISTA_ENTITY.get() ? 1.5D : 2.0D;
             helper.assertTrue(Math.abs(over - expected) <= 0.25D, thrower[0].toShortString() + " takes "
@@ -344,13 +344,13 @@ public final class ShotFlightGameTests {
         return SiegeProfileCatalogs.ENGINES.forEntity(engine).muzzleVelocity() / 20.0D;
     }
 
-    private static SiegeBallistics.Flight air(EntityType<?> projectile) {
+    private static Ballistics.Flight air(EntityType<?> projectile) {
         ProjectilePhysicsProfile physics = SiegeProfileCatalogs.PROJECTILES.forEntity(projectile);
-        return SiegeBallistics.Flight.ballistic(physics.airDrag(physics.diameterOf(projectile)));
+        return Ballistics.Flight.ballistic(physics.airDrag(physics.diameterOf(projectile)));
     }
 
     private static double reach(ProjectilePhysicsProfile rocket) {
-        return SiegeBallistics.range(SingijeonProjectile.launchSpeed(rocket), 45.0D, 0.0D,
+        return Ballistics.range(SingijeonProjectile.launchSpeed(rocket), 45.0D, 0.0D,
                 SingijeonProjectile.flight(rocket));
     }
 
@@ -362,8 +362,8 @@ public final class ShotFlightGameTests {
     public static void aShotFliesOnThroughTheLeavesItTears(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
         // The gun has no owner, so block damage needs the EVERYWHERE rule.
-        SiegeBlockDamage before = SiegeworksServerConfig.getBlockDamage();
-        SiegeworksServerConfig.setBlockDamage(SiegeBlockDamage.EVERYWHERE);
+        ProtectedBlockAccess.Policy before = SiegeworksServerConfig.getBlockDamage();
+        SiegeworksServerConfig.setBlockDamage(ProtectedBlockAccess.Policy.EVERYWHERE);
         BlockPos origin = helper.absolutePos(new BlockPos(1, 2, 1));
         for (BlockPos pos : BlockPos.betweenClosed(origin.offset(-3, -1, -2), origin.offset(3, 4, 60))) {
             level.setBlock(pos, Blocks.AIR.defaultBlockState(), 2);

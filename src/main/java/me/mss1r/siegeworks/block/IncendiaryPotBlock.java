@@ -1,5 +1,6 @@
 package me.mss1r.siegeworks.block;
 
+import me.mss1r.axiomata.ballistics.particle.ParticleEffects;
 //? if >=1.21 {
 import com.mojang.serialization.MapCodec;
 import net.minecraft.core.registries.Registries;
@@ -12,7 +13,6 @@ import net.minecraft.world.item.enchantment.Enchantments;
 import me.mss1r.siegeworks.data.profile.PotFillingProfile;
 import me.mss1r.siegeworks.gameplay.ballistics.IncendiaryFuse;
 import me.mss1r.siegeworks.item.PotFilling;
-import me.mss1r.siegeworks.particle.SiegeParticleEffects;
 import me.mss1r.siegeworks.registry.SiegeworksBlockEntities;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -378,7 +378,7 @@ public class IncendiaryPotBlock extends HorizontalDirectionalBlock implements Si
             Block.popResource(level, pos, shard);
         }
         level.playSound(null, pos, SoundEvents.DECORATED_POT_SHATTER, SoundSource.BLOCKS, 1.0F, 1.0F);
-        SiegeParticleEffects.potShatter(level, Vec3.atCenterOf(pos), level.getBlockState(pos));
+        ParticleEffects.potShatter(level, Vec3.atCenterOf(pos), level.getBlockState(pos));
         level.removeBlock(pos, false);
     }
 

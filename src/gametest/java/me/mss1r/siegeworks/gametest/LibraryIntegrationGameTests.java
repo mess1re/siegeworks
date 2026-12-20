@@ -1,9 +1,8 @@
 package me.mss1r.siegeworks.gametest;
 
+import me.mss1r.axiomata.ballistics.particle.BallisticParticles;
 import me.mss1r.axiomata.ballistics.DebrisPhysics;
-import me.mss1r.axiomata.ballistics.BallisticsModule;
 import me.mss1r.axiomata.ballistics.ProjectilePassThroughControl;
-import me.mss1r.siegeworks.particle.SiegeworksParticles;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.gametest.framework.GameTest;
@@ -34,15 +33,12 @@ public final class LibraryIntegrationGameTests {
     private LibraryIntegrationGameTests() {}
 
     @GameTest(template = "empty")
-    public static void libraryOwnsFlashAndConsumerKeepsSmokeIds(GameTestHelper helper) {
-        var flash = BuiltInRegistries.PARTICLE_TYPE.getKey(BallisticsModule.MUZZLE_CORE.get());
-        var smoke = BuiltInRegistries.PARTICLE_TYPE.getKey(SiegeworksParticles.SIEGE_SMOKE.get());
-        var heavySmoke = BuiltInRegistries.PARTICLE_TYPE.getKey(SiegeworksParticles.HEAVY_SIEGE_SMOKE.get());
-        helper.assertTrue(flash != null && flash.toString().equals("axiomata:muzzle_core"),
-                "Internal flash was not registered by the library");
-        helper.assertTrue(smoke != null && smoke.toString().equals("siegeworks:siege_smoke")
-                && heavySmoke != null && heavySmoke.toString().equals("siegeworks:heavy_siege_smoke"),
-                "Consumer smoke IDs changed during the library update");
+    public static void shotParticles(GameTestHelper helper) {
+        for (var type : java.util.List.of(BallisticParticles.MUZZLE_PLUME, BallisticParticles.SMOKE_BURST,
+                BallisticParticles.IMPACT_DUST, BallisticParticles.RICOCHET_DUST, BallisticParticles.FRAGMENT)) {
+            var id = BuiltInRegistries.PARTICLE_TYPE.getKey(type.get());
+            helper.assertTrue(id != null && id.getNamespace().equals("axiomata"), "Unregistered particle " + type);
+        }
         helper.succeed();
     }
 

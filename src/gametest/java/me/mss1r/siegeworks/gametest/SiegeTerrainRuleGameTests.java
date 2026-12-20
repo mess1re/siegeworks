@@ -1,8 +1,8 @@
 package me.mss1r.siegeworks.gametest;
 
+import me.mss1r.axiomata.ballistics.ProtectedBlockAccess;
 import me.mss1r.axiomata.ballistics.api.BlockDamagePolicy;
 import me.mss1r.siegeworks.Siegeworks;
-import me.mss1r.siegeworks.config.SiegeBlockDamage;
 import me.mss1r.siegeworks.config.SiegeworksServerConfig;
 import me.mss1r.siegeworks.gameplay.ballistics.ProjectileImpacts;
 import net.minecraft.core.BlockPos;
@@ -56,18 +56,18 @@ public final class SiegeTerrainRuleGameTests {
     public static void terrainPermission(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
         Player breaker = SiegeGameTestPlayers.create(level);
-        SiegeBlockDamage before = SiegeworksServerConfig.getBlockDamage();
+        ProtectedBlockAccess.Policy before = SiegeworksServerConfig.getBlockDamage();
         try {
-            helper.assertTrue(broken(helper, SiegeBlockDamage.RESPECT_PROTECTION, true, breaker) == 0,
+            helper.assertTrue(broken(helper, ProtectedBlockAccess.Policy.RESPECT_PROTECTION, true, breaker) == 0,
                     "A siege impact broke blocks a claim protects while protection was respected");
-            helper.assertTrue(broken(helper, SiegeBlockDamage.RESPECT_PROTECTION, false, breaker) > 0,
+            helper.assertTrue(broken(helper, ProtectedBlockAccess.Policy.RESPECT_PROTECTION, false, breaker) > 0,
                     "A siege impact left unclaimed blocks whole while protection was respected");
-            helper.assertTrue(broken(helper, SiegeBlockDamage.NEVER, false, breaker) == 0,
+            helper.assertTrue(broken(helper, ProtectedBlockAccess.Policy.NEVER, false, breaker) == 0,
                     "A siege impact broke blocks although siege block damage was off");
-            helper.assertTrue(broken(helper, SiegeBlockDamage.EVERYWHERE, true, breaker) > 0,
+            helper.assertTrue(broken(helper, ProtectedBlockAccess.Policy.EVERYWHERE, true, breaker) > 0,
                     "A siege impact deferred to a claim although it may break blocks everywhere");
             restricted = breaker;
-            helper.assertTrue(broken(helper, SiegeBlockDamage.EVERYWHERE, false, breaker) == 0,
+            helper.assertTrue(broken(helper, ProtectedBlockAccess.Policy.EVERYWHERE, false, breaker) == 0,
                     "An integration veto must also apply outside claims");
         } finally {
             restricted = null;
@@ -78,7 +78,7 @@ public final class SiegeTerrainRuleGameTests {
     }
 
     /** Builds a fresh stone block, strikes its face hard and counts the stone that is gone. */
-    private static int broken(GameTestHelper helper, SiegeBlockDamage rule, boolean claimed, Player breaker) {
+    private static int broken(GameTestHelper helper, ProtectedBlockAccess.Policy rule, boolean claimed, Player breaker) {
         ServerLevel level = helper.getLevel();
         SiegeworksServerConfig.setBlockDamage(rule);
         CLAIMED.clear();

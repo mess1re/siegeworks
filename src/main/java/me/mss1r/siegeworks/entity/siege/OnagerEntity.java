@@ -3,7 +3,7 @@ package me.mss1r.siegeworks.entity.siege;
 import me.mss1r.siegeworks.data.profile.ProjectileVariants;
 import me.mss1r.siegeworks.gameplay.towing.TowingProfile;
 import me.mss1r.siegeworks.Siegeworks;
-import me.mss1r.siegeworks.api.SiegeBallistics;
+import me.mss1r.axiomata.ballistics.Ballistics;
 import me.mss1r.siegeworks.api.MountedSiegeItemControl;
 import me.mss1r.siegeworks.api.SiegeOperationState;
 import me.mss1r.siegeworks.platform.MinecraftVersionCompat;
@@ -433,7 +433,7 @@ public class OnagerEntity extends AbstractCatapultEntity implements GeoEntity,
     }
 
     private double getRequiredShotPower(Vec3 target) {
-        return SiegeBallistics.calculateFixedArcPower(getAutomatedAimOrigin(), target,
+        return Ballistics.calculateFixedArcPower(getAutomatedAimOrigin(), target,
                 getLaunchSpeed(), LAUNCH_SLOPE, ballisticFlight(SiegeworksEntities.ONAGER_PROJECTILE.get()),
                 getMinShotPower(), getMaxShotPower());
     }

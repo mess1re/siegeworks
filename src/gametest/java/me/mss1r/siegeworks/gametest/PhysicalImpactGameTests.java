@@ -1,5 +1,6 @@
 package me.mss1r.siegeworks.gametest;
 
+import me.mss1r.axiomata.ballistics.ProtectedBlockAccess;
 import me.mss1r.axiomata.ResourceIds;
 import me.mss1r.axiomata.ballistics.FragmentFlight;
 import me.mss1r.axiomata.ballistics.damage.StructuralDamageSystem;
@@ -50,7 +51,7 @@ public final class PhysicalImpactGameTests {
             level.setBlock(pos, block.defaultBlockState(), 2);
         }
         var before = me.mss1r.siegeworks.config.SiegeworksServerConfig.getBlockDamage();
-        me.mss1r.siegeworks.config.SiegeworksServerConfig.setBlockDamage(me.mss1r.siegeworks.config.SiegeBlockDamage.EVERYWHERE);
+        me.mss1r.siegeworks.config.SiegeworksServerConfig.setBlockDamage(ProtectedBlockAccess.Policy.EVERYWHERE);
         try {
             var shot = new GiantCannonProbe(level);
             var at = new Vec3(base.getX() + .5, base.getY(), base.getZ());
@@ -187,7 +188,7 @@ public final class PhysicalImpactGameTests {
         for (BlockPos pos : BlockPos.betweenClosed(min, max))
             level.setBlock(pos, Blocks.DIRT.defaultBlockState(), 2);
         var before = me.mss1r.siegeworks.config.SiegeworksServerConfig.getBlockDamage();
-        me.mss1r.siegeworks.config.SiegeworksServerConfig.setBlockDamage(me.mss1r.siegeworks.config.SiegeBlockDamage.EVERYWHERE);
+        me.mss1r.siegeworks.config.SiegeworksServerConfig.setBlockDamage(ProtectedBlockAccess.Policy.EVERYWHERE);
         FragmentFlight.clear();
         try {
             var material = ImpactMaterialProfile.STONE;
@@ -217,7 +218,7 @@ public final class PhysicalImpactGameTests {
         var pos = helper.absolutePos(new BlockPos(3, 5, 3));
         level.setBlock(pos, Blocks.DANDELION.defaultBlockState(), 2);
         var before = me.mss1r.siegeworks.config.SiegeworksServerConfig.getBlockDamage();
-        me.mss1r.siegeworks.config.SiegeworksServerConfig.setBlockDamage(me.mss1r.siegeworks.config.SiegeBlockDamage.EVERYWHERE);
+        me.mss1r.siegeworks.config.SiegeworksServerConfig.setBlockDamage(ProtectedBlockAccess.Policy.EVERYWHERE);
         try {
             SiegeBallisticsEnvironment.IMPACTS.blast(level, Vec3.atCenterOf(pos), new Vec3(0, 1, 0), 1, null);
             helper.assertTrue(level.getBlockState(pos).isAir(), "The zero-volume fixture was not processed");

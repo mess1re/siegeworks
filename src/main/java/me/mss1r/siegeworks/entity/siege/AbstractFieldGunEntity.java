@@ -1,10 +1,12 @@
 package me.mss1r.siegeworks.entity.siege;
 
+import me.mss1r.siegeworks.particle.SiegeworksParticles;
+import me.mss1r.siegeworks.gameplay.ammunition.RoundShotSize;
 import me.mss1r.siegeworks.gameplay.towing.TowingProfile;
 import me.mss1r.siegeworks.api.MountedSiegeItemControl;
 import me.mss1r.siegeworks.api.SiegeActionResult;
 import me.mss1r.siegeworks.api.SiegeArtilleryControl;
-import me.mss1r.siegeworks.api.SiegeBallistics;
+import me.mss1r.axiomata.ballistics.Ballistics;
 import me.mss1r.siegeworks.api.SiegeOperationState;
 import me.mss1r.siegeworks.registry.SiegeworksEntities;
 import me.mss1r.siegeworks.entity.projectile.CannonProjectile;
@@ -20,7 +22,6 @@ import me.mss1r.axiomata.loading.LoadingRequirement;
 import me.mss1r.siegeworks.gameplay.loading.LoadingStatus;
 import me.mss1r.siegeworks.item.SiegeAmmo;
 import me.mss1r.siegeworks.item.RoundShotItem;
-import me.mss1r.siegeworks.particle.SiegeParticleEffects;
 import me.mss1r.siegeworks.registry.SiegeworksItems;
 import me.mss1r.siegeworks.registry.SiegeworksSounds;
 import net.minecraft.network.chat.Component;
@@ -75,7 +76,7 @@ import java.util.List;
 
 public abstract class AbstractFieldGunEntity extends AbstractSiegeEntity
         implements GeoEntity, SiegeArtilleryControl, MountedSiegeItemControl {
-    public static final int ROUND_SHOT_CALIBER_MM = 120;
+    public static final int ROUND_SHOT_CALIBER_MM = RoundShotSize.DEFAULT_CALIBER;
     private static final float OPERATOR_YAW_OFFSET = 45.0F;
     private static final String AMMO_CANNON_BALL = "siegeworks:cannon_ball";
     private static final String AMMO_STONE_CANNON_BALL = "siegeworks:stone_cannon_ball";
@@ -152,8 +153,6 @@ public abstract class AbstractFieldGunEntity extends AbstractSiegeEntity
     protected abstract LoadingRequirement[] getLoadStages();
 
     protected abstract FieldGunGeometry getFieldGunGeometry();
-
-    protected abstract SiegeParticleEffects.MuzzleProfile getMuzzleProfile();
 
     protected abstract CollisionShape getBodyCollisionShape();
 
@@ -567,7 +566,7 @@ public abstract class AbstractFieldGunEntity extends AbstractSiegeEntity
 
     @Override
     public float calculateAutomatedAimPitch(Vec3 target) {
-        return SiegeBallistics.calculateLowAnglePitch(getAutomatedAimOrigin(), target,
+        return Ballistics.calculateLowAnglePitch(getAutomatedAimOrigin(), target,
                 getLaunchSpeed(), ballisticFlight(loadedProjectileType()));
     }
 
@@ -590,7 +589,7 @@ public abstract class AbstractFieldGunEntity extends AbstractSiegeEntity
     }
 
     private void spawnMuzzleEffects(ServerLevel serverLevel, Vec3 muzzle, Vec3 direction) {
-        SiegeParticleEffects.muzzleBlast(serverLevel, muzzle, direction, getMuzzleProfile());
+        SiegeworksParticles.muzzleBlast(serverLevel, muzzle, direction, getRoundShotCaliber());
     }
 
     @Override

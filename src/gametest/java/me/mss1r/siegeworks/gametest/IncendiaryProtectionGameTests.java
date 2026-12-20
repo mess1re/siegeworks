@@ -1,8 +1,8 @@
 package me.mss1r.siegeworks.gametest;
 
+import me.mss1r.axiomata.ballistics.ProtectedBlockAccess;
 import com.electronwill.nightconfig.core.CommentedConfig;
 import me.mss1r.siegeworks.Siegeworks;
-import me.mss1r.siegeworks.config.SiegeBlockDamage;
 import me.mss1r.siegeworks.config.SiegeworksServerConfig;
 import me.mss1r.axiomata.ballistics.profile.ProjectilePhysicsProfile;
 import me.mss1r.siegeworks.gameplay.ballistics.ProjectileImpacts;
@@ -79,16 +79,16 @@ public final class IncendiaryProtectionGameTests {
         var pos = helper.absolutePos(new BlockPos(2, 3, 2));
         var breaker = SiegeGameTestPlayers.create(helper.getLevel());
         try {
-            helper.assertTrue(!ignite(helper, pos, SiegeBlockDamage.NEVER, breaker, false, false), "NEVER allowed fire");
-            helper.assertTrue(!ignite(helper, pos, SiegeBlockDamage.RESPECT_PROTECTION, null, false, false),
+            helper.assertTrue(!ignite(helper, pos, ProtectedBlockAccess.Policy.NEVER, breaker, false, false), "NEVER allowed fire");
+            helper.assertTrue(!ignite(helper, pos, ProtectedBlockAccess.Policy.RESPECT_PROTECTION, null, false, false),
                     "Unattributed fire bypassed protection");
-            helper.assertTrue(!ignite(helper, pos, SiegeBlockDamage.RESPECT_PROTECTION, breaker, true, false),
+            helper.assertTrue(!ignite(helper, pos, ProtectedBlockAccess.Policy.RESPECT_PROTECTION, breaker, true, false),
                     "Fire bypassed the protected supporting block");
-            helper.assertTrue(!ignite(helper, pos, SiegeBlockDamage.RESPECT_PROTECTION, breaker, false, true),
+            helper.assertTrue(!ignite(helper, pos, ProtectedBlockAccess.Policy.RESPECT_PROTECTION, breaker, false, true),
                     "Fire bypassed a cancelled placement event");
-            helper.assertTrue(ignite(helper, pos, SiegeBlockDamage.RESPECT_PROTECTION, breaker, false, false),
+            helper.assertTrue(ignite(helper, pos, ProtectedBlockAccess.Policy.RESPECT_PROTECTION, breaker, false, false),
                     "An unclaimed area could not catch fire");
-            helper.assertTrue(ignite(helper, pos, SiegeBlockDamage.EVERYWHERE, null, true, true),
+            helper.assertTrue(ignite(helper, pos, ProtectedBlockAccess.Policy.EVERYWHERE, null, true, true),
                     "EVERYWHERE incorrectly respected a claim");
         } finally {
             SiegeworksServerConfig.setBlockDamage(before);
@@ -110,19 +110,19 @@ public final class IncendiaryProtectionGameTests {
         var pos = helper.absolutePos(new BlockPos(2, 3, 2));
         var breaker = SiegeGameTestPlayers.create(helper.getLevel());
         try {
-            helper.assertTrue(!land(helper, pos, SiegeBlockDamage.RESPECT_PROTECTION, breaker, true, DebrisKind.SAVED),
+            helper.assertTrue(!land(helper, pos, ProtectedBlockAccess.Policy.RESPECT_PROTECTION, breaker, true, DebrisKind.SAVED),
                     "Saved debris placed a block in a protected area");
-            helper.assertTrue(land(helper, pos, SiegeBlockDamage.RESPECT_PROTECTION, breaker, false, DebrisKind.SAVED),
+            helper.assertTrue(land(helper, pos, ProtectedBlockAccess.Policy.RESPECT_PROTECTION, breaker, false, DebrisKind.SAVED),
                     "Saved debris lost its responsible player or could not land in an unclaimed area");
-            helper.assertTrue(!land(helper, pos, SiegeBlockDamage.RESPECT_PROTECTION, breaker, true, DebrisKind.LEGACY),
+            helper.assertTrue(!land(helper, pos, ProtectedBlockAccess.Policy.RESPECT_PROTECTION, breaker, true, DebrisKind.LEGACY),
                     "Legacy debris bypassed a protected area");
-            helper.assertTrue(land(helper, pos, SiegeBlockDamage.RESPECT_PROTECTION, breaker, false, DebrisKind.LEGACY),
+            helper.assertTrue(land(helper, pos, ProtectedBlockAccess.Policy.RESPECT_PROTECTION, breaker, false, DebrisKind.LEGACY),
                     "Legacy debris lost its responsible player");
-            helper.assertTrue(!land(helper, pos, SiegeBlockDamage.NEVER, breaker, false, DebrisKind.LIVE),
+            helper.assertTrue(!land(helper, pos, ProtectedBlockAccess.Policy.NEVER, breaker, false, DebrisKind.LIVE),
                     "Debris placed a block while terrain damage was disabled");
-            helper.assertTrue(land(helper, pos, SiegeBlockDamage.EVERYWHERE, breaker, true, DebrisKind.LIVE),
+            helper.assertTrue(land(helper, pos, ProtectedBlockAccess.Policy.EVERYWHERE, breaker, true, DebrisKind.LIVE),
                     "EVERYWHERE blocked a debris landing");
-            helper.assertTrue(land(helper, pos, SiegeBlockDamage.RESPECT_PROTECTION, null, true, DebrisKind.ORDINARY),
+            helper.assertTrue(land(helper, pos, ProtectedBlockAccess.Policy.RESPECT_PROTECTION, null, true, DebrisKind.ORDINARY),
                     "Siegeworks intercepted an ordinary falling block");
         } finally {
             SiegeworksServerConfig.setBlockDamage(before);
@@ -134,7 +134,7 @@ public final class IncendiaryProtectionGameTests {
 
     private enum DebrisKind { LIVE, SAVED, LEGACY, ORDINARY }
 
-    private static boolean land(GameTestHelper helper, BlockPos pos, SiegeBlockDamage rule, Player breaker,
+    private static boolean land(GameTestHelper helper, BlockPos pos, ProtectedBlockAccess.Policy rule, Player breaker,
                                   boolean claimed, DebrisKind kind) {
         var level = helper.getLevel();
         NO_BREAK.clear();
@@ -181,7 +181,7 @@ public final class IncendiaryProtectionGameTests {
         return level.getBlockState(pos).is(Blocks.STONE);
     }
 
-    private static boolean ignite(GameTestHelper helper, BlockPos pos, SiegeBlockDamage rule, Player breaker,
+    private static boolean ignite(GameTestHelper helper, BlockPos pos, ProtectedBlockAccess.Policy rule, Player breaker,
                                     boolean protectedFloor, boolean protectedPlacement) {
         var level = helper.getLevel();
         NO_BREAK.clear();

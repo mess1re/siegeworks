@@ -1,11 +1,11 @@
 package me.mss1r.siegeworks.gametest;
 
+import me.mss1r.axiomata.ballistics.ProtectedBlockAccess;
 import me.mss1r.axiomata.ballistics.damage.StructuralDamageSystem;
 import me.mss1r.axiomata.collision.OrientedBox;
 import me.mss1r.axiomata.collision.Rotation3;
 import me.mss1r.siegeworks.gameplay.ballistics.SiegeBallisticsEnvironment;
 import me.mss1r.siegeworks.config.SiegeworksServerConfig;
-import me.mss1r.siegeworks.config.SiegeBlockDamage;
 import me.mss1r.siegeworks.entity.siege.BatteringRamEntity;
 import me.mss1r.siegeworks.registry.SiegeworksEntities;
 import me.mss1r.siegeworks.api.SiegeActionResult;
@@ -90,7 +90,7 @@ public final class ContactImpactGameTests {
     public static void terrainPolicyAlsoAppliesToContactStrikes(GameTestHelper helper) {
         var before = SiegeworksServerConfig.getBlockDamage();
         try {
-            SiegeworksServerConfig.setBlockDamage(SiegeBlockDamage.NEVER);
+            SiegeworksServerConfig.setBlockDamage(ProtectedBlockAccess.Policy.NEVER);
             var level = helper.getLevel();
             BlockPos pos = helper.absolutePos(new BlockPos(8, 8, 8));
             BlockState stone = Blocks.STONE.defaultBlockState();

@@ -1,5 +1,6 @@
 package me.mss1r.siegeworks.config;
 
+import me.mss1r.axiomata.ballistics.ProtectedBlockAccess;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.world.entity.EntityType;
 
@@ -22,7 +23,7 @@ public final class SiegeworksServerConfig {
     private static final SiegeworksConfigSpec.IntValue MINIMUM_CAPTURE_SECONDS;
     private static final SiegeworksConfigSpec.IntValue MAXIMUM_CAPTURE_SECONDS;
     private static final SiegeworksConfigSpec.IntValue ABANDON_AFTER_DAYS;
-    private static final SiegeworksConfigSpec.EnumValue<SiegeBlockDamage> BLOCK_DAMAGE;
+    private static final SiegeworksConfigSpec.EnumValue<ProtectedBlockAccess.Policy> BLOCK_DAMAGE;
     private static final SiegeworksConfigSpec.DoubleValue STONE_FRACTURE_ENERGY;
     private static final SiegeworksConfigSpec.IntValue INCENDIARY_FUSE_TICKS;
     private static final SiegeworksConfigSpec.BooleanValue WEATHERING_ENABLED;
@@ -107,7 +108,7 @@ public final class SiegeworksServerConfig {
                         "RESPECT_PROTECTION: require an attributed player and check hand-break permissions",
                         "unless an integration grants access. Offline owners are checked by profile.",
                         "NEVER: siege weapons harm creatures and engines but leave blocks whole.")
-                .defineEnum("blockDamage", SiegeBlockDamage.RESPECT_PROTECTION);
+                .defineEnum("blockDamage", ProtectedBlockAccess.Policy.RESPECT_PROTECTION);
         STONE_FRACTURE_ENERGY = builder
                 .comment("Energy in joules to fracture one cubic metre of solid stone.",
                         "50000 is a gameplay value: thick walls should take minutes of repeated artillery fire, not days.",
@@ -263,11 +264,11 @@ public final class SiegeworksServerConfig {
         return ABANDON_AFTER_DAYS.get();
     }
 
-    public static SiegeBlockDamage getBlockDamage() {
+    public static ProtectedBlockAccess.Policy getBlockDamage() {
         return BLOCK_DAMAGE.get();
     }
 
-    public static void setBlockDamage(SiegeBlockDamage blockDamage) {
+    public static void setBlockDamage(ProtectedBlockAccess.Policy blockDamage) {
         BLOCK_DAMAGE.set(blockDamage);
     }
 

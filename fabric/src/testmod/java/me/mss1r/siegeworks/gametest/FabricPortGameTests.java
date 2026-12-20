@@ -1,5 +1,6 @@
 package me.mss1r.siegeworks.gametest;
 
+import me.mss1r.axiomata.ballistics.ProtectedBlockAccess;
 import me.mss1r.axiomata.ballistics.profile.ImpactProfiles;
 import me.mss1r.siegeworks.registry.SiegeworksEntities;
 import net.minecraft.world.entity.EntityType;
@@ -12,7 +13,6 @@ import me.mss1r.siegeworks.fabric.FabricPotState;
 import me.mss1r.siegeworks.item.PotFilling;
 import me.mss1r.siegeworks.registry.SiegeworksBlocks;
 import me.mss1r.siegeworks.config.SiegeworksServerConfig;
-import me.mss1r.siegeworks.config.SiegeBlockDamage;
 import me.mss1r.siegeworks.platform.MinecraftVersionCompat;
 import net.fabricmc.fabric.api.gametest.v1.FabricGameTest;
 import net.minecraft.core.BlockPos;
@@ -30,7 +30,7 @@ import java.util.List;
 public final class FabricPortGameTests implements FabricGameTest {
     private static final String TEMPLATE = "siegeworks_fabric_tests:empty";
     private static final String POT_BATCH = "fabric_pots";
-    private static SiegeBlockDamage previousRule;
+    private static ProtectedBlockAccess.Policy previousRule;
 
     @GameTest(template=TEMPLATE)
     public void materialsWorkWithoutMachineInterfaces(GameTestHelper helper) {
@@ -89,7 +89,7 @@ public final class FabricPortGameTests implements FabricGameTest {
     @BeforeBatch(batch=POT_BATCH)
     public static void enableFire(ServerLevel level) {
         previousRule = SiegeworksServerConfig.getBlockDamage();
-        SiegeworksServerConfig.setBlockDamage(SiegeBlockDamage.EVERYWHERE);
+        SiegeworksServerConfig.setBlockDamage(ProtectedBlockAccess.Policy.EVERYWHERE);
     }
     @AfterBatch(batch=POT_BATCH)
     public static void restoreRule(ServerLevel level) { SiegeworksServerConfig.setBlockDamage(previousRule); }

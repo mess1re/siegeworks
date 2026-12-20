@@ -2,7 +2,7 @@ package me.mss1r.siegeworks.entity.siege;
 
 import me.mss1r.siegeworks.api.SiegeActionResult;
 import me.mss1r.siegeworks.api.SiegeArtilleryControl;
-import me.mss1r.siegeworks.api.SiegeBallistics;
+import me.mss1r.axiomata.ballistics.Ballistics;
 import me.mss1r.siegeworks.api.MountedSiegeItemControl;
 import me.mss1r.siegeworks.api.SiegeOperationState;
 import me.mss1r.siegeworks.entity.projectile.AbstractBoltProjectile;
@@ -594,7 +594,7 @@ public abstract class AbstractBoltThrowerEntity extends AbstractSiegeEntity impl
 
     public float calculateAutomatedAimPitch(Vec3 target) {
         double speed = getLaunchSpeed() * getShotPower();
-        return SiegeBallistics.calculateLowAnglePitch(getAutomatedAimOrigin(), target, speed,
+        return Ballistics.calculateLowAnglePitch(getAutomatedAimOrigin(), target, speed,
                 ballisticFlight(getBoltType()));
     }
 

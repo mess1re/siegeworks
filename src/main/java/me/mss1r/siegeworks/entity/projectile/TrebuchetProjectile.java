@@ -1,5 +1,6 @@
 package me.mss1r.siegeworks.entity.projectile;
 
+import me.mss1r.axiomata.ballistics.particle.ParticleEffects;
 import me.mss1r.siegeworks.gameplay.ballistics.IncendiaryFuse;
 import me.mss1r.siegeworks.gameplay.advancement.SiegeAdvancement;
 import me.mss1r.siegeworks.item.PotFilling;
@@ -9,7 +10,6 @@ import me.mss1r.siegeworks.platform.MinecraftVersionCompat;
 import me.mss1r.siegeworks.item.SiegeAmmo;
 import me.mss1r.siegeworks.gameplay.ballistics.ProjectileImpactEffects;
 import me.mss1r.siegeworks.gameplay.ballistics.ProjectileImpacts;
-import me.mss1r.siegeworks.particle.SiegeParticleEffects;
 import me.mss1r.siegeworks.entity.base.SiegeProjectile;
 import me.mss1r.axiomata.ballistics.profile.ProjectilePhysicsProfile;
 import me.mss1r.siegeworks.registry.SiegeworksBlocks;
@@ -37,7 +37,6 @@ import net.minecraft.world.phys.EntityHitResult;
 import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
 
-
 /** Onager or trebuchet load: a stone, or a pot once {@link #setFilling} is called. */
 public class TrebuchetProjectile extends SiegeProjectile {
     private static final TagKey<Block> MASONRY = TagKey.create(Registries.BLOCK,
@@ -56,6 +55,8 @@ public class TrebuchetProjectile extends SiegeProjectile {
         TEXTURE_NAME = SynchedEntityData.defineId(TrebuchetProjectile.class, EntityDataSerializers.STRING);
         FUSE = SynchedEntityData.defineId(TrebuchetProjectile.class, EntityDataSerializers.INT);
     }
+
+    @Override protected float impactDustSize() { return isPot() || bursts() ? 0 : 1.45f; }
 
     @Override
     //? if <1.21 {
@@ -109,7 +110,7 @@ public class TrebuchetProjectile extends SiegeProjectile {
             double spin = tickCount * SPIN_DEGREES_PER_TICK * Mth.DEG_TO_RAD;
             Vec3 fuse = new Vec3(Math.sin(heading) * Math.sin(spin), Math.cos(spin),
                     Math.cos(heading) * Math.sin(spin)).scale(drawnSize());
-            IncendiaryFuse.sparkle(level(), position().add(fuse.scale(IncendiaryFuse.WICK_TIP)),
+            IncendiaryFuse.sparkle(level(), this, position().add(fuse.scale(IncendiaryFuse.WICK_TIP)),
                     position().add(fuse.scale(IncendiaryFuse.WICK_BASE)), IncendiaryFuse.burnt(left));
             return;
         }
@@ -218,8 +219,6 @@ public class TrebuchetProjectile extends SiegeProjectile {
         if (drive.passedThrough()) {
             checkMasonryBreak(serverLevel, contact, struck);
             ProjectileImpactEffects.playPenetrationReport(serverLevel, blockHitResult.getLocation(), 2.0f, 1.1f);
-            ProjectileImpactEffects.spawnPenetrationParticles(serverLevel, blockHitResult.getLocation(),
-                    getPhysicsProfile().diameterOf(this), getDeltaMovement().normalize().reverse());
             return;
         }
         BlockState stoppedAt = serverLevel.getBlockState(drive.block());
@@ -270,7 +269,7 @@ public class TrebuchetProjectile extends SiegeProjectile {
     private void shatter(ServerLevel serverLevel, Vec3 impact) {
         serverLevel.playSound(null, impact.x, impact.y, impact.z,
                 SoundEvents.DECORATED_POT_SHATTER, SoundSource.PLAYERS, 2.5F, 0.8F + random.nextFloat() * 0.2F);
-        SiegeParticleEffects.potShatter(serverLevel, impact, SiegeworksBlocks.FIRE_PROJECTILE.get().defaultBlockState());
+        ParticleEffects.potShatter(serverLevel, impact, SiegeworksBlocks.FIRE_PROJECTILE.get().defaultBlockState());
         this.discard();
     }
 
@@ -279,7 +278,8 @@ public class TrebuchetProjectile extends SiegeProjectile {
         PotFilling.Burst payload = (filling != null ? filling : PotFilling.standard()).burst();
         arrive(serverLevel, impact, speed);
         playBurstSounds(serverLevel, impact, payload.blastEnergy());
-        SiegeParticleEffects.incendiaryImpact(serverLevel, impact, Mth.ceil(payload.fireRadius()));
+        ParticleEffects.potShatter(serverLevel, impact, SiegeworksBlocks.FIRE_PROJECTILE.get().defaultBlockState());
+        ParticleEffects.incendiaryImpact(serverLevel, impact, Mth.ceil(payload.fireRadius()));
         this.discard();
     }
 
@@ -310,11 +310,8 @@ public class TrebuchetProjectile extends SiegeProjectile {
     }
 
     private void playImpactReport(ServerLevel serverLevel, Vec3 impact, float volume, float pitch) {
-        ProjectileImpactEffects.playImpactReport(serverLevel, impact, volume, pitch,
-                ProjectileImpactEffects.Style.TREBUCHET,
-                getDeltaMovement().lengthSqr() > 1.0E-8D
-                        ? getDeltaMovement().normalize().reverse()
-                        : new Vec3(0.0D, 1.0D, 0.0D));
+        ProjectileImpactEffects.playImpactSound(serverLevel, impact, volume, pitch,
+                ProjectileImpactEffects.Style.TREBUCHET);
     }
 
 }

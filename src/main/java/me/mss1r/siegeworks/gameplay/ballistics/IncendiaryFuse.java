@@ -1,5 +1,6 @@
 package me.mss1r.siegeworks.gameplay.ballistics;
 
+import me.mss1r.axiomata.ballistics.particle.BallisticParticles;
 import me.mss1r.siegeworks.config.SiegeworksServerConfig;
 import me.mss1r.siegeworks.data.profile.ProjectileVariants;
 import me.mss1r.siegeworks.data.profile.SiegeProfileCatalogs;
@@ -65,7 +66,7 @@ public final class IncendiaryFuse {
      * Client: fuse sparks and smoke at the burning point, from the tip at {@code burnt} = 0 to the pot at 1. Sparks fly
      * outward along the wick.
      */
-    public static void sparkle(Level level, Vec3 tip, Vec3 pot, double burnt) {
+    public static void sparkle(Level level, Object holder, Vec3 tip, Vec3 pot, double burnt) {
         Vec3 at = tip.lerp(pot, Mth.clamp(burnt, 0.0D, 1.0D));
         Vec3 out = tip.subtract(pot).normalize();
         for (int spark = 0; spark < 3; spark++) {
@@ -74,7 +75,7 @@ public final class IncendiaryFuse {
                     out.z * SPARK_SPEED + scatter(level));
         }
         if (level.random.nextBoolean()) {
-            level.addParticle(ParticleTypes.SMOKE, at.x, at.y, at.z,
+            level.addParticle(BallisticParticles.SMOKE.get(), at.x, at.y, at.z,
                     out.x * SPARK_SPEED * 0.5D, 0.03D + out.y * SPARK_SPEED * 0.5D, out.z * SPARK_SPEED * 0.5D);
         }
     }

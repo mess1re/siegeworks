@@ -1,5 +1,7 @@
 package me.mss1r.siegeworks.fabric;
 
+import me.mss1r.siegeworks.config.SiegeworksClientConfig;
+import me.mss1r.axiomata.client.UpdateNotifier;
 import dev.architectury.event.events.client.ClientLifecycleEvent;
 import dev.architectury.platform.Platform;
 import me.mss1r.siegeworks.client.harness.HarnessLayer;
@@ -9,8 +11,6 @@ import me.mss1r.siegeworks.client.aim.SiegeAimOverlay;
 import me.mss1r.siegeworks.integration.recruits.RecruitsCompat;
 import me.mss1r.siegeworks.item.SiegeDeploymentItem;
 import me.mss1r.siegeworks.item.SiegeLadderDeploymentItem;
-import me.mss1r.siegeworks.particle.SiegeworksParticles;
-import me.mss1r.axiomata.ballistics.client.ParticleProviders;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.rendering.v1.HudRenderCallback;
 import net.fabricmc.fabric.api.client.rendering.v1.LivingEntityFeatureRendererRegistrationCallback;
@@ -25,8 +25,9 @@ public final class SiegeworksFabricClient implements ClientModInitializer {
         dev.architectury.registry.menu.MenuRegistry.registerScreenFactory(
                 me.mss1r.siegeworks.registry.SiegeworksMenus.CASTING.get(),
                 me.mss1r.siegeworks.client.CastingScreen::new);
-        me.mss1r.siegeworks.client.SiegeUpdateNotifier.register();
-        ParticleProviders.register(SiegeworksParticles.SET);
+        UpdateNotifier.register("siegeworks", 1713906,
+                "https://raw.githubusercontent.com/mess1re/siegeworks/main/updates/fabric.json",
+                SiegeworksClientConfig::showUpdateNotice);
         HudRenderCallback.EVENT.register((graphics, delta) -> {
             //? if >=1.21 {
             float partialTick = delta.getGameTimeDeltaPartialTick(false);

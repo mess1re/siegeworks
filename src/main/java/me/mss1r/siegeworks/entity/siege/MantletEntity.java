@@ -1,7 +1,7 @@
 package me.mss1r.siegeworks.entity.siege;
 
 import me.mss1r.siegeworks.gameplay.towing.TowingProfile;
-import me.mss1r.siegeworks.api.ProjectilePassThroughControl;
+import me.mss1r.axiomata.ballistics.ProjectilePassThroughControl;
 import me.mss1r.axiomata.collision.CollisionGroup;
 import me.mss1r.axiomata.collision.CollisionPose;
 import me.mss1r.axiomata.collision.StructureCollisionResolver;

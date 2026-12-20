@@ -12,6 +12,8 @@ import net.minecraft.client.model.geom.builders.MeshDefinition;
 import net.minecraft.client.model.geom.builders.PartDefinition;
 import net.minecraft.world.entity.Entity;
 
+import static me.mss1r.siegeworks.entity.projectile.SingijeonProjectile.HALF_LENGTH_PIXELS;
+
 public class SingijeonModel extends EntityModel<Entity> {
     private final ModelPart root;
 
@@ -24,7 +26,7 @@ public class SingijeonModel extends EntityModel<Entity> {
         PartDefinition root = meshDefinition.getRoot();
         PartDefinition singijeon = root.addOrReplaceChild("singijeon", CubeListBuilder.create()
                         .texOffs(0, 0)
-                        .addBox(-0.5F, -0.5F, -26.5F, 1.0F, 1.0F, 53.0F,
+                        .addBox(-0.5F, -0.5F, -HALF_LENGTH_PIXELS, 1.0F, 1.0F, HALF_LENGTH_PIXELS * 2,
                                 new CubeDeformation(0.0F)),
                 PartPose.ZERO);
 

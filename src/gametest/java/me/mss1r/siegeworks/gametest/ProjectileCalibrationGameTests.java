@@ -1,10 +1,10 @@
 package me.mss1r.siegeworks.gametest;
 
+import me.mss1r.axiomata.ballistics.ProtectedBlockAccess;
 import me.mss1r.axiomata.ballistics.ProjectilePhysics;
 import me.mss1r.axiomata.ballistics.impact.LayeredImpact;
 import me.mss1r.siegeworks.entity.projectile.TowerCrossbowBoltProjectile;
 import me.mss1r.siegeworks.registry.SiegeworksEntities;
-import me.mss1r.siegeworks.config.SiegeBlockDamage;
 import me.mss1r.siegeworks.config.SiegeworksServerConfig;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -131,7 +131,7 @@ public final class ProjectileCalibrationGameTests {
         var previous = SiegeworksServerConfig.getBlockDamage();
         LivingEntity target = healthyTarget(level);
         try {
-            SiegeworksServerConfig.setBlockDamage(SiegeBlockDamage.EVERYWHERE);
+            SiegeworksServerConfig.setBlockDamage(ProtectedBlockAccess.Policy.EVERYWHERE);
             shot.passBlock(pos);
             double retained = shot.getDeltaMovement().length() / 6;
             helper.assertTrue(retained > 0 && retained < 1, "Leaves did not consume projectile speed");

@@ -1,7 +1,7 @@
 package me.mss1r.siegeworks.gametest;
 
 import me.mss1r.siegeworks.Siegeworks;
-import me.mss1r.siegeworks.update.SiegeUpdateNotice;
+import me.mss1r.axiomata.update.UpdateNotice;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.network.chat.ClickEvent;
@@ -27,7 +27,7 @@ public final class UpdateNoticeGameTests {
 
     @GameTest(template = "empty")
     public static void pendingCheckWaitsThenNotifiesOnlyOnce(GameTestHelper helper) {
-        var notice = new SiegeUpdateNotice();
+        var notice = new UpdateNotice(Siegeworks.MOD_ID, 1713906);
         helper.assertTrue(notice.take(new VersionChecker.CheckResult(
                         VersionChecker.Status.PENDING, null, null, null)).isEmpty() && !notice.finished(),
                 "A pending check was treated as final");
@@ -49,7 +49,7 @@ public final class UpdateNoticeGameTests {
     public static void silentUpdateCases(GameTestHelper helper) {
         for (var status : new VersionChecker.Status[] {VersionChecker.Status.UP_TO_DATE,
                 VersionChecker.Status.AHEAD, VersionChecker.Status.BETA, VersionChecker.Status.FAILED}) {
-            var notice = new SiegeUpdateNotice();
+            var notice = new UpdateNotice(Siegeworks.MOD_ID, 1713906);
             helper.assertTrue(notice.take(result(status, PAGE)).isEmpty() && notice.finished(),
                     "An update notice appeared for " + status);
         }
@@ -58,9 +58,9 @@ public final class UpdateNoticeGameTests {
 
     @GameTest(template = "empty")
     public static void stableUpdateAlsoNotifies(GameTestHelper helper) {
-        helper.assertTrue(new SiegeUpdateNotice().take(result(VersionChecker.Status.OUTDATED, PAGE)).isPresent(),
+        helper.assertTrue(new UpdateNotice(Siegeworks.MOD_ID, 1713906).take(result(VersionChecker.Status.OUTDATED, PAGE)).isPresent(),
                 "Only beta updates generated a notice");
-        helper.assertTrue(new SiegeUpdateNotice().take(new VersionChecker.CheckResult(
+        helper.assertTrue(new UpdateNotice(Siegeworks.MOD_ID, 1713906).take(new VersionChecker.CheckResult(
                         VersionChecker.Status.OUTDATED, null, Map.of(), PAGE)).isEmpty(),
                 "An update with no target version generated a notice");
         helper.succeed();
@@ -69,7 +69,7 @@ public final class UpdateNoticeGameTests {
     @GameTest(template = "empty")
     public static void invalidDownloadLinksUseTheProjectPage(GameTestHelper helper) {
         for (String url : new String[] {"file:///etc/passwd", "javascript:alert(1)", "broken url"}) {
-            var message = new SiegeUpdateNotice().take(result(VersionChecker.Status.OUTDATED, url)).orElseThrow();
+            var message = new UpdateNotice(Siegeworks.MOD_ID, 1713906).take(result(VersionChecker.Status.OUTDATED, url)).orElseThrow();
             ClickEvent click = message.getSiblings().get(1).getStyle().getClickEvent();
             helper.assertTrue(click != null && "https://www.curseforge.com/projects/1713906".equals(click.getValue()),
                     "An invalid download URL made it into chat: " + url);

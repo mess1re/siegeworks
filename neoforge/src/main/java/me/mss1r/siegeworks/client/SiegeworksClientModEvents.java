@@ -1,9 +1,10 @@
 package me.mss1r.siegeworks.client;
 
+import me.mss1r.siegeworks.config.SiegeworksClientConfig;
+import me.mss1r.axiomata.client.UpdateNotifier;
 import me.mss1r.siegeworks.Siegeworks;
 import me.mss1r.siegeworks.client.aim.SiegeAimOverlay;
 import me.mss1r.siegeworks.client.projectile.StuckBoltLayer;
-import me.mss1r.siegeworks.particle.SiegeworksParticles;
 import me.mss1r.siegeworks.platform.MinecraftVersionCompat;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -18,7 +19,6 @@ import net.minecraft.world.entity.animal.horse.AbstractHorse;
 import net.neoforged.neoforge.client.event.EntityRenderersEvent;
 import net.neoforged.neoforge.client.event.RegisterGuiLayersEvent;
 import net.neoforged.neoforge.client.gui.VanillaGuiLayers;
-import net.neoforged.neoforge.client.event.RegisterParticleProvidersEvent;
 
 @SuppressWarnings("removal")
 @EventBusSubscriber(
@@ -34,7 +34,8 @@ public final class SiegeworksClientModEvents {
 
    @SubscribeEvent
    public static void clientSetup(net.neoforged.fml.event.lifecycle.FMLClientSetupEvent event) {
-      event.enqueueWork(() -> dev.architectury.event.events.client.ClientTickEvent.CLIENT_POST.register(SiegeUpdateNotifier::tick));
+      event.enqueueWork(() -> UpdateNotifier.register(Siegeworks.MOD_ID, 1713906,
+              SiegeworksClientConfig::showUpdateNotice));
    }
 
    private SiegeworksClientModEvents() {
@@ -78,12 +79,6 @@ public final class SiegeworksClientModEvents {
       }
       LivingEntityRenderer raw = renderer;
       raw.addLayer(new StuckBoltLayer<>(event.getContext(), raw));
-   }
-
-   @SubscribeEvent
-   public static void registerParticleProviders(RegisterParticleProvidersEvent event) {
-      Siegeworks.LOG.info("Registering Siegeworks particle providers");
-      me.mss1r.axiomata.ballistics.client.ParticleProviders.register(event, SiegeworksParticles.SET);
    }
 
    @SubscribeEvent

@@ -1,7 +1,7 @@
 package me.mss1r.siegeworks.entity.siege;
 
 import me.mss1r.siegeworks.data.profile.ProjectileVariants;
-import me.mss1r.siegeworks.api.SiegeBallistics;
+import me.mss1r.axiomata.ballistics.Ballistics;
 import me.mss1r.siegeworks.registry.SiegeworksEntities;
 import me.mss1r.siegeworks.entity.projectile.TrebuchetProjectile;
 import me.mss1r.siegeworks.gameplay.ballistics.IncendiaryFuse;
@@ -475,7 +475,7 @@ public class TrebuchetEntity extends AbstractCatapultEntity implements GeoEntity
     }
 
     private double getRequiredShotPower(Vec3 target) {
-        return SiegeBallistics.calculateFixedArcPower(getAutomatedAimOrigin(), target,
+        return Ballistics.calculateFixedArcPower(getAutomatedAimOrigin(), target,
                 getLaunchSpeed(), LAUNCH_SLOPE, ballisticFlight(SiegeworksEntities.TREBUCHET_PROJECTILE.get()),
                 getMinShotPower(), getMaxShotPower());
     }

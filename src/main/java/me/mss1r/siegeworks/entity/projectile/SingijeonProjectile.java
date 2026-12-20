@@ -1,13 +1,14 @@
 package me.mss1r.siegeworks.entity.projectile;
 
-import me.mss1r.siegeworks.api.SiegeBallistics;
+import me.mss1r.axiomata.ballistics.particle.ParticleEffects;
+import me.mss1r.axiomata.ballistics.particle.BallisticParticles;
+import me.mss1r.axiomata.ballistics.Ballistics;
 import me.mss1r.axiomata.ballistics.profile.ProjectilePhysicsProfile;
 import me.mss1r.siegeworks.data.profile.ProjectileVariants;
 import me.mss1r.siegeworks.data.profile.SiegeProfileCatalogs;
 import me.mss1r.siegeworks.registry.SiegeworksEntities;
 import me.mss1r.siegeworks.gameplay.ballistics.ProjectileImpacts;
 import me.mss1r.siegeworks.entity.base.SiegeProjectile;
-import me.mss1r.siegeworks.particle.SiegeParticleEffects;
 import me.mss1r.siegeworks.registry.SiegeworksItems;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.particles.ParticleTypes;
@@ -29,6 +30,7 @@ import net.minecraft.world.phys.EntityHitResult;
 import net.minecraft.world.phys.Vec3;
 
 public class SingijeonProjectile extends SiegeProjectile {
+    public static final float HALF_LENGTH_PIXELS = 26.5F;
     private static final int EMBEDDED_LIFETIME_TICKS = 20 * 90;
     private static final int MAX_FLIGHT_LIFETIME_TICKS = 20 * 12;
     /** How far, in blocks, the motor drives a rocket along its rack before it flies free. */
@@ -101,9 +103,9 @@ public class SingijeonProjectile extends SiegeProjectile {
     }
 
     /** Flight after leaving the rack, used for aiming. */
-    public static SiegeBallistics.Flight flight(ProjectilePhysicsProfile physics) {
+    public static Ballistics.Flight flight(ProjectilePhysicsProfile physics) {
         double diameter = physics.diameterOf(SiegeworksEntities.SINGIJEON_PROJECTILE.get());
-        return new SiegeBallistics.Flight(SiegeBallistics.GRAVITY, physics.airDrag(diameter),
+        return new Ballistics.Flight(Ballistics.GRAVITY, physics.airDrag(diameter),
                 motorAcceleration(physics), motorBurnTicks(physics));
     }
 
@@ -210,6 +212,8 @@ public class SingijeonProjectile extends SiegeProjectile {
         }
     }
 
+    @Override protected float impactDustSize() { return isExplosive() ? .64f : .42f; }
+
     @Override protected boolean canDeflect() { return !isExplosive() && super.canDeflect(); }
 
     @Override
@@ -264,38 +268,25 @@ public class SingijeonProjectile extends SiegeProjectile {
         hasImpulse = true;
     }
 
+    public boolean showsFlame() {
+        return entityData.get(MOTOR_BURNING) && !inGround && !isInWater();
+    }
+
     private void spawnFlightTrail() {
-        boolean motorBurning = entityData.get(MOTOR_BURNING);
-        if (!motorBurning && tickCount % 4 != 0) {
+        if (!entityData.get(MOTOR_BURNING)) return;
+        Vec3 motion = getDeltaMovement();
+        Vec3 tail = position().subtract(motion.normalize().scale(HALF_LENGTH_PIXELS / 16.0));
+        if (isInWater()) {
+            level().addParticle(ParticleTypes.BUBBLE, tail.x, tail.y, tail.z, 0, .02, 0);
             return;
         }
-        Vec3 movement = getDeltaMovement();
-        Vec3 trailOffset = movement.lengthSqr() > 1.0E-7D
-                ? movement.normalize().scale(-0.22D)
-                : Vec3.ZERO;
-        double x = getX() + trailOffset.x;
-        double y = getY() + trailOffset.y;
-        double z = getZ() + trailOffset.z;
-        if (motorBurning) {
-            level().addParticle(ParticleTypes.CLOUD, x, y, z,
-                    -movement.x * 0.022D, -movement.y * 0.022D, -movement.z * 0.022D);
-            if (tickCount % 2 == 0) {
-                level().addParticle(ParticleTypes.SMOKE, x, y, z,
-                        -movement.x * 0.015D, -movement.y * 0.015D, -movement.z * 0.015D);
-            }
-            if (tickCount % 3 == 0) {
-                level().addParticle(ParticleTypes.FIREWORK, x, y, z,
-                        -movement.x * 0.035D, -movement.y * 0.035D, -movement.z * 0.035D);
-                level().addParticle(ParticleTypes.CRIT, x, y, z,
-                        -movement.x * 0.025D, -movement.y * 0.025D, -movement.z * 0.025D);
-            }
-            if (tickCount % 4 == 0) {
-                level().addParticle(ParticleTypes.SMALL_FLAME, x, y, z,
-                        -movement.x * 0.012D, -movement.y * 0.012D, -movement.z * 0.012D);
-            }
-        } else {
-            level().addParticle(ParticleTypes.SMOKE, x, y, z,
-                    -movement.x * 0.01D, -movement.y * 0.01D, -movement.z * 0.01D);
+        // Fill short gaps between ticks without tracing a line across a teleport.
+        Vec3 step = position().subtract(xo, yo, zo);
+        int samples = step.lengthSqr() > 16 ? 1 : Math.min(3, 1 + (int) (step.length() * 2));
+        for (int i = 0; i < samples; i++) {
+            Vec3 at = tail.subtract(step.scale((double) i / samples));
+            level().addParticle(BallisticParticles.SMOKE.get(), at.x, at.y, at.z,
+                    -motion.x * .015, -motion.y * .015, -motion.z * .015);
         }
     }
 
@@ -305,10 +296,6 @@ public class SingijeonProjectile extends SiegeProjectile {
         }
         serverLevel.playSound(null, center.x, center.y, center.z,
                 SoundEvents.ARROW_HIT, SoundSource.PLAYERS, 0.8F, 1.25F);
-        serverLevel.sendParticles(ParticleTypes.CRIT, center.x, center.y, center.z,
-                7, 0.12D, 0.12D, 0.12D, 0.08D);
-        serverLevel.sendParticles(ParticleTypes.POOF, center.x, center.y, center.z,
-                3, 0.08D, 0.08D, 0.08D, 0.02D);
     }
 
     public void setAdvancementVolley(java.util.UUID volley) {
@@ -336,7 +323,7 @@ public class SingijeonProjectile extends SiegeProjectile {
                         SoundEvents.FIREWORK_ROCKET_TWINKLE, SoundSource.PLAYERS,
                         0.55F, 0.9F + random.nextFloat() * 0.25F);
             }
-            SiegeParticleEffects.rocketExplosion(serverLevel, center);
+            ParticleEffects.rocketExplosion(serverLevel, center);
             arrive(serverLevel, center, speed);
         }
         discard();

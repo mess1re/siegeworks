@@ -2,11 +2,10 @@ package me.mss1r.siegeworks.client.firearm;
 
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.systems.RenderSystem;
-import me.mss1r.axiomata.ballistics.BallisticsCommon;
+import me.mss1r.axiomata.ballistics.particle.BallisticParticles;
 import me.mss1r.siegeworks.gameplay.firearm.FirearmActions;
 import me.mss1r.siegeworks.gameplay.firearm.FirearmStack;
 import me.mss1r.siegeworks.item.FirearmItem;
-import me.mss1r.siegeworks.particle.SiegeworksParticles;
 import me.mss1r.siegeworks.platform.MinecraftVersionCompat;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.particle.ParticleEngine;
@@ -85,14 +84,14 @@ final class FirearmEffects {
             Vec3 ignition = camera.getPosition().add(vector(viewToWorld.transform(
                     modelView.transformPosition(socketIgnition.div(16)))));
             spawn(particles, ParticleTypes.SMALL_FLAME, ignition, new Vec3(0, .035, 0), .65F, 3);
-            spawn(particles, SiegeworksParticles.SIEGE_SMOKE.get(), ignition,
+            spawn(particles, BallisticParticles.SMOKE.get(), ignition,
                     new Vec3(0, .014, 0), .11F, 16);
         }
     }
 
     private static void muzzleBlast(ParticleEngine particles, RandomSource random, Vec3 muzzle, Vec3 forward,
                                     ShotProfile profile) {
-        spawn(particles, BallisticsCommon.MUZZLE_CORE.get(), muzzle.add(forward.scale(.045)), forward, 1, 3);
+        spawn(particles, BallisticParticles.MUZZLE_PLUME.get(), muzzle.add(forward.scale(.045)), forward, 1, 3);
         for (int i = 0; i < 6; i++) {
             double depth = (i + 1) / 6.0;
             Vec3 position = muzzle.add(forward.scale(.025 + profile.flashLength * depth))
@@ -108,7 +107,7 @@ final class FirearmEffects {
                     .add(scatter(random, profile.spread * depth));
             Vec3 velocity = forward.scale(.028 + .077 * depth)
                     .add(scatter(random, profile.spread * .55)).add(0, .012 + .012 * depth, 0);
-            spawn(particles, SiegeworksParticles.SIEGE_SMOKE.get(), position, velocity,
+            spawn(particles, BallisticParticles.SMOKE.get(), position, velocity,
                     profile.smokeSize * (.70F + random.nextFloat() * .42F), 28 + random.nextInt(12));
             // Solid pressure puffs fill the center while the animated smoke breaks up around it.
             if (i % 2 == 0) {

@@ -1,6 +1,5 @@
 package me.mss1r.siegeworks.entity.projectile;
 
-import me.mss1r.siegeworks.gameplay.ballistics.ProjectileImpactEffects;
 import me.mss1r.siegeworks.registry.SiegeworksSounds;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.syncher.EntityDataAccessor;
@@ -28,6 +27,8 @@ public final class ScattershotProjectile extends CannonProjectile {
                                  LivingEntity shooter, Level level) {
         super(type, shooter, level);
     }
+
+    @Override protected float impactDustSize() { return isStonePellet() ? .44f : .36f; }
 
     @Override
     //? if <1.21 {
@@ -75,8 +76,6 @@ public final class ScattershotProjectile extends CannonProjectile {
 
     @Override
     protected void playImpactReport(ServerLevel serverLevel, Vec3 impact, float volume, float pitch) {
-        ProjectileImpactEffects.spawnScattershotImpactParticles(
-                serverLevel, impact, isStonePellet(), impactOutwardDirection());
         if (!reportImpact) {
             return;
         }

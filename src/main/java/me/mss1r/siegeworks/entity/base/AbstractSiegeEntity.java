@@ -3,7 +3,7 @@ package me.mss1r.siegeworks.entity.base;
 import me.mss1r.siegeworks.api.SiegeEvents;
 import me.mss1r.siegeworks.api.SiegeEngineControl;
 import me.mss1r.siegeworks.api.SiegeAmmunitionMode;
-import me.mss1r.siegeworks.api.SiegeBallistics;
+import me.mss1r.axiomata.ballistics.Ballistics;
 import me.mss1r.siegeworks.api.SiegeOperationState;
 import me.mss1r.axiomata.blueprint.api.BlueprintTags;
 import me.mss1r.siegeworks.config.SiegeworksServerConfig;
@@ -13,7 +13,6 @@ import me.mss1r.siegeworks.gameplay.upgrade.EngineFinishController;
 import me.mss1r.siegeworks.gameplay.crew.SiegePassengerPhysics;
 import me.mss1r.siegeworks.gameplay.movement.SiegeMovementPhysics;
 import me.mss1r.siegeworks.gameplay.movement.SiegeTransformInterpolator;
-import me.mss1r.axiomata.loading.LoadingController;
 import me.mss1r.siegeworks.gameplay.movement.SiegeDriveState;
 import me.mss1r.axiomata.collision.CollidableStructure;
 import me.mss1r.axiomata.collision.CollisionGroup;
@@ -120,7 +119,7 @@ public abstract class AbstractSiegeEntity extends LivingEntity
     private final SiegeWeaponState weapon = new SiegeWeaponState(getEntityData());
     private final SiegeMaintenance maintenance = new SiegeMaintenance(this);
     private final EngineFinishController finish = new EngineFinishController(this, FINISH);
-    protected final LoadingController loading = new LoadingController(new SiegeLoading(this));
+    protected final SiegeLoading loading = new SiegeLoading(this);
     private final BuildProgress construction = BuildProgress.finished();
     private final SiegeDurability durability = new SiegeDurability(this);
     private final DraftTeam towing = new DraftTeam(this);
@@ -1607,8 +1606,8 @@ public abstract class AbstractSiegeEntity extends LivingEntity
         return SiegeAccess.allows(builder, this, SiegeAccess.Action.REPAIR);
     }
 
-    protected static SiegeBallistics.Flight ballisticFlight(EntityType<?> projectile) {
+    protected static Ballistics.Flight ballisticFlight(EntityType<?> projectile) {
         ProjectilePhysicsProfile physics = SiegeProfileCatalogs.PROJECTILES.forEntity(projectile);
-        return SiegeBallistics.Flight.ballistic(physics.airDrag(physics.diameterOf(projectile)));
+        return Ballistics.Flight.ballistic(physics.airDrag(physics.diameterOf(projectile)));
     }
 }

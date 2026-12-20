@@ -1,11 +1,14 @@
 package me.mss1r.siegeworks.entity.siege;
 
+import me.mss1r.siegeworks.particle.SiegeworksParticles;
+import me.mss1r.siegeworks.data.profile.SiegeProfileCatalogs;
+import me.mss1r.siegeworks.gameplay.ammunition.RoundShotSize;
 import me.mss1r.siegeworks.gameplay.advancement.SiegeAdvancement;
 import me.mss1r.siegeworks.gameplay.towing.TowingProfile;
 import me.mss1r.siegeworks.api.SiegeActionResult;
 import me.mss1r.siegeworks.api.MountedSiegeItemControl;
 import me.mss1r.siegeworks.api.SiegeArtilleryControl;
-import me.mss1r.siegeworks.api.SiegeBallistics;
+import me.mss1r.axiomata.ballistics.Ballistics;
 import me.mss1r.siegeworks.api.SiegeOperationState;
 import me.mss1r.siegeworks.registry.SiegeworksEntities;
 import me.mss1r.siegeworks.entity.projectile.GiantCannonProjectile;
@@ -25,7 +28,6 @@ import me.mss1r.siegeworks.gameplay.audio.ArtilleryLoadingSounds;
 import me.mss1r.siegeworks.registry.SiegeworksItems;
 import me.mss1r.siegeworks.item.SiegeAmmo;
 import me.mss1r.siegeworks.item.ArtilleryPowderCosts;
-import me.mss1r.siegeworks.particle.SiegeParticleEffects;
 import me.mss1r.siegeworks.registry.SiegeworksItems;
 import me.mss1r.siegeworks.registry.SiegeworksSounds;
 import net.minecraft.network.syncher.EntityDataAccessor;
@@ -476,8 +478,9 @@ public class MonsMegEntity extends AbstractSiegeEntity implements GeoEntity, Sie
             }
         }
 
-        SiegeParticleEffects.muzzleBlast(serverLevel, mouthPos, direction,
-                SiegeParticleEffects.MuzzleProfile.BOMBARD);
+        var ball = SiegeProfileCatalogs.PROJECTILES.get(SiegeworksEntities.GIANT_CANNON_BALL_PROJECTILE.getId());
+        int caliber = ball.diameter().map(m -> (int) Math.round(m * 1000)).orElse(RoundShotSize.MAX_CALIBER);
+        SiegeworksParticles.muzzleBlast(serverLevel, mouthPos, direction, caliber);
         playMonsMegReport(serverLevel, mouthPos);
 
         setLoadStage(0);
@@ -608,7 +611,7 @@ public class MonsMegEntity extends AbstractSiegeEntity implements GeoEntity, Sie
 
     @Override
     public float calculateAutomatedAimPitch(Vec3 target) {
-        return SiegeBallistics.calculateLowAnglePitch(getAutomatedAimOrigin(), target,
+        return Ballistics.calculateLowAnglePitch(getAutomatedAimOrigin(), target,
                 getLaunchSpeed(), ballisticFlight(SiegeworksEntities.GIANT_CANNON_BALL_PROJECTILE.get()));
     }
 

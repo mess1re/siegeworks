@@ -5,15 +5,12 @@ import me.mss1r.axiomata.ballistics.ImpactResolver;
 import me.mss1r.axiomata.ballistics.DebrisPhysics;
 import me.mss1r.axiomata.ballistics.profile.ImpactMaterialProfile;
 import me.mss1r.axiomata.ballistics.profile.BlockMaterialCatalog;
-import me.mss1r.axiomata.ballistics.particle.ParticleSet;
 import me.mss1r.axiomata.ballistics.ProtectedBlockAccess;
 import me.mss1r.siegeworks.gameplay.ballistics.SiegeBallisticsEnvironment;
 import me.mss1r.siegeworks.gameplay.ballistics.ProjectileImpacts;
 import me.mss1r.siegeworks.data.profile.BlockMaterialProfiles;
-import me.mss1r.siegeworks.particle.SiegeworksParticles;
 import me.mss1r.axiomata.ballistics.damage.StructuralDamageSystem;
 import me.mss1r.axiomata.ballistics.damage.StructureDamage;
-import me.mss1r.siegeworks.config.SiegeBlockDamage;
 import me.mss1r.siegeworks.config.SiegeworksServerConfig;
 import me.mss1r.siegeworks.entity.projectile.CannonProjectile;
 import me.mss1r.siegeworks.registry.SiegeworksEntities;
@@ -42,10 +39,10 @@ public final class FragmentCalibrationGameTests {
         ServerLevel level = helper.getLevel();
         BlockPos wall = helper.absolutePos(new BlockPos(6, 48, 6));
         Vec3 contact = new Vec3(wall.getX() + .5, wall.getY() + .5, wall.getZ());
-        SiegeBlockDamage previous = SiegeworksServerConfig.getBlockDamage();
+        ProtectedBlockAccess.Policy previous = SiegeworksServerConfig.getBlockDamage();
         double[] reference = null;
         try {
-            SiegeworksServerConfig.setBlockDamage(SiegeBlockDamage.EVERYWHERE);
+            SiegeworksServerConfig.setBlockDamage(ProtectedBlockAccess.Policy.EVERYWHERE);
             for (int mode = 0; mode < 3; mode++) {
                 int quota = mode == 0 ? 512 : mode == 1 ? 0 : 1;
                 var debris = new DebrisPhysics("siegeworks", SiegeBallisticsEnvironment.BLOCKS, () -> true, () -> quota);
@@ -55,7 +52,6 @@ public final class FragmentCalibrationGameTests {
                     @Override public boolean projectileProof(BlockState state) { return state.is(ProjectileImpacts.PROJECTILE_PROOF); }
                     @Override public ProtectedBlockAccess blocks() { return SiegeBallisticsEnvironment.BLOCKS; }
                     @Override public DebrisPhysics debris() { return debris; }
-                    @Override public ParticleSet particles() { return SiegeworksParticles.SET; }
                 });
                 FragmentFlight.clear();
                 level.setBlock(wall, Blocks.AIR.defaultBlockState(), 2); StructuralDamageSystem.tick(level);

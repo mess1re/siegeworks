@@ -14,7 +14,6 @@ import me.mss1r.siegeworks.event.SiegeProfileReloads;
 import me.mss1r.siegeworks.event.SiegeDeploymentLimitEvents;
 import me.mss1r.siegeworks.event.SiegeOwnershipEvents;
 import me.mss1r.siegeworks.gameplay.ballistics.SiegeBallisticsEnvironment;
-import me.mss1r.siegeworks.particle.SiegeworksParticles;
 import me.mss1r.siegeworks.registry.SiegeworksItemGroups;
 import me.mss1r.siegeworks.registry.SiegeworksItems;
 import me.mss1r.siegeworks.network.ProfileSync;
@@ -52,7 +51,6 @@ public final class Siegeworks {
       SiegeworksSounds.register();
       SiegeworksRecipes.register();
       me.mss1r.siegeworks.registry.SiegeworksMenus.register();
-      SiegeworksParticles.register();
       SiegeBallisticsEnvironment.initialize();
       SiegeworksNetworking.register();
       LadderCarry.register();
