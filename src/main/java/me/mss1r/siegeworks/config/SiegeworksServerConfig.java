@@ -49,8 +49,6 @@ public final class SiegeworksServerConfig {
                 .push("deploymentLimits");
         registerDeploymentLimit(builder, "serpentine");
         registerDeploymentLimit(builder, "culverin");
-        registerDeploymentLimit(builder, "naval_cannon");
-        registerDeploymentLimit(builder, "cargo_wagon");
         registerDeploymentLimit(builder, "mons_meg");
         registerDeploymentLimit(builder, "tower_crossbow");
         registerDeploymentLimit(builder, "arcballista");

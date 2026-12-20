@@ -46,12 +46,10 @@ public final class ShotFlightGameTests {
         List<EntityType<? extends AbstractSiegeEntity>> engines = List.of(
                 SiegeworksEntities.ARCBALLISTA_ENTITY.get(),
                 SiegeworksEntities.BATTERING_RAM_ENTITY.get(),
-                SiegeworksEntities.CARGO_WAGON_ENTITY.get(),
                 SiegeworksEntities.CULVERIN_ENTITY.get(),
                 SiegeworksEntities.HWACHA_ENTITY.get(),
                 SiegeworksEntities.MANTLET_ENTITY.get(),
                 SiegeworksEntities.MONS_MEG_ENTITY.get(),
-                SiegeworksEntities.NAVAL_CANNON_ENTITY.get(),
                 SiegeworksEntities.ONAGER_ENTITY.get(),
                 SiegeworksEntities.SERPENTINE_ENTITY.get(),
                 SiegeworksEntities.SIEGE_LADDER_ENTITY.get(),
@@ -70,7 +68,7 @@ public final class ShotFlightGameTests {
             }
             engine.discard();
         }
-        helper.assertTrue(metalGroups == 5, "Expected four cannon groups and one set of fittings");
+        helper.assertTrue(metalGroups == 4, "Expected three cannon groups and one set of fittings");
         helper.succeed();
     }
 
@@ -267,7 +265,7 @@ public final class ShotFlightGameTests {
             level.setBlockAndUpdate(floor.south(i), Blocks.STONE.defaultBlockState());
             level.setBlockAndUpdate(floor.south(i).west().above(), Blocks.IRON_BLOCK.defaultBlockState());
         }
-        var shot = SiegeworksEntities.NAVAL_CANNON_BALL.get().create(level);
+        var shot = SiegeworksEntities.CANNON_BALL.get().create(level);
         shot.setPos(Vec3.atBottomCenterOf(floor).add(0, 1.24, 0));
         Vec3 incoming = new Vec3(-.8, -.8, 5);
         shot.setDeltaMovement(incoming);

@@ -124,12 +124,6 @@ public final class SiegeDeploymentItemRenderer extends BlockEntityWithoutLevelRe
         return switch (path) {
             case "arcballista" -> new PreviewTransform(0.155F, 0.70F, 0.0F, 0.05F, 1.18F, 0.27F);
             case "culverin" -> new PreviewTransform(0.205F, 0.85F, 0.0F, 0.10F, 1.15F, 0.27F);
-            case "naval_cannon" -> context == ItemDisplayContext.GUI
-                    ? new PreviewTransform(0.230F, 0.65F, 0.0F, -0.37F, 1.10F, 0.25F)
-                    : new PreviewTransform(0.230F, 0.58F, 0.0F, 0.45F, 1.10F, 0.25F);
-            case "cargo_wagon" -> context == ItemDisplayContext.GUI
-                    ? new PreviewTransform(0.120F, 1.54F, 0.0F, -0.99F, 0.96F, 0.31F)
-                    : new PreviewTransform(0.120F, 1.10F, 0.0F, 1.20F, 1.05F, 0.31F);
             case "serpentine" -> new PreviewTransform(0.175F, 0.85F, 0.0F, 0.12F, 1.15F, 0.27F);
             case "tower_crossbow" -> new PreviewTransform(0.145F, 0.95F, 0.0F, 0.0F, 1.15F, 0.29F);
             case "hwacha" -> new PreviewTransform(0.135F, 1.45F, -0.05F, 0.0F, 1.25F, 0.31F);

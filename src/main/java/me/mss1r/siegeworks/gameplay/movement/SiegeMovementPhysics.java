@@ -1,7 +1,6 @@
 package me.mss1r.siegeworks.gameplay.movement;
 
 import me.mss1r.siegeworks.entity.base.AbstractSiegeEntity;
-import me.mss1r.siegeworks.entity.siege.CargoWagonEntity;
 import me.mss1r.siegeworks.entity.siege.AbstractFieldGunEntity;
 import me.mss1r.siegeworks.gameplay.crew.SiegePassengerPhysics;
 import net.minecraft.util.Mth;
@@ -200,12 +199,8 @@ public final class SiegeMovementPhysics {
         }
 
         double currentSpeed = siege.getCurrentDriveSpeed();
-        CargoWagonEntity drawnWagon = siege instanceof CargoWagonEntity wagon && wagon.isTowed() ? wagon : null;
-        boolean braking = drawnWagon != null && targetSpeed * currentSpeed < 0;
-        if (braking) targetSpeed = 0;
         double speedStep = siege.getDriveDeceleration(operator);
-        if (braking) speedStep *= 2;
-        if (Math.abs(forwardInput) > 0.01F && !braking) {
+        if (Math.abs(forwardInput) > 0.01F) {
             if (debugAutoDriving) {
                 speedStep = siege.getDebugAutoDriveAcceleration();
             } else if (operator != null) {
@@ -213,7 +208,7 @@ public final class SiegeMovementPhysics {
             }
         }
         boolean slowing = Math.abs(targetSpeed) < Math.abs(currentSpeed) || targetSpeed * currentSpeed < 0.0D;
-        if (slowing && drawnWagon == null) {
+        if (slowing) {
             speedStep = Math.max(speedStep, siege.getRollingDeceleration());
         }
         currentSpeed = approach(currentSpeed, targetSpeed, speedStep);
@@ -221,11 +216,6 @@ public final class SiegeMovementPhysics {
             currentSpeed = 0.0D;
         }
         siege.setCurrentDriveSpeed(currentSpeed);
-
-        if (drawnWagon != null) {
-            moveDrawnWagon(drawnWagon, currentSpeed, steeringInput, operator);
-            return;
-        }
 
         boolean moving = Math.abs(currentSpeed) > 1.0E-5D;
         boolean pivoting = !moving && siege.canPivotInPlace(operator);
@@ -280,52 +270,6 @@ public final class SiegeMovementPhysics {
 
         siege.setDeltaMovement(travel);
         siege.move(MoverType.SELF, travel);
-    }
-
-    private static void moveDrawnWagon(CargoWagonEntity wagon, double horseStep, float reins, Entity driver) {
-        float previousAngle = wagon.frontAxleAngle();
-        float angle = previousAngle;
-        if (driver != null && (Math.abs(reins) > 0.01F || Math.abs(horseStep) > 1.0E-5D)) {
-            // Only the animal steps sideways while standing. Limit that step by the
-            // distance from the front pivot to the horse, including at full rein.
-            float target = Mth.clamp(reins, -1, 1) * 35;
-            float change = sidewaysTurn(wagon.draftLeadLength(), horseStep, wagon.getSteeringSpeedDegrees(driver));
-            angle = Mth.approach(previousAngle, target, Math.min(change, Math.abs(target - previousAngle) * 0.17F));
-            if (Math.abs(reins) < 0.01F && horseStep > 0) {
-                // Loose reins: the animal carries on in its current world heading.
-                // The chassis rolling up behind it gradually straightens the shafts.
-                float catchUp = (float) Math.toDegrees(horseStep * Math.sin(Math.toRadians(previousAngle)) / wagon.wheelbase());
-                angle = Mth.approach(previousAngle, 0, Math.abs(catchUp));
-            }
-            if (Math.abs(angle - target) < 0.001F) angle = target;
-            if (angle != previousAngle) {
-                wagon.setFrontAxleAngle(angle);
-                if (mountsStrike(wagon, Vec3.ZERO) || !wagon.frontAxleFits(previousAngle)) {
-                    angle = previousAngle;
-                    wagon.setFrontAxleAngle(angle);
-                }
-            }
-        }
-        // Project the front-wheel step onto the rear wheels' rolling direction.
-        // Only the accepted distance can turn the chassis; a blocked team cannot pivot.
-        double steer = Math.toRadians(angle);
-        Vec3 forward = calculateMovementVector(1, wagon.getVisualRotationYInDegrees());
-        Vec3 wanted = forward.scale(horseStep * Math.cos(steer)).add(0, wagon.getDeltaMovement().y - 0.08D, 0);
-        Vec3 allowed = clampForMounts(wagon, SiegeTerrainCollision.clampMovement(wagon, wanted));
-        Vec3 before = wagon.position();
-        wagon.setDeltaMovement(allowed);
-        wagon.move(MoverType.SELF, allowed);
-        double rearStep = wagon.position().subtract(before).dot(forward);
-        float turn = (float) -Math.toDegrees(rearStep * Math.tan(steer) / wagon.wheelbase());
-        if (Math.abs(turn) > 1.0E-5F) turnAboutPivot(wagon, turn, false);
-        if (Math.abs(rearStep) < Math.abs(horseStep * Math.cos(steer)) * 0.9D) {
-            wagon.setCurrentDriveSpeed(rearStep / Math.cos(steer));
-        }
-    }
-
-    private static float sidewaysTurn(double lead, double speed, float turnRate) {
-        double sideStep = Math.min(0.055D + Math.abs(speed) * 0.4D, lead * Math.toRadians(turnRate * 2));
-        return (float) Math.toDegrees(Math.atan2(sideStep, lead));
     }
 
     public static float scaleSteeringForTravel(float maximumTurnDegrees, double currentSpeed,

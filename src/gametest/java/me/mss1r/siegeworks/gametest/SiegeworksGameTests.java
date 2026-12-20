@@ -133,7 +133,7 @@ public final class SiegeworksGameTests {
     public static void profileCoverage(GameTestHelper helper) {
         helper.assertTrue(SiegeProfileCatalogs.ENGINES.snapshot().size() == 12,
                 "Expected the complete siege-engine profile catalog");
-        helper.assertTrue(SiegeProfileCatalogs.PROJECTILES.snapshot().size() == 13,
+        helper.assertTrue(SiegeProfileCatalogs.PROJECTILES.snapshot().size() == 16,
                 "Expected the complete projectile-physics profile catalog");
 
         SiegeEngineProfile culverin = SiegeProfileCatalogs.ENGINES.forEntity(

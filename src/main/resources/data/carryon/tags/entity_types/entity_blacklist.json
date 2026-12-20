@@ -12,8 +12,6 @@
     "siegeworks:mons_meg",
     "siegeworks:siege_tower",
     "siegeworks:siege_ladder",
-    "siegeworks:hwacha",
-    "siegeworks:naval_cannon",
-    "siegeworks:cargo_wagon"
+    "siegeworks:hwacha"
   ]
 }

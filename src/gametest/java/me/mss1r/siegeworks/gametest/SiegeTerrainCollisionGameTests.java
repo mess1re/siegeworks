@@ -27,7 +27,7 @@ public final class SiegeTerrainCollisionGameTests {
     public static void floorOverlapAndSupportLoss(GameTestHelper helper) {
         var level = helper.getLevel();
         BlockPos slab = helper.absolutePos(new BlockPos(6, 5, 6));
-        var gun = SiegeworksEntities.NAVAL_CANNON_ENTITY.get().create(level);
+        var gun = SiegeworksEntities.CULVERIN_ENTITY.get().create(level);
         for (BlockPos pos : BlockPos.betweenClosed(slab.offset(-1, 0, -1), slab.offset(1, 0, 1))) {
             level.setBlockAndUpdate(pos, Blocks.STONE_SLAB.defaultBlockState());
         }
@@ -53,11 +53,12 @@ public final class SiegeTerrainCollisionGameTests {
     public static void ceilingBlocksRecovery(GameTestHelper helper) {
         var level = helper.getLevel();
         BlockPos path = helper.absolutePos(new BlockPos(6, 5, 6));
-        level.setBlockAndUpdate(path, Blocks.DIRT_PATH.defaultBlockState());
+        // A 3/8-block base leaves 1.625 blocks under the ceiling for a 1.7-block carriage.
+        level.setBlockAndUpdate(path, Blocks.DAYLIGHT_DETECTOR.defaultBlockState());
         BlockPos ceiling = path.above(2);
         level.setBlockAndUpdate(ceiling, Blocks.STONE.defaultBlockState());
-        var gun = SiegeworksEntities.NAVAL_CANNON_ENTITY.get().create(level);
-        double top = path.getY() + 15.0D / 16.0D;
+        var gun = SiegeworksEntities.CULVERIN_ENTITY.get().create(level);
+        double top = path.getY() + 6.0D / 16.0D;
         double start = top - 0.09375D;
         gun.setPos(path.getX() + 0.5D, start, path.getZ() + 0.5D);
         level.addFreshEntity(gun);
@@ -84,7 +85,7 @@ public final class SiegeTerrainCollisionGameTests {
         for (BlockPos pos : BlockPos.betweenClosed(wall.offset(-2, 0, 0), wall.offset(2, 2, 0))) {
             level.setBlockAndUpdate(pos, Blocks.STONE.defaultBlockState());
         }
-        var gun = SiegeworksEntities.NAVAL_CANNON_ENTITY.get().create(level);
+        var gun = SiegeworksEntities.CULVERIN_ENTITY.get().create(level);
         gun.setPos(Vec3.atBottomCenterOf(wall).add(0, 0, -3));
         gun.applyYaw(0);
         var groups = gun.solidCollisionGroups();
@@ -93,7 +94,7 @@ public final class SiegeTerrainCollisionGameTests {
         level.addFreshEntity(gun);
         gun.setOnGround(true);
         double start = gun.getZ();
-        var second = SiegeworksEntities.NAVAL_CANNON_ENTITY.get().create(level);
+        var second = SiegeworksEntities.CULVERIN_ENTITY.get().create(level);
         second.applyYaw(0);
         double clearance = bounds.getZsize() + 0.25D;
         second.setPos(gun.position().add(0, 0, -clearance));

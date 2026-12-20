@@ -15,7 +15,6 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.phys.Vec3;
 
 public enum TowShaftRenderer {
-    WAGON("tow_shaft", TowShafts.HALF_WIDTH),
     SIEGE("siege_tow_shaft", 0.75D / 16);
 
     private final ResourceLocation texture;

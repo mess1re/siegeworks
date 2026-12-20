@@ -1,7 +1,0 @@
-{
-  "entity": "siegeworks:naval_cannon",
-  "material": "axiomata:wood",
-  "groups": {
-    "cannon": "axiomata:iron"
-  }
-}
