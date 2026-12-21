@@ -2,7 +2,7 @@
 
 ## 0.1.0-beta.12
 
-Requires [Axiomata 0.1.0-beta.12](https://github.com/mess1re/axiomata/releases/tag/0.1.0-beta.12). Update both mods together. Siegeworks beta.11 needs Axiomata beta.10. Check [existing loads](https://github.com/mess1re/siegeworks/wiki/Updating) before opening an old world.
+Requires [Axiomata 0.1.0-beta.11](https://github.com/mess1re/axiomata/releases/tag/0.1.0-beta.11). Update both mods together. Siegeworks beta.11 needs Axiomata beta.10. Check [existing loads](https://github.com/mess1re/siegeworks/wiki/Updating) before opening an old world.
 
 ### Added
 

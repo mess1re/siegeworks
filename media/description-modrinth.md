@@ -99,7 +99,7 @@ On Forge and NeoForge, [Recruits RTS Command](https://github.com/mess1re/recruit
 
 ## Required dependencies
 
-- [Axiomata 0.1.0-beta.12](https://modrinth.com/mod/VHAvNpmA)
+- [Axiomata 0.1.0-beta.11](https://modrinth.com/mod/VHAvNpmA)
 - [GeckoLib](https://modrinth.com/mod/geckolib)
 - [Architectury API](https://modrinth.com/mod/architectury-api)
 - On Fabric, also install [Fabric API](https://modrinth.com/mod/fabric-api) and [Forge Config API Port](https://modrinth.com/mod/forge-config-api-port).
