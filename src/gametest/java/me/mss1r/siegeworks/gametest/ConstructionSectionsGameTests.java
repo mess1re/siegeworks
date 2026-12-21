@@ -3,6 +3,7 @@ package me.mss1r.siegeworks.gametest;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
+import me.mss1r.axiomata.structure.StructureSections;
 import me.mss1r.siegeworks.Siegeworks;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.gametest.framework.GameTest;
@@ -63,7 +64,8 @@ public final class ConstructionSectionsGameTests {
                     loaded.put(object.get("name").getAsString(), object.getAsJsonArray("cubes").size());
                 }
             }
-            if (!expected.equals(loaded)) {
+            // Towing shafts are rendered separately and have no build stage.
+            if (!new StructureSections(expected, List.of()).matches(loaded)) {
                 drifted.add(id.getPath());
             }
         }

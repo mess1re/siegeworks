@@ -6,6 +6,7 @@ import me.mss1r.axiomata.blueprint.network.S2CTracingStatePacket;
 import me.mss1r.axiomata.blueprint.registry.BlueprintBlocks;
 import me.mss1r.axiomata.blueprint.registry.BlueprintItems;
 import me.mss1r.axiomata.blueprint.tracing.TracingRules;
+import me.mss1r.axiomata.blueprint.tracing.TracingSession;
 import me.mss1r.axiomata.blueprint.tracing.TracingState;
 import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTest;
@@ -52,7 +53,7 @@ public final class DrawingTableGameTests {
         drawOnePoint(helper, table);
         long revision = table.sheetRevision();
         for (int i = 0; i < 10000 && table.state() != TracingState.RUINED; i++) {
-            table.trace(new int[]{255, 0}, 1);
+            table.trace(new TracingSession.Pen(), new int[]{255, 0}, 1);
         }
         helper.assertTrue(table.state() == TracingState.RUINED && !table.hasPaper(), "Bad tracing did not spoil paper");
         helper.assertTrue(table.session() == null && table.sheetRevision() > revision,
@@ -116,7 +117,7 @@ public final class DrawingTableGameTests {
             for (int x = 0; x < mask.resolution(); x++) {
                 if (mask.ink(x, y)) {
                     table.liftPen();
-                    table.trace(new int[]{x * scale, y * scale}, 1);
+                    table.trace(new TracingSession.Pen(), new int[]{x * scale, y * scale}, 1);
                 }
             }
         }
@@ -137,7 +138,7 @@ public final class DrawingTableGameTests {
         for (int y = 0; y < mask.resolution(); y++) {
             for (int x = 0; x < mask.resolution(); x++) {
                 if (mask.ink(x, y)) {
-                    table.trace(new int[]{x * scale, y * scale}, 1);
+                    table.trace(new TracingSession.Pen(), new int[]{x * scale, y * scale}, 1);
                     table.liftPen();
                     helper.assertTrue(table.coverage() > 0, "Good tracing did not paint the sheet");
                     return;

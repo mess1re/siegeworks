@@ -3,6 +3,7 @@ package me.mss1r.siegeworks.item;
 import me.mss1r.siegeworks.api.SiegeEvents;
 import me.mss1r.axiomata.blueprint.api.construction.ConstructionTarget;
 import me.mss1r.axiomata.collision.CollidableStructure;
+import me.mss1r.axiomata.collision.StructureCollisionResolver;
 import me.mss1r.axiomata.collision.StructurePlacement;
 import me.mss1r.siegeworks.entity.base.AbstractSiegeEntity;
 import me.mss1r.siegeworks.gameplay.deployment.SiegeDeploymentLimits;
@@ -112,6 +113,12 @@ public class SiegeDeploymentItem extends Item {
             var at = placed.get().transform();
             entity.moveTo(at.x(), at.y(), at.z(), yaw, 0.0F);
             applySpawnRotation(entity, yaw);
+        } else if (entity instanceof CollidableStructure candidate) {
+            // A sloping gun trail can sit just below the model origin.
+            var bounds = StructureCollisionResolver.worldBounds(candidate);
+            if (bounds != null && bounds.minY < entity.getY()) {
+                entity.setPos(entity.position().add(0, entity.getY() - bounds.minY, 0));
+            }
         }
         if (level.getBlockCollisions(entity, entity.getBoundingBox()).iterator().hasNext()) return InteractionResult.FAIL;
         if (entity instanceof CollidableStructure candidate && !StructurePlacement.isClear(
