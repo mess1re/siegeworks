@@ -2,7 +2,7 @@
 
 ## 0.1.0-beta.12
 
-Requires [Axiomata 0.1.0-beta.11](https://github.com/mess1re/axiomata/releases/tag/0.1.0-beta.11). See [Updating](https://github.com/mess1re/siegeworks/wiki/Updating) for existing worlds and data packs.
+Requires [Axiomata 0.1.0-beta.12](https://github.com/mess1re/axiomata/releases/tag/0.1.0-beta.12). Update both mods together. Siegeworks beta.11 needs Axiomata beta.10. Check [existing loads](https://github.com/mess1re/siegeworks/wiki/Updating) before opening an old world.
 
 ### Added
 
@@ -12,7 +12,7 @@ Requires [Axiomata 0.1.0-beta.11](https://github.com/mess1re/axiomata/releases/t
 - Ricochets for cannonballs and heavy bolts.
 - Load limits and overload damage for siege engines.
 - Villager Recruits can use firearms, refill powder flasks and follow strategic fire orders.
-- RTS map orders on NeoForge 1.21.1. Both Forge and NeoForge now require RTS Command 0.1.0-beta.4 or newer for map orders.
+- RTS map orders on NeoForge 1.21.1. Both Forge and NeoForge now require RTS Command 0.1.0-beta.5 or newer for map orders.
 - Optional dynamic lighting for gunfire, rockets and fuses with LambDynamicLights or Sodium Dynamic Lights.
 - Optional knockdowns from heavy impacts with Visceral or Sable Ragdolls.
 - Client and server options to hide structural cracks through Axiomata ([#5](https://github.com/mess1re/siegeworks/issues/5)).
@@ -40,6 +40,7 @@ Requires [Axiomata 0.1.0-beta.11](https://github.com/mess1re/axiomata/releases/t
 - Startup crash with models that lack a root part ([#4](https://github.com/mess1re/siegeworks/issues/4)).
 - Incorrect crafting recipe categories ([#7](https://github.com/mess1re/siegeworks/issues/7)).
 - Return command crash and recruit pathfinding on NeoForge.
+- Riders could fire a siege engine before capturing it.
 - Recruits getting stuck while boarding, climbing ladders or following march orders.
 - Missing walking animations for hitched animals with Sable installed.
 - Siegeworks advancements failing to load on Minecraft 1.21.1.

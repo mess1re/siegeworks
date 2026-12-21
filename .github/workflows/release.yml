@@ -186,7 +186,7 @@ jobs:
                         {slug: "fabric-api", type: "requiredDependency"},
                         {slug: "forge-config-api-port", type: "requiredDependency"}
                       ] else [] end)
-                    + (if $loader == "Forge" then [
+                    + (if $loader == "Forge" or $loader == "NeoForge" then [
                         {slug: "recruits", type: "optionalDependency"},
                         {slug: "recruits-rts-command", projectID: 1713913, type: "optionalDependency"}
                       ] else [] end)
@@ -285,7 +285,7 @@ jobs:
                       {project_id: "P7dR8mSH", dependency_type: "required"},
                       {project_id: "ohNO6lps", dependency_type: "required"}
                     ] else [] end)
-                  + (if $loader == "forge" then [
+                  + (if $loader == "forge" or $loader == "neoforge" then [
                       {project_id: "WOg9lm4u", dependency_type: "optional"},
                       {project_id: "918CHVyN", dependency_type: "optional"}
                     ] else [] end)

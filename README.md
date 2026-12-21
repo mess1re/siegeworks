@@ -36,7 +36,7 @@ and [Forge Config API Port](https://modrinth.com/mod/forge-config-api-port).
 [Villager Recruits](https://modrinth.com/mod/villager-recruits) can build, supply, operate,
 repair and dismantle siege engines. On Fabric, use the [multiloader port](https://github.com/mess1re/recruits/tree/stonecutter-multiloader).
 On Forge 1.20.1 and NeoForge 1.21.1, use the official Recruits 1.15.2 release.
-[Recruits RTS Command](https://github.com/mess1re/recruitsrtscommand) 0.1.0-beta.4 or newer adds siege orders and fire zones to the tactical map on both loaders.
+[Recruits RTS Command](https://github.com/mess1re/recruitsrtscommand) 0.1.0-beta.5 or newer adds siege orders and fire zones to the tactical map on both loaders.
 
 Heavy impacts can knock characters down with **Visceral** on Forge 1.20.1 or
 **Sable Ragdolls** on NeoForge 1.21.1.
