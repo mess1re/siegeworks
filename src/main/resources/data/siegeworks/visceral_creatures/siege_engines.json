@@ -1,0 +1,11 @@
+{
+  "targets": ["#siegeworks:siege_engines"],
+  "has_limbs": false,
+  "overrides": {
+    "gore": "none",
+    "bleeds": false,
+    "organs": false,
+    "feels_pain": false,
+    "severable": false
+  }
+}

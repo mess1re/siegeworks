@@ -1,0 +1,5 @@
+{
+  "targets": ["#siegeworks:siege_engines"],
+  "mode": "vanilla",
+  "gore": "none"
+}
