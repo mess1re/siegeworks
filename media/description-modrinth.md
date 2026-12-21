@@ -95,7 +95,7 @@ A three-floor tower with internal ladders, a controllable drawbridge and places 
 
 Use the official Villager Recruits 1.15.2 release on Forge 1.20.1 and NeoForge 1.21.1. On Fabric, use the [multiloader port](https://github.com/mess1re/recruits/tree/stonecutter-multiloader).
 
-On Forge and NeoForge, [Recruits RTS Command](https://modrinth.com/mod/918CHVyN) 0.1.0-beta.5 or newer adds movement orders and fire zones to the tactical map.
+On Forge and NeoForge, [Recruits RTS Command](https://github.com/mess1re/recruitsrtscommand/releases) 0.1.0-beta.5 or newer adds movement orders and fire zones to the tactical map.
 
 ## Required dependencies
 

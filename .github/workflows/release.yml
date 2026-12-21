@@ -286,8 +286,7 @@ jobs:
                       {project_id: "ohNO6lps", dependency_type: "required"}
                     ] else [] end)
                   + (if $loader == "forge" or $loader == "neoforge" then [
-                      {project_id: "WOg9lm4u", dependency_type: "optional"},
-                      {project_id: "918CHVyN", dependency_type: "optional"}
+                      {project_id: "WOg9lm4u", dependency_type: "optional"}
                     ] else [] end)
                 ),
                 game_versions: [$game_version],
