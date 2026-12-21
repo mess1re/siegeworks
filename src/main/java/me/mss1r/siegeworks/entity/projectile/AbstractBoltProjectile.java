@@ -378,6 +378,10 @@ public abstract class AbstractBoltProjectile extends SiegeProjectile {
             return;
         }
 
+        playImpactSound(serverLevel, impact);
+    }
+
+    private void playImpactSound(ServerLevel serverLevel, Vec3 impact) {
         serverLevel.playSound(null, impact.x, impact.y, impact.z,
                 getImpactSound(), SoundSource.PLAYERS, 1.4F, 0.92F + random.nextFloat() * 0.12F);
     }
@@ -388,7 +392,12 @@ public abstract class AbstractBoltProjectile extends SiegeProjectile {
     protected void resolveEntityHit(EntityHitResult entityHitResult) {
         Entity hitTarget = entityHitResult.getEntity();
         LivingEntity target = livingTarget(hitTarget);
-        if (!(level() instanceof ServerLevel serverLevel) || target == null) {
+        if (!(level() instanceof ServerLevel serverLevel)) {
+            discard();
+            return;
+        }
+        if (target == null) {
+            playImpactSound(serverLevel, entityHitResult.getLocation());
             discard();
             return;
         }

@@ -30,13 +30,14 @@ public final class ContactImpactGameTests {
     @GameTest(template = "empty")
     public static void sharedContactEnergy(GameTestHelper helper) {
         var level = helper.getLevel();
+        var operator = SiegeGameTestPlayers.create(level);
         BlockPos center = helper.absolutePos(new BlockPos(8, 8, 8));
         BlockState stone = Blocks.STONE.defaultBlockState();
         for (int x = -1; x <= 1; x++) for (int y = -1; y <= 1; y++) {
             level.setBlock(center.offset(x, y, 0), stone, 3);
         }
         double energy = SiegeBallisticsEnvironment.IMPACTS.material(level, center, stone).breakEnergy() * 0.1D;
-        SiegeBallisticsEnvironment.IMPACTS.contactImpact(level, contact(center, Rotation3.IDENTITY), energy, 1.25D, null);
+        SiegeBallisticsEnvironment.IMPACTS.contactImpact(level, contact(center, Rotation3.IDENTITY), energy, 1.25D, operator);
         double used = 0;
         for (int x = -1; x <= 1; x++) for (int y = -1; y <= 1; y++) {
             used += StructuralDamageSystem.progress(level, center.offset(x, y, 0), stone);
@@ -50,16 +51,17 @@ public final class ContactImpactGameTests {
     @GameTest(template = "empty")
     public static void emptyContact(GameTestHelper helper) {
         var level = helper.getLevel();
+        var operator = SiegeGameTestPlayers.create(level);
         BlockPos center = helper.absolutePos(new BlockPos(8, 8, 8));
         BlockPos beside = center.offset(1, 0, 0);
         BlockState stone = Blocks.STONE.defaultBlockState();
         level.setBlock(beside, stone, 3);
-        SiegeBallisticsEnvironment.IMPACTS.contactImpact(level, contact(center, Rotation3.IDENTITY), 10000, 1.25D, null);
+        SiegeBallisticsEnvironment.IMPACTS.contactImpact(level, contact(center, Rotation3.IDENTITY), 10000, 1.25D, operator);
         helper.assertTrue(StructuralDamageSystem.progress(level, beside, stone) == 0, "Miss struck a nearby block");
         level.setBlock(center, stone, 3);
         BlockPos far = center.offset(-2, 0, 0);
         level.setBlock(far, stone, 3);
-        SiegeBallisticsEnvironment.IMPACTS.contactImpact(level, contact(center, Rotation3.IDENTITY), 10000, 3, null);
+        SiegeBallisticsEnvironment.IMPACTS.contactImpact(level, contact(center, Rotation3.IDENTITY), 10000, 3, operator);
         helper.assertTrue(StructuralDamageSystem.progress(level, far, stone) == 0, "Strike crossed an air gap");
         helper.succeed();
     }
@@ -67,6 +69,7 @@ public final class ContactImpactGameTests {
     @GameTest(template = "empty")
     public static void strikeRotatesAndWoodYieldsBeforeStone(GameTestHelper helper) {
         var level = helper.getLevel();
+        var operator = SiegeGameTestPlayers.create(level);
         BlockPos stonePos = helper.absolutePos(new BlockPos(5, 8, 8));
         BlockPos woodPos = helper.absolutePos(new BlockPos(10, 8, 8));
         BlockState stone = Blocks.STONE.defaultBlockState();
@@ -74,8 +77,8 @@ public final class ContactImpactGameTests {
         level.setBlock(stonePos, stone, 3);
         level.setBlock(woodPos, wood, 3);
         var rotation = Rotation3.aroundY((float) (Math.PI / 2));
-        SiegeBallisticsEnvironment.IMPACTS.contactImpact(level, contact(stonePos, rotation), 5000, 0, null);
-        SiegeBallisticsEnvironment.IMPACTS.contactImpact(level, contact(woodPos, rotation), 5000, 0, null);
+        SiegeBallisticsEnvironment.IMPACTS.contactImpact(level, contact(stonePos, rotation), 5000, 0, operator);
+        SiegeBallisticsEnvironment.IMPACTS.contactImpact(level, contact(woodPos, rotation), 5000, 0, operator);
         helper.assertTrue(StructuralDamageSystem.progress(level, woodPos, wood)
                         > StructuralDamageSystem.progress(level, stonePos, stone),
                 "Wood resisted a blunt strike better than stone");

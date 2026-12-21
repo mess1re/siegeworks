@@ -107,12 +107,11 @@ public class CannonProjectile extends SiegeProjectile {
     @Override
     protected void resolveEntityHit(EntityHitResult entityHitResult) {
         Entity hitTarget = entityHitResult.getEntity();
-        LivingEntity target = livingTarget(hitTarget);
         rememberHitTarget(hitTarget);
 
-        if (this.level() instanceof ServerLevel serverLevel && target != null) {
+        if (this.level() instanceof ServerLevel serverLevel) {
             Vec3 impact = entityHitResult.getLocation();
-            var result = impactTarget(hitTarget, impact);
+            var result = livingTarget(hitTarget) == null ? null : impactTarget(hitTarget, impact);
             if (hasPendingRedirect()) return;
             playImpactReport(serverLevel, impact, 4.5f, 0.9f);
             if (result != null && result.physics().passedThrough()) {

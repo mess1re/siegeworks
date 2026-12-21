@@ -1,10 +1,12 @@
 package me.mss1r.siegeworks.particle;
 
 import me.mss1r.axiomata.ballistics.profile.ImpactMaterialProfile;
+import me.mss1r.axiomata.ballistics.ProjectileCombat;
 import me.mss1r.axiomata.ballistics.ProjectileSweep;
 import me.mss1r.axiomata.ballistics.profile.EntityMaterials;
 import me.mss1r.siegeworks.gameplay.ballistics.Ricochet;
 import me.mss1r.axiomata.ballistics.particle.ParticleEffects;
+import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
@@ -24,9 +26,23 @@ public final class ImpactDust {
         } else {
             material = EntityMaterials.resolve(hit.getEntity(), "", point);
         }
-        if (material == null) return;
-        var surface = Ricochet.surface(material);
-        if (surface != null) ParticleEffects.impactDust(level, point, normal, representative(surface), size, false);
+        var surface = material == null ? null : Ricochet.surface(material);
+        if (surface == null) {
+            if (ProjectileCombat.livingTarget(hit.getEntity()) != null) return;
+            // We know where it struck, but not what broke off.
+            Vec3 at = point.add(normal.scale(.12));
+            int count = Math.max(2, Math.round(size * 12));
+            double range = size < .7f ? 72 : 160;
+            for (var player : level.players()) {
+                if (player.distanceToSqr(at) <= range * range) {
+                    level.sendParticles(player, ParticleTypes.CRIT, true, at.x, at.y, at.z,
+                            count, .16, .16, .16, .65);
+                }
+            }
+            return;
+        }
+        // Keep the splinters, but save the full dust plume for a wall breaking up.
+        ParticleEffects.impactDust(level, point, normal, representative(surface), Math.min(size, .7f), false);
     }
 
     public static BlockState appearance(BlockState state, Ricochet.Surface override) {

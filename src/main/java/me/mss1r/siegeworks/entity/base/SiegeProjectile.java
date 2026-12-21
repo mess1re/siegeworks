@@ -124,7 +124,7 @@ public abstract class SiegeProjectile extends BallisticProjectile {
                 && position().distanceToSqr(blockHitResult.getLocation()) > 1E-8
                 && sweepMissedEntityHit(serverLevel, position(), blockHitResult.getLocation(), incoming)) return true;
         if (redirectAt(blockHitResult, outgoing)) {
-            state.onProjectileHit(serverLevel, state, blockHitResult, this);
+            super.onHitBlock(blockHitResult);
             surface.play(serverLevel, blockHitResult.getLocation(), state.getSoundType(), incoming.length());
             ParticleEffects.impactDust(serverLevel, blockHitResult.getLocation(), outgoing, ImpactDust.appearance(state, surface),
                     ricochetDustSize(), true);

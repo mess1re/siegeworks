@@ -255,12 +255,10 @@ public class TrebuchetProjectile extends SiegeProjectile {
             return;
         }
 
-        if (target != null) {
-            playImpactReport(serverLevel, entityHitResult.getLocation(), 4.0f, 0.85f);
-            if (result != null && result.physics().passedThrough()) {
-                continueThrough(result.physics());
-                return;
-            }
+        playImpactReport(serverLevel, entityHitResult.getLocation(), 4.0f, 0.85f);
+        if (result != null && result.physics().passedThrough()) {
+            continueThrough(result.physics());
+            return;
         }
         this.discard();
     }
