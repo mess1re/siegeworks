@@ -2,6 +2,7 @@ package me.mss1r.siegeworks.entity.base;
 
 import me.mss1r.axiomata.loading.LoadingProgress;
 import me.mss1r.axiomata.loading.LoadingRequirement;
+import me.mss1r.siegeworks.gameplay.ownership.SiegeAccess;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.InteractionHand;
@@ -162,6 +163,10 @@ public final class SiegeLoading {
             return;
         }
 
+        if (!SiegeAccess.canOperate(activeActor, siege)) {
+            cancel(activeActor, Component.translatable("message.siegeworks.access.denied"));
+            return;
+        }
         int completedStage = stageIndex;
         InteractionHand completedHand = hand;
         Item completedItem = item;
@@ -269,7 +274,7 @@ public final class SiegeLoading {
         return item != Items.AIR && actor.getItemInHand(hand).is(item);
     }
 
-    private void cancelSession() {
+    void cancelSession() {
         siege.onLoadingActionCancelled();
         clear();
     }

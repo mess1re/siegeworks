@@ -86,7 +86,7 @@ final class SiegeMaintenance {
         SiegeMaintenanceData.MaintenanceRecipe recipe = SiegeMaintenanceData.forSiege(siege);
         SiegeworksNetworking.sendToPlayer(player, new OpenMaintenanceS2CPayload(
                 siege.getId(),
-                siege.getDisplayName().getString(),
+                siege.getName(),
                 Mth.ceil(siege.getHealth()),
                 Mth.ceil(siege.getMaxHealth()),
                 !recipe.isEmpty(),
@@ -105,7 +105,7 @@ final class SiegeMaintenance {
     }
 
     void handleAction(ServerPlayer player, int action) {
-        if (player.distanceToSqr(siege) > 64.0D) {
+        if (!siege.isAlive() || !siege.isFullyBuilt() || player.distanceToSqr(siege) > 64.0D) {
             return;
         }
 
@@ -149,7 +149,7 @@ final class SiegeMaintenance {
     }
 
     boolean needsRepair() {
-        return !siege.isDismantling()
+        return siege.isOperational()
                 && siege.getHealth() < siege.getMaxHealth()
                 && !SiegeMaintenanceData.forSiege(siege).isEmpty();
     }
@@ -175,7 +175,7 @@ final class SiegeMaintenance {
     }
 
     boolean canStartAutomatedDismantling(LivingEntity worker) {
-        return !siege.isDismantling()
+        return siege.isOperational()
                 && !SiegeMaintenanceData.forSiege(siege).isEmpty()
                 && siege.getPassengers().stream().allMatch(passenger -> passenger == worker)
                 && SiegeAccess.allows(worker, siege, SiegeAccess.Action.DISMANTLE);
@@ -245,6 +245,7 @@ final class SiegeMaintenance {
     }
 
     private void startDismantling(ServerPlayer player) {
+        if (!siege.isOperational()) return;
         if (SiegeMaintenanceData.forSiege(siege).isEmpty()) {
             player.displayClientMessage(Component.translatable("message.siegeworks.maintenance.no_recipe"), true);
             return;
@@ -259,6 +260,8 @@ final class SiegeMaintenance {
     }
 
     private void beginDismantling() {
+        if (siege.loading.active()) siege.loading.cancelSession();
+        siege.setDebugAutoDriving(false);
         setDismantling(true);
         setDismantleProgress(0);
         siege.setMovementInput(0.0F, 0.0F);

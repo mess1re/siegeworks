@@ -3,8 +3,11 @@ package me.mss1r.siegeworks.network;
 import dev.architectury.networking.NetworkManager;
 import me.mss1r.siegeworks.platform.MinecraftVersionCompat;
 import net.minecraft.network.FriendlyByteBuf;
+import net.minecraft.network.chat.Component;
+import java.util.List;
 //? if >=1.21 {
 import me.mss1r.siegeworks.Siegeworks;
+import net.minecraft.network.chat.ComponentSerialization;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
@@ -14,15 +17,15 @@ import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 
 /*public record OpenMaintenanceS2CPayload(
         int entityId,
-        String title,
+        Component title,
         int health,
         int maxHealth,
         boolean hasRecipe,
         boolean dismantling,
         int dismantleProgress,
         int dismantleRequired,
-        String repairCost,
-        String dismantleRefund,
+        List<Component> repairCost,
+        List<Component> dismantleRefund,
         byte finish,
         int waxApplied,
         int waxRequired,
@@ -32,9 +35,9 @@ import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 ) {
 *///?} else {
 public record OpenMaintenanceS2CPayload(
-        int entityId, String title, int health, int maxHealth, boolean hasRecipe,
+        int entityId, Component title, int health, int maxHealth, boolean hasRecipe,
         boolean dismantling, int dismantleProgress, int dismantleRequired,
-        String repairCost, String dismantleRefund, byte finish, int waxApplied, int waxRequired,
+        List<Component> repairCost, List<Component> dismantleRefund, byte finish, int waxApplied, int waxRequired,
         int copperApplied, int copperRequired, int weatheringLossPercent
 ) implements CustomPacketPayload {
     public static final Type<OpenMaintenanceS2CPayload> TYPE = new Type<>(MinecraftVersionCompat.id(Siegeworks.MOD_ID, "open_maintenance"));
@@ -43,17 +46,30 @@ public record OpenMaintenanceS2CPayload(
     private void write(RegistryFriendlyByteBuf buffer) { encode(this, buffer); }
     @Override public Type<OpenMaintenanceS2CPayload> type() { return TYPE; }
     //?}
+    //? if <1.21 {
+    /*private static Component readText(FriendlyByteBuf buffer) { return buffer.readComponent(); }
+    private static void writeText(FriendlyByteBuf buffer, Component text) { buffer.writeComponent(text); }
+    *///?} else {
+    private static Component readText(FriendlyByteBuf buffer) {
+        return ComponentSerialization.TRUSTED_CONTEXT_FREE_STREAM_CODEC.decode(buffer);
+    }
+
+    private static void writeText(FriendlyByteBuf buffer, Component text) {
+        ComponentSerialization.TRUSTED_CONTEXT_FREE_STREAM_CODEC.encode(buffer, text);
+    }
+    //?}
+
     public static void encode(OpenMaintenanceS2CPayload packet, FriendlyByteBuf buffer) {
         buffer.writeVarInt(packet.entityId);
-        buffer.writeUtf(packet.title);
+        writeText(buffer, packet.title);
         buffer.writeVarInt(packet.health);
         buffer.writeVarInt(packet.maxHealth);
         buffer.writeBoolean(packet.hasRecipe);
         buffer.writeBoolean(packet.dismantling);
         buffer.writeVarInt(packet.dismantleProgress);
         buffer.writeVarInt(packet.dismantleRequired);
-        buffer.writeUtf(packet.repairCost);
-        buffer.writeUtf(packet.dismantleRefund);
+        buffer.writeCollection(packet.repairCost, OpenMaintenanceS2CPayload::writeText);
+        buffer.writeCollection(packet.dismantleRefund, OpenMaintenanceS2CPayload::writeText);
         buffer.writeByte(packet.finish);
         buffer.writeVarInt(packet.waxApplied);
         buffer.writeVarInt(packet.waxRequired);
@@ -64,9 +80,9 @@ public record OpenMaintenanceS2CPayload(
 
     public static OpenMaintenanceS2CPayload decode(FriendlyByteBuf buffer) {
         return new OpenMaintenanceS2CPayload(
-                buffer.readVarInt(), buffer.readUtf(), buffer.readVarInt(), buffer.readVarInt(),
+                buffer.readVarInt(), readText(buffer), buffer.readVarInt(), buffer.readVarInt(),
                 buffer.readBoolean(), buffer.readBoolean(), buffer.readVarInt(), buffer.readVarInt(),
-                buffer.readUtf(32767), buffer.readUtf(32767), buffer.readByte(), buffer.readVarInt(),
+                buffer.readList(OpenMaintenanceS2CPayload::readText), buffer.readList(OpenMaintenanceS2CPayload::readText), buffer.readByte(), buffer.readVarInt(),
                 buffer.readVarInt(), buffer.readVarInt(), buffer.readVarInt(), buffer.readVarInt());
     }
 

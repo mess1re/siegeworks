@@ -600,7 +600,7 @@ public class OnagerEntity extends AbstractCatapultEntity implements GeoEntity,
 
     @Override
     public boolean canOperate(LivingEntity operator) {
-        return !isLaunchPayload(operator)
+        return isOperational() && !isLaunchPayload(operator)
                 && isSupportedDirectOperator(operator)
                 && (getControllingPassenger() == null || hasPassenger(operator));
     }

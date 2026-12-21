@@ -138,7 +138,7 @@ public final class SiegeworksGameTests {
 
         SiegeEngineProfile culverin = SiegeProfileCatalogs.ENGINES.forEntity(
                 SiegeworksEntities.CULVERIN_ENTITY.get());
-        helper.assertTrue(Math.abs(culverin.baseDamage() - 78.0D) < 1.0E-6D,
+        helper.assertTrue(Math.abs(culverin.baseDamage() - 220.0D) < 1.0E-6D,
                 "Culverin did not receive its literal HP profile");
         helper.assertTrue(Math.abs(culverin.muzzleVelocity() - 300.0D) < 1.0E-6D,
                 "Culverin did not receive its data-pack launch profile");
@@ -257,7 +257,8 @@ public final class SiegeworksGameTests {
         helper.succeed();
     }
 
-    @GameTest(template = "empty", timeoutTicks = 600)
+    // A stray hit from another test restarts the timer just like the one below.
+    @GameTest(template = "empty", timeoutTicks = 600, batch = "capture")
     public static void damageRestartsCapture(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
         ArcballistaEntity ballista = SiegeworksEntities.ARCBALLISTA_ENTITY.get().create(level);
@@ -282,7 +283,8 @@ public final class SiegeworksGameTests {
         // The capture takes as long as the engine is big, so the checks follow its own time.
         int captureTicks = SiegeworksServerConfig.getCaptureTicks(SiegeMaintenanceData.dismantleRequiredHits(ballista));
         int hurtAt = 60;
-        helper.runAfterDelay(hurtAt, () -> enemy.hurt(level.damageSources().generic(), 1.0F));
+        helper.runAfterDelay(hurtAt, () -> helper.assertTrue(enemy.hurt(level.damageSources().generic(), 1.0F),
+                "The capturer did not take damage"));
         helper.runAfterDelay(hurtAt + captureTicks - 20, () -> helper.assertTrue(ballista.isOwnedBy(owner.getUUID()),
                 "The capture completed although the capturer was hurt halfway through"));
         helper.runAfterDelay(hurtAt + captureTicks + 40, () -> {
@@ -1327,6 +1329,8 @@ public final class SiegeworksGameTests {
         towerCrossbow.setOperator(operator);
         lethalTarget.setNoAi(true);
         survivingTarget.setNoAi(true);
+        // A zombie's innate armor can stop the slow bolt before it reaches the body.
+        survivingTarget.getAttribute(net.minecraft.world.entity.ai.attributes.Attributes.ARMOR).setBaseValue(0);
         moveToRelative(helper, lethalTarget, 6.0D, 1.0D, 6.0D);
         moveToRelative(helper, survivingTarget, 10.0D, 1.0D, 6.0D);
         helper.assertTrue(level.addFreshEntity(lethalTarget), "Failed to add the lethal bolt target");
@@ -2559,7 +2563,7 @@ public final class SiegeworksGameTests {
     }
 
     @GameTest(template = "empty", timeoutTicks = 120)
-    public static void towerSurvivesThreeCannonHits(GameTestHelper helper) {
+    public static void serpentineAgainstTower(GameTestHelper helper) {
         buildFloor(helper);
         ServerLevel level = helper.getLevel();
         SiegeTowerEntity tower = SiegeworksEntities.SIEGE_TOWER_ENTITY.get().create(level);
@@ -2578,16 +2582,13 @@ public final class SiegeworksGameTests {
 
         fireTestCannonBall(level, cannon, tower);
         helper.runAfterDelay(30, () -> fireTestCannonBall(level, cannon, tower));
-        helper.runAfterDelay(60, () -> fireTestCannonBall(level, cannon, tower));
-
+        helper.runAfterDelay(60, () -> {
+            helper.assertTrue(tower.isAlive() && tower.getHealth() < tower.getMaxHealth() / 2,
+                    "Unexpected tower health after two hits: " + tower.getHealth());
+            fireTestCannonBall(level, cannon, tower);
+        });
         helper.runAfterDelay(90, () -> {
-            helper.assertTrue(tower.isAlive(),
-                    "Siege tower was destroyed by fewer than four standard cannon hits: health="
-                            + tower.getHealth() + "/" + tower.getMaxHealth() + ", removed=" + tower.isRemoved()
-                            + ", position=" + tower.position());
-            helper.assertTrue(tower.getHealth() < tower.getMaxHealth() - 80.0F,
-                    "Standard cannon hits did not apply meaningful damage to the siege tower: "
-                            + tower.getHealth() + "/" + tower.getMaxHealth());
+            helper.assertTrue(!tower.isAlive(), "Tower survived three direct serpentine hits");
             helper.succeed();
         });
     }

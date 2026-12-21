@@ -53,7 +53,7 @@ public class SiegeMaintenanceScreen extends Screen {
         addRenderableWidget(Button.builder(Component.translatable("gui.siegeworks.maintenance.repair"), button ->
                         sendAction(MaintenanceActionC2SPayload.ACTION_REPAIR))
                 .bounds(left + 12, buttonY, 78, 20)
-                .build());
+                .build()).active = payload.hasRecipe() && !payload.dismantling() && payload.health() < payload.maxHealth();
 
         Component dismantleLabel = payload.dismantling()
                 ? Component.translatable("gui.siegeworks.maintenance.cancel_dismantle")
@@ -64,7 +64,7 @@ public class SiegeMaintenanceScreen extends Screen {
 
         addRenderableWidget(Button.builder(dismantleLabel, button -> sendAction(dismantleAction))
                 .bounds(left + 98, buttonY, 116, 20)
-                .build());
+                .build()).active = payload.hasRecipe() || payload.dismantling();
 
         addRenderableWidget(Button.builder(Component.translatable("gui.done"), button -> onClose())
                 .bounds(left + 222, buttonY, 46, 20)
@@ -125,15 +125,21 @@ public class SiegeMaintenanceScreen extends Screen {
             guiGraphics.drawString(font, progress, left + 14, top + 44, progressColor, false);
         }
 
-        drawSection(guiGraphics, left + 14, top + 62,
+        List<Component> repair = repairLines();
+        List<Component> refund = refundLines();
+        boolean showRepair = drawSection(guiGraphics, left + 14, top + 62,
                 Component.translatable("gui.siegeworks.maintenance.repair_cost"),
-                repairLines());
-        drawSection(guiGraphics, left + 152, top + 62,
+                repair, mouseX, mouseY);
+        boolean showRefund = drawSection(guiGraphics, left + 152, top + 62,
                 Component.translatable("gui.siegeworks.maintenance.dismantle_refund"),
-                refundLines());
+                refund, mouseX, mouseY);
 
         for (var child : children()) {
             if (child instanceof Renderable renderable) renderable.render(guiGraphics, mouseX, mouseY, partialTick);
+        }
+        if (showRepair || showRefund) {
+            var tooltip = showRepair ? repair : refund;
+            guiGraphics.renderTooltip(font, tooltip.stream().map(Component::getVisualOrderText).toList(), mouseX, mouseY);
         }
     }
 
@@ -153,28 +159,16 @@ public class SiegeMaintenanceScreen extends Screen {
         if (payload.health() >= payload.maxHealth()) {
             return List.of(Component.translatable("gui.siegeworks.maintenance.no_repair_needed"));
         }
-        return splitLines(payload.repairCost());
+        return payload.repairCost();
     }
 
     private List<Component> refundLines() {
         if (!payload.hasRecipe()) {
             return List.of(Component.translatable("gui.siegeworks.maintenance.no_recipe"));
         }
-        return splitLines(payload.dismantleRefund());
-    }
-
-    private List<Component> splitLines(String text) {
-        if (text == null || text.isBlank()) {
-            return List.of(Component.translatable("gui.siegeworks.maintenance.none"));
-        }
-
-        List<Component> lines = new ArrayList<>();
-        for (String line : text.split("\\n")) {
-            if (!line.isBlank()) {
-                lines.add(Component.literal(line));
-            }
-        }
-        return lines.isEmpty() ? List.of(Component.translatable("gui.siegeworks.maintenance.none")) : lines;
+        return payload.dismantleRefund().isEmpty()
+                ? List.of(Component.translatable("gui.siegeworks.maintenance.none"))
+                : payload.dismantleRefund();
     }
 
     private Component finishLine() {
@@ -212,14 +206,19 @@ public class SiegeMaintenanceScreen extends Screen {
         return joined;
     }
 
-    private void drawSection(GuiGraphics guiGraphics, int x, int y, Component heading, List<Component> lines) {
-        guiGraphics.drawString(font, heading, x, y, headingColor, false);
-        int maxLines = 7;
-        for (int i = 0; i < Math.min(maxLines, lines.size()); i++) {
-            guiGraphics.drawString(font, lines.get(i), x, y + 14 + i * 10, textColor, false);
+    private boolean drawSection(GuiGraphics graphics, int x, int y, Component heading, List<Component> lines,
+                                int mouseX, int mouseY) {
+        graphics.drawString(font, heading, x, y, headingColor, false);
+        boolean clipped = lines.size() > 6;
+        for (int i = 0; i < Math.min(6, lines.size()); i++) {
+            Component line = lines.size() > 6 && i == 5 ? Component.literal("...") : lines.get(i);
+            String label = line.getString();
+            if (font.width(label) > 114) {
+                label = font.plainSubstrByWidth(label, 105) + "...";
+                clipped = true;
+            }
+            graphics.drawString(font, label, x, y + 14 + i * 10, textColor, false);
         }
-        if (lines.size() > maxLines) {
-            guiGraphics.drawString(font, Component.literal("..."), x, y + 14 + maxLines * 10, textColor, false);
-        }
+        return clipped && mouseX >= x && mouseX < x + 114 && mouseY >= y && mouseY < y + 74;
     }
 }

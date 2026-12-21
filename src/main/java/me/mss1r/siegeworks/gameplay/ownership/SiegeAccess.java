@@ -25,6 +25,10 @@ public final class SiegeAccess {
     private SiegeAccess() {
     }
 
+    public static boolean canOperate(Player player, AbstractSiegeEntity siege) {
+        return siege.isOperational() && allows(player, siege, Action.USE);
+    }
+
     public static boolean allows(@Nullable Entity actor, AbstractSiegeEntity siege, Action action) {
         if (siege.level().isClientSide) {
             return true;

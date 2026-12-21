@@ -401,6 +401,7 @@ public abstract class AbstractSiegeEntity extends LivingEntity
     }
 
     protected final boolean allowFire(LivingEntity operator) {
+        if (!isOperational()) return false;
         var request = new SiegeEvents.Request(new SiegeEvents.Action(this, operator, getOwnerUuid(), null));
         SiegeEvents.FIRE_CHECK.invoker().check(request);
         return request.allowed();
@@ -433,7 +434,7 @@ public abstract class AbstractSiegeEntity extends LivingEntity
     }
 
     private boolean requestDebugAutoDrive(Player player) {
-        if (!SiegeworksDebug.autoDrive()
+        if (!SiegeworksDebug.autoDrive() || !isOperational()
                 || !player.isCreative()
                 || !player.hasPermissions(2)
                 || !(level() instanceof ServerLevel)) {
@@ -598,6 +599,10 @@ public abstract class AbstractSiegeEntity extends LivingEntity
 
     public String finishTextureSuffix() {
         return EngineFinishController.textureSuffix(entityData.get(FINISH));
+    }
+
+    public final boolean isOperational() {
+        return isAlive() && isFullyBuilt() && !isDismantling() && !isBeingCaptured();
     }
 
     public boolean isDismantling() {
@@ -768,6 +773,7 @@ public abstract class AbstractSiegeEntity extends LivingEntity
     }
 
     public final boolean canAddPassenger(Entity entity) {
+        if (!isFullyBuilt() || isDismantling()) return false;
         if (isDraftMount(entity)) {
             return towing.canAddDraftMount(entity);
         }
@@ -859,7 +865,7 @@ public abstract class AbstractSiegeEntity extends LivingEntity
 
     @Override
     public boolean canOperate(LivingEntity operator) {
-        return crew.canOperate(operator);
+        return isOperational() && crew.canOperate(operator);
     }
 
     @Override
@@ -1055,7 +1061,11 @@ public abstract class AbstractSiegeEntity extends LivingEntity
         }
         setNoGravity(false);
         super.tick();
-        if (!level().isClientSide) durability.tickLoad();
+        if (!isAlive()) return;
+        if (!level().isClientSide) {
+            durability.tickLoad();
+            if (!isAlive()) return;
+        }
         if (collisionGroups().isEmpty()) {
             StructureCollisionSystem.unregister(this);
         } else {
@@ -1291,7 +1301,9 @@ public abstract class AbstractSiegeEntity extends LivingEntity
     }
 
     public void handleMaintenanceAction(ServerPlayer player, int action) {
-        maintenance.handleAction(player, action);
+        if (!player.isSpectator() && isConstructionHammer(player.getMainHandItem())) {
+            maintenance.handleAction(player, action);
+        }
     }
 
     public boolean needsMaintenanceRepair() {
@@ -1332,6 +1344,7 @@ public abstract class AbstractSiegeEntity extends LivingEntity
             return super.interact(player, hand);
         }
 
+        if (!isFullyBuilt()) return InteractionResult.PASS;
         ItemStack held = player.getItemInHand(hand);
         if (isOnFire() && held.is(Items.WATER_BUCKET)) {
             clearFire();
