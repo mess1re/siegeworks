@@ -1,0 +1,90 @@
+name: publish Recruits RTS Command
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Published RTS release tag
+        required: true
+        type: string
+      target:
+        description: Platform
+        type: choice
+        options: [both, curseforge, modrinth]
+        default: both
+
+permissions:
+  contents: read
+
+concurrency: rts-release
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    env:
+      TAG: ${{ inputs.tag }}
+      REPO: mess1re/recruitsrtscommand
+    steps:
+      - name: Fetch the RTS release and its changelog
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          [[ "$GITHUB_REF" == refs/heads/main ]]
+          [[ "$TAG" =~ ^[0-9]+\.[0-9]+\.[0-9]+-beta\.[0-9]+$ ]]
+          gh release view "$TAG" -R "$REPO" --json assets,isDraft > release.json
+          jq -e '.isDraft == false' release.json
+          gh api "repos/$REPO/contents/CHANGELOG.md?ref=$TAG" --jq .content | base64 -d | tr -d '\r' > CHANGELOG.md
+          awk -v tag="$TAG" '/^## / { if (found) exit; found=($0=="## "tag); next } found' CHANGELOG.md > notes.md
+          grep -q '[[:alnum:]]' notes.md
+          cat notes.md >> "$GITHUB_STEP_SUMMARY"
+          gh release download "$TAG" -R "$REPO" --pattern '*.jar'
+          for pair in forge:1.20.1 neoforge:1.21.1; do
+            f="recruitsrtscommand-${pair%:*}-$TAG+${pair#*:}.jar"
+            digest=$(jq -er --arg f "$f" '.assets[]|select(.name==$f)|.digest' release.json)
+            echo "${digest#sha256:}  $f" | sha256sum -c -
+          done
+
+      - name: Publish RTS to CurseForge
+        if: inputs.target != 'modrinth'
+        env:
+          TOKEN: ${{ secrets.CURSEFORGE_TOKEN }}
+        run: |
+          for pair in Forge:1.20.1 NeoForge:1.21.1; do
+            loader=${pair%:*}
+            mc=${pair#*:}
+            f="recruitsrtscommand-${loader,,}-$TAG+$mc.jar"
+            data=$(jq -n --rawfile notes notes.md --arg mc "$mc" --arg loader "$loader" '{
+              changelog:$notes, changelogType:"markdown", releaseType:"beta",
+              gameVersionNames:[$mc,$loader,"Client","Server"],
+              relations:{projects:[
+                {slug:"recruits",type:"requiredDependency"},
+                {slug:"architectury-api",type:"requiredDependency"}
+              ]}
+            }')
+            curl --fail-with-body -sS -H "X-Api-Token: $TOKEN" --form-string "metadata=$data" -F "file=@$f" \
+              https://minecraft.curseforge.com/api/projects/1713913/upload-file
+          done
+
+      - name: Publish RTS to Modrinth
+        if: inputs.target != 'curseforge'
+        env:
+          TOKEN: ${{ secrets.MODRINTH_TOKEN }}
+        run: |
+          api=https://api.modrinth.com/v2
+          project=918CHVyN
+          opts=(-sS --fail-with-body -H "Authorization: $TOKEN" -A 'mess1re/recruitsrtscommand-release')
+          curl "${opts[@]}" "$api/project/$project" -o project.json
+          jq -e '.id=="918CHVyN" and (.title|ascii_downcase|contains("recruits")) and (.title|ascii_downcase|contains("rts"))' project.json
+          curl "${opts[@]}" "$api/project/$project/version" -o versions.json
+          for pair in forge:1.20.1 neoforge:1.21.1; do
+            loader=${pair%:*}
+            mc=${pair#*:}
+            f="recruitsrtscommand-$loader-$TAG+$mc.jar"
+            if jq -e --arg f "$f" 'any(.[].files[]; .filename==$f)' versions.json; then continue; fi
+            data=$(jq -n --rawfile notes notes.md --arg project "$project" --arg v "$TAG+$mc" --arg mc "$mc" --arg loader "$loader" '{
+              project_id:$project, version_number:$v, name:("Recruits RTS Command "+$v+" ("+$loader+")"),
+              version_type:"beta", changelog:$notes, game_versions:[$mc], loaders:[$loader],
+              dependencies:[{project_id:"WOg9lm4u",dependency_type:"required"},{project_id:"lhGA9TYQ",dependency_type:"required"}],
+              featured:true, file_parts:["file"],primary_file:"file",environment:"client_and_server"
+            }')
+            curl "${opts[@]}" --form-string "data=$data" -F "file=@$f" "$api/version" | jq '{id,version_number}'
+          done
