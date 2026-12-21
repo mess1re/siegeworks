@@ -54,6 +54,10 @@ final class RecruitBoarding {
         return route.overBridge ? "returning to a tower" : "walking round to board a machine";
     }
 
+    static boolean isBoarding(AbstractRecruitEntity recruit) {
+        return PENDING.containsKey(recruit);
+    }
+
     static boolean isBoardingOn(AbstractRecruitEntity recruit, AbstractSiegeEntity machine) {
         RecruitBoarding route = PENDING.get(recruit);
         return route != null && route.machineUuid.equals(machine.getUUID());

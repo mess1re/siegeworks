@@ -15,7 +15,7 @@ import java.util.UUID;
 
 final class RecruitsDriveOrders {
     private static final int ORDER_LIFETIME_TICKS = 6000;
-    private static final int MAX_LEGS = 16;
+    static final int MAX_LEGS = 16;
 
     private static final Map<UUID, Order> BY_MACHINE = new HashMap<>();
 
@@ -61,9 +61,11 @@ final class RecruitsDriveOrders {
                         siege.getBoundingBox().inflate(RecruitsCompat.COMMAND_RANGE),
                         engineer -> !engineer.isPassenger()
                                 && RecruitsCompat.commandable(player, engineer)
-                                && !RecruitWork.busy(engineer))
+                                && !RecruitWork.busy(engineer)
+                                && (!RecruitBoarding.isBoarding(engineer) || RecruitBoarding.isBoardingOn(engineer, siege)))
                 .stream()
-                .min(Comparator.comparingDouble(engineer -> engineer.distanceToSqr(siege)))
+                .min(Comparator.comparing((SiegeEngineerEntity engineer) -> !RecruitBoarding.isBoardingOn(engineer, siege))
+                        .thenComparingDouble(engineer -> engineer.distanceToSqr(siege)))
                 .orElse(null);
     }
 

@@ -82,7 +82,11 @@ public final class RecruitsFirearmGoal extends Goal {
 
     @Override public void tick() {
         ItemStack weapon = recruit.getMainHandItem();
-        FirearmItem gun = (FirearmItem) weapon.getItem();
+        // Mob can tick a running goal before checking canContinueToUse again.
+        if (!(weapon.getItem() instanceof FirearmItem gun)) {
+            stop();
+            return;
+        }
         var load = FirearmStack.load(weapon);
         boolean ready = load.charge() == FirearmLoad.Charge.READY;
         BlockPos order = ready ? orderedPoint() : null;

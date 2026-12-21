@@ -219,6 +219,10 @@ final class RtsMachineActions {
                 commander.displayClientMessage(Component.translatable("message.siegeworks.access.denied"), true);
                 return;
             }
+            if (DRIVE_APPEND.equals(actionId) && RecruitsCompat.driveRouteFull(commander, siege)) {
+                commander.displayClientMessage(Component.translatable("gui.siegeworks.rts.action.route_full"), true);
+                return;
+            }
             boolean sent = target != null && (DRIVE_APPEND.equals(actionId)
                     ? RecruitsCompat.queueDrive(commander, siege, target, false)
                     : RecruitsCompat.driveMachine(commander, siege, target, false));

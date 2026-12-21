@@ -22,7 +22,8 @@ final class RtsFireZones {
         RecruitsRTSCommandApi.registerOrderListener(new MapOrderListener() {
             @Override
             public AreaFire areaFireFor(AbstractRecruitEntity recruit) {
-                return recruit instanceof IStrategicFire && recruit.getMainHandItem().getItem() instanceof FirearmItem
+                if (RecruitsCompat.operatesArtillery(recruit)) return AreaFire.CUSTOM;
+                return !recruit.isPassenger() && recruit instanceof IStrategicFire && recruit.getMainHandItem().getItem() instanceof FirearmItem
                         ? AreaFire.RECRUIT : AreaFire.NONE;
             }
 

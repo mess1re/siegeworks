@@ -112,6 +112,12 @@ public final class RecruitsCompat {
                         player.getBoundingBox().inflate(COMMAND_RANGE), chosen::test));
     }
 
+    public static boolean operatesArtillery(AbstractRecruitEntity recruit) {
+        if (!(recruit instanceof SiegeEngineerEntity engineer)) return false;
+        AbstractSiegeEntity siege = workedMachine(engineer);
+        return siege instanceof SiegeArtilleryControl && siege.isOperator(engineer);
+    }
+
     /** Assigns a fire zone to the recruits operating artillery engines. */
     public static int applyFireZone(BlockPos center, int requestedRadiusX, int requestedRadiusZ,
                                     boolean rectangular, List<AbstractRecruitEntity> recruits) {
@@ -120,15 +126,7 @@ public final class RecruitsCompat {
         int radiusZ = Mth.clamp(requestedRadiusZ, 1, limit);
         int applied = 0;
         for (AbstractRecruitEntity recruit : recruits) {
-            if (!(recruit instanceof SiegeEngineerEntity engineer)) {
-                continue;
-            }
-            AbstractSiegeEntity siege = workedMachine(engineer);
-            if (siege == null || !siege.isOperator(engineer)
-                    || !(siege instanceof SiegeArtilleryControl)) {
-                continue;
-            }
-
+            if (!(recruit instanceof SiegeEngineerEntity engineer) || !operatesArtillery(engineer)) continue;
             engineer.setStrategicFirePos(center);
             RecruitsFireZone.set(engineer, center, radiusX, radiusZ, rectangular);
             engineer.setShouldStrategicFire(true);
@@ -524,6 +522,10 @@ public final class RecruitsCompat {
     public static boolean driveMachine(ServerPlayer player, AbstractSiegeEntity siege, BlockPos target,
                                        boolean dryRun) {
         return RecruitsDriveOrders.issue(player, siege, target, dryRun, false);
+    }
+
+    public static boolean driveRouteFull(ServerPlayer player, AbstractSiegeEntity siege) {
+        return RecruitsDriveOrders.route(siege, player.getUUID()).size() >= RecruitsDriveOrders.MAX_LEGS;
     }
 
     public static boolean queueDrive(ServerPlayer player, AbstractSiegeEntity siege, BlockPos target,

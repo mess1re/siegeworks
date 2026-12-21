@@ -113,6 +113,8 @@ public class PowderFlaskItem extends Item {
         } else if (cursor.is(SiegeworksItems.BLACK_POWDER.get())) {
             if (isOpen(flask)) refill(flask, cursor);
         } else return false;
+        // A crafting grid recalculates the dyed flask on setItem, not on setChanged.
+        if (measures(flask) != stock) slot.set(flask);
         return true;
     }
 

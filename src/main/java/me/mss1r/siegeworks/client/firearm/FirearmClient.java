@@ -15,16 +15,21 @@ import net.minecraft.world.entity.LivingEntity;
 public final class FirearmClient {
     private static boolean jumpHeld;
     private static boolean jumpConsumed;
+    private static int pendingShotSlot = -1;
     private static float zoom, previousZoom;
     private static boolean wasAiming;
     private FirearmClient() {}
 
     public static boolean suppressJump(LivingEntity player) {
         // Releasing use before space must not turn the tail of a shot into a jump.
-        if (jumpConsumed || aiming(player)) return true;
-        // The server sends AIM a tick or more after local item use starts.
-        return player.isUsingItem() && player.getUseItem().getItem() instanceof FirearmItem gun
-                && FirearmStack.load(player.getUseItem()).accepts(FirearmLoad.Operation.FIRE, gun.wheellock());
+        return jumpConsumed || aiming(player) || waitingForAim(player);
+    }
+
+    private static boolean waitingForAim(LivingEntity player) {
+        if (!player.isUsingItem() || !(player.getUseItem().getItem() instanceof FirearmItem gun)) return false;
+        var stack = player.getUseItem();
+        return MinecraftVersionCompat.customData(stack).getString("FirearmAction").isEmpty()
+                && FirearmStack.load(stack).accepts(FirearmLoad.Operation.FIRE, gun.wheellock());
     }
 
     public static float partialTick() {
@@ -69,8 +74,17 @@ public final class FirearmClient {
         boolean jump = client.options.keyJump.isDown();
         if (!jump || client.player == null) jumpConsumed = false;
         else if (client.screen == null && suppressJump(client.player)) jumpConsumed = true;
-        if (aim && jump && !jumpHeld) {
-            SiegeworksNetworking.sendToServer(FirearmFireC2SPayload.INSTANCE);
+        // A press can arrive before the server syncs AIM. Don't carry it to another slot or action.
+        if (client.player == null || client.screen != null || !enteringAim && !waitingForAim(client.player)) {
+            pendingShotSlot = -1;
+        } else {
+            int slot = client.player.getInventory().selected;
+            if (pendingShotSlot != slot) pendingShotSlot = -1;
+            if (jump && !jumpHeld) pendingShotSlot = slot;
+            if (enteringAim && pendingShotSlot == slot) {
+                pendingShotSlot = -1;
+                SiegeworksNetworking.sendToServer(FirearmFireC2SPayload.INSTANCE);
+            }
         }
         jumpHeld = jump;
     }

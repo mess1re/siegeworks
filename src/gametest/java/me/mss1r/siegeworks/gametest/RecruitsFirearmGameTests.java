@@ -305,6 +305,7 @@ public final class RecruitsFirearmGameTests {
         Zombie target = EntityType.ZOMBIE.create(helper.getLevel());
         target.setPos(Vec3.atBottomCenterOf(helper.absolutePos(new BlockPos(2, 2, 11))));
         target.setNoAi(true); target.setNoGravity(true);
+        target.setPersistenceRequired();
         target.setItemSlot(EquipmentSlot.HEAD, new ItemStack(Items.IRON_HELMET));
         target.getAttribute(Attributes.MAX_HEALTH).setBaseValue(200);
         target.setHealth(200);
