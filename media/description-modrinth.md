@@ -1,14 +1,16 @@
 ![Siegeworks](https://raw.githubusercontent.com/mess1re/siegeworks/main/media/images/cover.png)
 
-[![Read the Wiki](https://raw.githubusercontent.com/mess1re/siegeworks/main/media/images/wiki-card.png)](https://github.com/mess1re/siegeworks/wiki)
+[![Read the Wiki](https://raw.githubusercontent.com/mess1re/siegeworks/main/media/images/wiki-card.png)](https://github.com/mess1re/siegeworks/wiki) [![Join our Discord](https://raw.githubusercontent.com/mess1re/siegeworks/main/media/images/discord-card.png)](https://discord.gg/BMTetQZX4s)
 
-Siegeworks adds medieval siege engines for field battles and assaults on fortifications: cannons, bolt throwers, stone throwers, a hwacha, a battering ram, a mantlet, siege ladders and a siege tower.
+Siegeworks adds medieval siege warfare to Minecraft. Build a trebuchet to breach a wall, bring a siege tower up to the battlements or defend the gate with a volley of grapeshot. On foot, you can carry a [hand cannon or a wheellock arquebus](https://github.com/mess1re/siegeworks/wiki/Handheld-Firearms).
 
 ![Drawing an onager blueprint at the drawing table](https://raw.githubusercontent.com/mess1re/siegeworks/main/media/images/drawing-table.png)
 
-Most machines begin with a blueprint drawn at the drawing table. Place the blueprint in the world, bring the required materials and build the machine section by section with a construction hammer. Completed machines can be repaired or dismantled. Siege ladders are crafted and extended to the length you need.
+You draw your own blueprints and build siege engines section by section in the world. Crews can move them into position, and draft animals can tow some of the heavier machines.
 
-Artillery is loaded manually, with each weapon using its own ammunition, tools and loading sequence. Aim from the operator's position, and adjust the tension of bolt throwers and stone throwers to control the shot. Projectiles have different trajectories and effects on impact: they damage entities, penetrate some blocks and gradually break through structures with repeated hits. Compatible wheeled machines can be towed by draft mounts.
+You load and aim the artillery by hand. Cannonballs and heavy bolts can ricochet off walls or punch through them. Repeated hits can open a breach wide enough for your troops.
+
+The in-game [Siege Engineer’s Manual](https://github.com/mess1re/siegeworks/wiki/Siege-Manual) covers construction and operation.
 
 ## Siege engines
 
@@ -31,19 +33,19 @@ A wheeled bolt thrower that can be operated directly or towed by a draft mount.
 
 ![Culverin](https://raw.githubusercontent.com/mess1re/siegeworks/main/media/images/engines/culverin.png)
 
-A light field gun firing cannon balls or grapeshot.
+A light field gun that fires cannonballs or grapeshot.
 
 ### Serpentine
 
 ![Serpentine](https://raw.githubusercontent.com/mess1re/siegeworks/main/media/images/engines/serpentine.png)
 
-A larger field gun using a heavier powder charge.
+A larger field gun with a higher muzzle velocity than the culverin.
 
 ### Mons Meg
 
 ![Mons Meg](https://raw.githubusercontent.com/mess1re/siegeworks/main/media/images/engines/mons-meg.png)
 
-A heavy bombard firing giant cannon balls or grapeshot.
+A heavy bombard firing giant stone cannonballs or grapeshot.
 
 ### Onager
 
@@ -91,7 +93,7 @@ A three-floor tower with internal ladders, a controllable drawbridge and places 
 
 ## Recruits integration
 
-[Villager Recruits](https://modrinth.com/mod/villager-recruits) can build, supply, repair, dismantle and operate siege engines. Siege commands are available in the regular Recruits command menu: select one or more squads, open the siege category and choose a machine type operated by those squads.
+With [Villager Recruits](https://modrinth.com/mod/villager-recruits), you can command several siege crews at once. Engineers build, supply, repair and operate siege engines. Recruits can also fight with hand cannons and arquebuses.
 
 Use the official Villager Recruits 1.15.2 release on Forge 1.20.1 and NeoForge 1.21.1. On Fabric, use the [multiloader port](https://github.com/mess1re/recruits/tree/stonecutter-multiloader).
 
