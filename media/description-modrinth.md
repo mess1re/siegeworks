@@ -2,7 +2,7 @@
 
 [![Read the Wiki](https://raw.githubusercontent.com/mess1re/siegeworks/main/media/images/wiki-card.png)](https://github.com/mess1re/siegeworks/wiki) [![Join our Discord](https://raw.githubusercontent.com/mess1re/siegeworks/main/media/images/discord-card.png)](https://discord.gg/BMTetQZX4s)
 
-Siegeworks adds medieval siege warfare to Minecraft. Build a trebuchet to breach a wall, bring a siege tower up to the battlements or defend the gate with a volley of grapeshot. On foot, you can carry a [hand cannon or a wheellock arquebus](https://github.com/mess1re/siegeworks/wiki/Handheld-Firearms).
+Siegeworks adds medieval siege engines for field battles and assaults on fortifications: cannons, bolt throwers, stone throwers, a hwacha, a battering ram, a mantlet, siege ladders and a siege tower. You can also carry a [hand cannon or a wheellock arquebus](https://github.com/mess1re/siegeworks/wiki/Handheld-Firearms).
 
 ![Drawing an onager blueprint at the drawing table](https://raw.githubusercontent.com/mess1re/siegeworks/main/media/images/drawing-table.png)
 
